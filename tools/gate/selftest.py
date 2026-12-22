@@ -457,6 +457,7 @@ def tried(
     links: dict[str, str] | None = None,
     run: units.Runner = units.run_tests,
     told: bool = False,
+    no_data: bool = False,
 ) -> list[Failure]:
     """Runs the checks of the acceptance tests on a small repository made for the trial.
 
@@ -528,6 +529,7 @@ def tried(
             slow,
             run,
             lines.append,
+            no_data,
         )
         found = report.failures + report.owed
         if told:
@@ -546,9 +548,14 @@ def listed_as(text: str, **more: object) -> list[Failure]:
 
 def read_by(reader: Callable[[str], units.Outcome], text: str) -> list[Failure]:
     """What a reader of a runner's report makes of a text: a failure for each test that did
-    not pass, and one for the error."""
+    not pass, which says for one that skipped which files it skipped for, and one for the
+    error."""
     outcomes, error = reader(text)
     found = [Failure("trial", name, 0, "did not pass") for name, good in outcomes.items() if not good]
+    for name, good in outcomes.items():
+        if isinstance(good, units.Skipped):
+            named = ", ".join(sorted(good.paths)) or "no file"
+            found.append(Failure("trial", name, 0, f"skipped for {named}{', and otherwise' if good.other else ''}"))
     return found + ([Failure("trial", "report", 0, error)] if error is not None else [])
 
 
@@ -569,6 +576,46 @@ def ended_with(status: int, passes: bool) -> units.Runner:
         return {"test_s001_same_state": passes}, error
 
     return run
+
+
+def skipped_case(name: str, reason: str, kind: str = "pytest.skip") -> str:
+    """A case of pytest's report that was skipped with this reason, as pytest writes one."""
+    return f'<testcase name="{name}"><skipped type="{kind}" message="{reason}">{reason}</skipped></testcase>'
+
+
+def reported(*cases: str) -> list[Failure]:
+    """What `read_junit` makes of a report of these cases."""
+    return read_by(units.read_junit, f"<testsuite>{''.join(cases)}</testsuite>")
+
+
+def skipped_for(*paths: str, other: bool = False, slow: bool = False, **more: object) -> list[Failure]:
+    """The faultless unit, whose one test skipped itself for these files, as a runner that
+    stands in for pytest says it did."""
+
+    def run(root: Path, unit: str, runner: str, left_out: list[int]) -> units.Outcome:
+        return {"test_s001_same_state": units.Skipped(frozenset(paths), other)}, None
+
+    if slow:
+        more["files"] = {"02.14/statements.md": STATEMENTS.replace("- test", "- test, slow")}
+    return tried(run=run, slow=slow, **more)  # type: ignore[arg-type]
+
+
+def own_skipped(*cases: str, there: tuple[str, ...] = (), no_data: bool = False) -> list[Failure]:
+    """What `skipped_in` finds in a report of these cases of the package `speech`, on a tree
+    that holds the files `there` and the module `tests/test_model.py`, less what `--no-data`
+    leaves out where `no_data` says so."""
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        for name in ("speech/tests/test_model.py", *there):
+            (root / name).parent.mkdir(parents=True, exist_ok=True)
+            (root / name).write_text("there\n")
+        found = toolchain.skipped_in(root, "speech", f"<testsuite>{''.join(cases)}</testsuite>")
+    return [line for line in found if not (no_data and isinstance(line, toolchain.Unfetched))]
+
+
+def own_case(name: str, reason: str, kind: str = "pytest.skip") -> str:
+    """A skipped case of a report of a package's own tests."""
+    return skipped_case(name, reason, kind).replace("<testcase ", '<testcase classname="tests.test_model" ')
 
 
 def status_read(status: int) -> list[Failure]:
@@ -2926,6 +2973,105 @@ CASES = [
             "<testcase name='test_s002_b'><skipped/></testcase><testcase name='test_s003_c'/></testsuite>",
         ),
         ("test_s001_a", "test_s002_b"),
+    ),
+    Case(
+        "tests: a report of pytest with tests that skipped themselves for files, one in two cases beside one that passed",
+        lambda: reported(
+            skipped_case("test_s001_a[1]", "needs data: data/b.bin"),
+            '<testcase name="test_s001_a[2]" />',
+            skipped_case("test_s001_a[3]", "needs data: data/a/a_1-2.bin"),
+        ),
+        ("test_s001_a:0: trial: skipped for data/a/a_1-2.bin, data/b.bin",),
+    ),
+    Case(
+        "tests: a report of pytest with a test of which a case failed and a case skipped for a file, in either order",
+        lambda: reported(
+            skipped_case("test_s001_a[1]", "needs data: data/b.bin"),
+            '<testcase name="test_s001_a[2]"><failure /></testcase>',
+            '<testcase name="test_s002_b[1]"><failure /></testcase>',
+            skipped_case("test_s002_b[2]", "needs data: data/b.bin"),
+        ),
+        ("test_s001_a:0: trial: did not pass", "test_s002_b:0: trial: did not pass"),
+    ),
+    Case(
+        "tests: a report of pytest with skips for no file under data/, and an expected failure",
+        lambda: reported(
+            skipped_case("test_s001_a", "needs data: data/b.bin, and more"),
+            skipped_case("test_s002_b", "needs data: data/../b.bin"),
+            skipped_case("test_s003_c", "needs data: /data/b.bin"),
+            skipped_case("test_s004_d", "needs data: other/b.bin"),
+            skipped_case("test_s005_e", "needs data: data/b.bin", "pytest.xfail"),
+        ),
+        (
+            *(f"test_s00{n}:0: trial: skipped for no file, and otherwise" for n in ("1_a", "2_b", "3_c", "4_d")),
+            "test_s005_e:0: trial: did not pass",
+        ),
+    ),
+    Case(
+        "tests: a test that skipped itself for a file that is not there fails",
+        lambda: skipped_for("data/b.bin", "data/a.bin"),
+        ("statement 1: `test_s001_same_state` skipped for a file that is not there, `data/a.bin`, `data/b.bin`: the gate may be told with `--no-data`",),
+    ),
+    Case(
+        "tests: with `--no-data`, a test that skipped itself for a file that is not there is owed",
+        lambda: skipped_for("data/b.bin", "data/a.bin", no_data=True),
+        ("owed: statement 1: it needs what has not been fetched: `data/a.bin`, `data/b.bin`",),
+    ),
+    Case(
+        "tests: with `--no-data`, a test that skipped itself for a file that is there fails",
+        lambda: skipped_for("data/a.bin", "data/b.bin", no_data=True, later={"data/b.bin": "there\n"}),
+        ("statement 1: `test_s001_same_state` skipped for a file that is there, `data/b.bin`",),
+    ),
+    Case(
+        "tests: with `--no-data`, a test with a case that skipped for another reason fails",
+        lambda: skipped_for("data/a.bin", other=True, no_data=True),
+        ("statement 1: `test_s001_same_state` fails",),
+    ),
+    Case(
+        "tests: before the unit has code, a test that skipped has not failed",
+        lambda: skipped_for(other=True, empty=True),
+        ("statement 1: `test_s001_same_state` did not run, so it has not failed on empty code: it skipped",),
+    ),
+    Case(
+        "tests: before the unit has code, a test that skipped for a file that is not there has not failed",
+        lambda: skipped_for("data/a.bin", empty=True),
+        ("statement 1: `test_s001_same_state` did not run, so it has not failed on empty code: it skipped for a file that is not there",),
+    ),
+    Case(
+        "tests: before the unit has code, with `--no-data`, such a test is owed",
+        lambda: skipped_for("data/a.bin", empty=True, no_data=True),
+        ("owed: statement 1: it needs what has not been fetched: `data/a.bin`",),
+    ),
+    Case(
+        "tests: with `--no-data`, the slow part writes no result for a test that skipped for a file that is not there",
+        lambda: skipped_for("data/a.bin", slow=True, no_data=True, lacks=f"{units.RESULTS}/02.14/s001.json"),
+        ("owed: statement 1: it needs what has not been fetched: `data/a.bin`",),
+    ),
+    Case(
+        "speech: a package's own test that skipped, for a file or for another reason, one line for its cases",
+        lambda: own_skipped(
+            own_case("test_a[1]", "needs data: data/a.bin"),
+            own_case("test_a[2]", "needs data: data/a.bin"),
+            own_case("test_b", "needs data: data/b.bin"),
+            own_case("test_c", "no model"),
+            own_case("test_d", "no model", "pytest.xfail"),
+            there=("data/b.bin",),
+        ),
+        (
+            "speech/tests/test_model.py:0: speech: the test `test_a` skipped for a file that is not there, `data/a.bin`",
+            "the test `test_b` skipped for a file that is there, `data/b.bin`",
+            "the test `test_c` skipped, and a package's own test may skip only",
+        ),
+    ),
+    Case(
+        "speech: with `--no-data`, a package's own skip for a file that is not there is passed over, and no other",
+        lambda: own_skipped(
+            own_case("test_a", "needs data: data/a.bin"),
+            own_case("test_b", "needs data: data/b.bin"),
+            there=("data/b.bin",),
+            no_data=True,
+        ),
+        ("the test `test_b` skipped for a file that is there",),
     ),
     Case(
         "tests: a report of vitest that was cut off",
