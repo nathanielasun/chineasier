@@ -357,6 +357,9 @@ def load(models: Path) -> tuple[Tracker, Tracker]:
 
 # --- The curve ---------------------------------------------------------------------------------
 
+# The pair that the last call of `load` in this process made.
+_loaded: tuple[Tracker, Tracker] | None = None
+
 
 def track(
     audio: Audio,
@@ -367,7 +370,20 @@ def track(
     """The pitch curve of a stretch of sound, searched over `range`. Without `trackers` it uses
     the pair that the last call of `load` in this process made, and raises an error that names
     `load` if there was none."""
-    raise NotImplementedError
+    pair = _loaded if trackers is None else trackers
+    if pair is None:
+        raise RuntimeError("no trackers: call `load` first, or pass `trackers`")
+    level_db = _level_db(audio, params.frame_ms)
+    readings = np.stack([read(audio, range, params.frame_ms) for read in pair])
+    if readings.shape != (2, len(level_db)):
+        raise ValueError(
+            f"readings of shape {readings.shape} for {len(level_db)} frames"
+        )
+    # A reading outside the range is no reading.
+    inside = (readings >= range.low_hz) & (readings <= range.high_hz)
+    readings = np.where(inside, readings, np.nan)
+    hz, state = _states(readings, level_db, params.frame_ms, params)
+    return Curve(params.frame_ms, hz, state, level_db, readings)
 
 
 def mark_creak(curve: Curve, first: int, last: int, params: Params = Params()) -> Curve:

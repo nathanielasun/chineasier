@@ -4,6 +4,7 @@ tests of unit 06.6 see only from outside. Every sound is made from numbers."""
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 
 import numpy as np
 import pytest
@@ -76,6 +77,17 @@ def test_a_frame_stands_at_every_step_before_the_end(
     # The same frames, whatever rate the sound is then brought to.
     assert len(pitch._frames(audio, frame_ms, RATE)) == count
     assert len(pitch._level_db(audio, frame_ms)) == count
+
+
+@pytest.mark.parametrize("rate", [8_000, 22_050, 44_100, 48_000])
+def test_pyin_and_track_have_the_same_frames(rate: int) -> None:
+    for samples in (0, 1, rate // 100, rate // 100 + 1, rate // 7):
+        audio = sound(np.zeros(samples), rate)
+        read = pitch.pyin(audio, VOICES, 10.0)
+        curve = pitch.track(audio, VOICES, trackers=(pitch.pyin, pitch.pyin))
+        assert len(read) == len(curve.state) == len(curve.level_db)
+        assert np.isnan(read).all()
+        assert (curve.state == State.UNVOICED).all()
 
 
 # --- The level ---------------------------------------------------------------------------------
@@ -233,6 +245,10 @@ def test_a_range_holds_a_pitch() -> None:
 # --- The states, and creak ---------------------------------------------------------------------
 
 
+def reads(*values: float) -> pitch.Tracker:
+    return lambda audio, search, frame_ms: np.array(values)
+
+
 def curve_of(a: list[float], b: list[float]) -> Curve:
     count = len(a)
     return Curve(
@@ -242,6 +258,18 @@ def curve_of(a: list[float], b: list[float]) -> Curve:
         np.full(count, -20.0),
         np.array([a, b]),
     )
+
+
+def test_a_reading_outside_the_range_is_no_reading() -> None:
+    audio = sound(steady(200.0, 0.06))
+    a = reads(200.0, 200.0, 59.0, 200.0, math.inf, 200.0)
+    b = reads(200.0, 601.0, 200.0, 200.0, 200.0, 0.0)
+    curve = pitch.track(audio, VOICES, trackers=(a, b))
+    np.testing.assert_array_equal(np.isnan(curve.readings[0]), [0, 0, 1, 0, 1, 0])
+    np.testing.assert_array_equal(np.isnan(curve.readings[1]), [0, 1, 0, 0, 0, 1])
+    unvoiced, tracked = State.UNVOICED, State.TRACKED
+    expected = [tracked, unvoiced, unvoiced, tracked, unvoiced, unvoiced]
+    np.testing.assert_array_equal(curve.state, expected)
 
 
 def test_readings_that_agree_are_a_pitch_and_never_creak() -> None:
@@ -271,3 +299,44 @@ def test_mark_creak_refuses_frames_that_the_curve_does_not_have(
 ) -> None:
     with pytest.raises(ValueError):
         pitch.mark_creak(curve_of([200.0] * 4, [200.0] * 4), first, last)
+
+
+# --- `track` -----------------------------------------------------------------------------------
+
+
+def test_a_tracker_that_answers_on_other_frames_is_refused() -> None:
+    audio = sound(steady(200.0, 0.05))
+    with pytest.raises(ValueError):
+        pitch.track(audio, VOICES, trackers=(reads(200.0), reads(200.0)))
+    with pytest.raises(ValueError):
+        pitch.track(audio, VOICES, trackers=(pitch.pyin, reads(200.0)))
+
+
+def test_track_without_a_pair_uses_the_loaded_one(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    audio = sound(steady(200.0, 0.02))
+    monkeypatch.setattr(pitch, "_loaded", None)
+    with pytest.raises(RuntimeError, match=r"\bload\b"):
+        pitch.track(audio, VOICES)
+    monkeypatch.setattr(pitch, "_loaded", (reads(100.0, 100.0), reads(101.0, 101.0)))
+    assert (pitch.track(audio, VOICES).readings == [[100.0], [101.0]]).all()
+
+
+def test_a_voice_that_breaks_into_uneven_pulses_is_creak() -> None:
+    # Made with pYIN in both places, since the other tracker is not here to be asked: it says
+    # that a rattle is loud enough by the level, and unread by a tracker, to be marked.
+    draw: Callable[[float, float], float] = np.random.default_rng(4).uniform
+    ring = times(0.02)
+    pulse = np.exp(-ring / 0.005) * np.sin(2 * np.pi * 600 * ring)
+    rattle, at = silence(0.25), 0.0
+    while at < 0.2:
+        first = round(at * RATE)
+        rattle[first : first + len(pulse)] += pulse
+        at += draw(0.75, 1.25) / 45  # 45 pulses a second, more or less
+    rattle = 0.5 * rattle[: round(0.2 * RATE)] / np.abs(rattle).max()
+    wave = np.concatenate([steady(110.0, 0.2), rattle, steady(100.0, 0.2)])
+    curve = pitch.track(sound(wave), VOICES, trackers=(pitch.pyin, pitch.pyin))
+    assert (curve.state[2:18] == State.TRACKED).all()
+    assert (curve.state[22:38] == State.CREAK).all()
+    assert (curve.state[42:58] == State.TRACKED).all()
