@@ -48,7 +48,9 @@
 // seconds, the reading part played by presses of its keys, every panel shown for a moment and
 // passed by itself, no leg of the owner's, no answer, and in place of the sleep a context lost
 // and restored, then lost and made again, by WebGL's own extension. It never goes to full
-// screen and never puts the machine to sleep. `--sleep` makes the sleep part alone.
+// screen and never puts the machine to sleep. Its window stands aside while the owner works
+// (`aside.rs`): the page drops every key, scroll, pinch and click that the person at the machine
+// gives it, and counts them for its `stray` line. `--sleep` makes the sleep part alone.
 
 import { reading } from "./count.js";
 import { invoke, line, raw, flush, num } from "./log.js";
@@ -108,6 +110,47 @@ window.addEventListener(
   },
   true,
 );
+
+/**
+ * The input of the person at the machine, in a scripted run alone (harness/F.6/SESSION.md, "The window of
+ * a scripted run stands aside"): every key, scroll, pinch, click and context menu that the system gives
+ * the page is stopped before the page acts on it, and counted for the run's `stray` line, `keys` by its
+ * key-downs, `scrolls` by its wheel events, `gestures` by its pinches begun, and `clicks` by its pointer
+ * downs and context menus. The script's own keys, which `play` sends as untrusted events, pass. The
+ * listeners are put in place by `main` once the plan says that the run is scripted, and in no other run.
+ */
+const stray = { on: false, keys: 0, scrolls: 0, gestures: 0, clicks: 0 };
+const STRAY_EVENTS = {
+  keydown: "keys",
+  keyup: null,
+  keypress: null,
+  wheel: "scrolls",
+  gesturestart: "gestures",
+  gesturechange: null,
+  gestureend: null,
+  pointerdown: "clicks",
+  pointerup: null,
+  mousedown: null,
+  mouseup: null,
+  click: null,
+  dblclick: null,
+  contextmenu: "clicks",
+};
+function guardStray() {
+  stray.on = true;
+  for (const [type, counted] of Object.entries(STRAY_EVENTS)) {
+    window.addEventListener(
+      type,
+      (event) => {
+        if (!stray.on || !event.isTrusted) return;
+        event.stopImmediatePropagation();
+        event.preventDefault();
+        if (counted !== null) stray[counted] += 1;
+      },
+      { capture: true, passive: false },
+    );
+  }
+}
 
 /** The legs' lengths, in seconds. */
 const LEG_S = 20;
@@ -6588,6 +6631,8 @@ async function done() {
     true,
   );
   await key(["Enter"], "Enter");
+  // A scripted run's count of the person's input that reached the page, just before `done`.
+  if (plan.scripted) line("stray", { keys: stray.keys, scrolls: stray.scrolls, gestures: stray.gestures, clicks: stray.clicks });
   line("done");
   await flush();
   if (!plan.scripted) await invoke("set_full", { on: false }).catch(() => {});
@@ -6680,6 +6725,11 @@ const NO_MONITOR =
 async function main() {
   await openChannel();
   plan = await invoke("harness_plan", { width: window.innerWidth, height: window.innerHeight });
+  // A scripted run's window stands aside while the owner works (`aside.rs`): the page stops and counts the
+  // person's input. Nothing of it in any other run.
+  if (plan.scripted) {
+    guardStray();
+  }
   await startLines();
   // The owner's sittings of 5b, 5c and 5d alone, before any panel asks for anything: never a scripted
   // run or 5a.
