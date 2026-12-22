@@ -183,9 +183,9 @@ pub fn num(value: f64) -> String {
 }
 
 /// The `window` line: `placed` is `aside` or `moved`, `frame` the window's frame as found, `seen`
-/// its largest part on any screen, and `kind` the level, the keyboard, the Spaces and the title bar
-/// as read back from the window (`level=floating focusable=0 spaces=all titled=0` where all is as it
-/// is set).
+/// the part of it that is seen, as SESSION.md's "The window of a scripted run stands aside"
+/// defines it, and `kind` the level, the keyboard, the Spaces and the title bar as read back from
+/// the window (`level=floating focusable=0 spaces=all titled=0` where all is as it is set).
 #[must_use]
 pub fn line(placed: &str, frame: Rect, seen: (f64, f64), kind: &str) -> String {
     format!(
