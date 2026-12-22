@@ -287,6 +287,10 @@ let hiddenAt = null;
 /** Whether the page was hidden in the try in hand of a leg, from its `leg` line on; and the last leg that ended. */
 let tryHidden = false;
 let lastTry = null;
+/** Whether the leg that `F6_HIDE_IN` names has begun, which it does once before the made hidden page is spent. */
+let seamSeen = false;
+/** The leg's time from whose first frame on the made hidden page comes, in ms. */
+const HIDE_AT_MS = 500;
 
 /**
  * The page's visibility, in a scripted run alone (harness/F.6/SESSION.md, "The window of a scripted run
@@ -1638,6 +1642,9 @@ async function leg(name, scene, { secs, path, pFrom, pTo, v = values, hand = fal
   await flush();
   tell(`leg ${name}`);
   if (roundB) await setPadPart(padPart, name);
+  /** The made hidden page of a scripted run (`F6_HIDE_IN`), in the first standing of the leg it names; else null. */
+  let hideFor = plan.hide && plan.hide.leg === name && !seamSeen ? plan.hide.ms : null;
+  if (hideFor !== null) seamSeen = true;
   activate(current);
   current.restartMarks();
   const total = secs * 1000;
@@ -1770,7 +1777,11 @@ async function leg(name, scene, { secs, path, pFrom, pTo, v = values, hand = fal
         }
         k += 1;
         if (secs > 0 && at >= total) resolve();
-        else requestAnimationFrame(step);
+        else if (hideFor !== null && at >= HIDE_AT_MS) {
+          const ms = hideFor;
+          hideFor = null;
+          actHidden(name, ms).then(() => requestAnimationFrame(step), reject);
+        } else requestAnimationFrame(step);
       } catch (error) {
         reject(error);
       }
@@ -1892,6 +1903,24 @@ async function closePlayed() {
 async function tapsAnswered() {
   const until = performance.now() + ANSWERS_WAIT_MS;
   while (asked.size > 0 && performance.now() < until) await wait(50);
+}
+
+/**
+ * The made hidden page of a scripted run (`F6_HIDE_IN`; harness/F.6/SESSION.md): in the leg `name` the page
+ * acts as though hidden for `ms`, writing `page-hidden` and `page-shown` with `made=1` and asking for no frame
+ * meanwhile. It touches nothing of the window or the pointer.
+ */
+async function actHidden(name, ms) {
+  const at = performance.now();
+  tryHidden = true;
+  line("page-hidden", { at, leg: name, part: padPart, made: 1 });
+  tell(`page-hidden at=${num(at)} leg=${name} part=${padPart} made=1: the page acts as though hidden for ${ms} ms`);
+  await flush();
+  // A timer may run out a moment early: the span is to be `ms` at the least.
+  while (performance.now() - at < ms) await wait(Math.max(1, ms - (performance.now() - at)));
+  const shown = performance.now();
+  line("page-shown", { at: shown, after_ms: shown - at, made: 1 });
+  await flush();
 }
 
 /** The legs' length, by the session. */
