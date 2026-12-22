@@ -29,6 +29,11 @@ MODELS = Path(__file__).resolve().parents[2] / "data" / "speech" / "models"
 MODEL = MODELS / "swift_f0.onnx"
 
 
+def need_model() -> None:
+    if not MODEL.is_file():
+        pytest.skip("needs data: data/speech/models/swift_f0.onnx")
+
+
 def sound(samples: Floats, rate: int = RATE) -> Audio:
     return Audio(samples.astype(np.float32), rate)
 
@@ -256,6 +261,7 @@ def test_a_range_holds_a_pitch() -> None:
 
 @pytest.fixture(scope="module")
 def swift() -> pitch.Tracker:
+    need_model()
     return pitch.swift_f0(MODEL)
 
 
@@ -337,6 +343,7 @@ def test_swift_f0_answers_for_sounds_shorter_than_its_step(
 
 
 def test_the_model_is_loaded_once(tmp_path: Path) -> None:
+    need_model()
     copy = tmp_path / "swift_f0.onnx"
     shutil.copyfile(MODEL, copy)
     tracker = pitch.swift_f0(copy)
@@ -426,6 +433,7 @@ def test_track_without_a_pair_uses_the_loaded_one(
 
 
 def test_a_voice_that_breaks_into_uneven_pulses_is_creak() -> None:
+    need_model()
     # On the real pair: the rattle is loud enough by the level, and unread by the trackers.
     draw: Callable[[float, float], float] = np.random.default_rng(4).uniform
     ring = times(0.02)
@@ -445,6 +453,7 @@ def test_a_voice_that_breaks_into_uneven_pulses_is_creak() -> None:
 
 
 def test_load_makes_the_pair_and_keeps_it(monkeypatch: pytest.MonkeyPatch) -> None:
+    need_model()
     monkeypatch.setattr(pitch, "_loaded", None)
     pair = pitch.load(MODELS)
     assert pitch._loaded is pair
@@ -501,6 +510,7 @@ print(int((pitch.track(audio, pitch.Range(60.0, 600.0)).state == 1).sum()))
 
 
 def test_loading_and_tracking_leave_nothing_in_the_home_folder(tmp_path: Path) -> None:
+    need_model()
     # A guard for the day `onnxruntime` is raised past 1.28.0. From 1.29.0 its official builds
     # for macOS send telemetry to its maker, and when they start they write an identifier of
     # the device and a queue of events in the home folder. Nothing of the program may call the
