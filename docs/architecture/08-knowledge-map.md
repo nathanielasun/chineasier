@@ -1975,7 +1975,10 @@ because `build` stops without it, and so is the hook of step 2 below, which is w
      moves the selection, and a press on the selected tile leaves it selected. A touch
      that lifts with no `press`, however short, selects nothing, and neither does a press
      made with two fingers down. A tile that a press selects, or an arrow key, lights its
-     families at once, with no rest (4.18).
+     families at once, with no rest (4.18). While it is selected, a finger that slides
+     onto other tiles and rests on them lights nothing of theirs, and the selected tile's
+     families stay lit, as they do when two fingers slide the sheet so far that the tile
+     is off the stage.
    - Where the line came onto a tile 50 ms before a press, from a tile on which it had
      stood for 500 ms in the same touch, the press selects the tile it came from, the line
      is round that tile again, and no knock is asked for. The line stays there while the
