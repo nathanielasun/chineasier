@@ -780,8 +780,9 @@ not drawn while it is selected. A selected tile that is also under the finger ha
 line round the blue plate. On a shown route a selected tile keeps its number and its
 ring, round the blue plate. Under the finger the line stands in the ring's place, as the
 table has it. The ring round an unmet character inside a selected word (4.12) is drawn in
-Blank. The owner chose the blue plate in hands-on test 6, twice, over a ring of Azurite
-inside the plate's edge.
+Blank. One selected tile is not the blue plate: the tile that was just tried, from the
+return to the learner's next touch or key (4.11). The owner chose the blue plate in
+hands-on test 6, twice, over a ring of Azurite inside the plate's edge.
 
 - **Each state is told from every other at a glance**, and not by a thin outline alone. A
   tile with a value is the only plate in a colour of the scale, and a met tile with no
@@ -789,7 +790,7 @@ inside the plate's edge.
   tile on the frontier white with a thin black edge. An unmet tile and one on the frontier
   differ twice over: pale characters and no edge, against black characters and an edge. On
   a new profile the frontier is the only black on the sheet. A selected tile is the one
-  exception, for as long as it is selected: the blue plate covers its state, so it shows
+  exception, for as long as it is the blue plate: the plate covers its state, so it shows
   neither its value nor that it is on the frontier, and nothing else on the sheet shows
   them for it.
 - **Filled means answered, hollow means inferred.** A plate filled with a colour of the
@@ -858,7 +859,9 @@ inside the plate's edge.
 - **The frontier** is what `learner_frontier` returns for `frontier_cost`: the words the
   program would teach next. Where no loop is on offer, no tile is on the frontier.
 - **After an attempt** the plate's colour moves from the colour it had to the colour it
-  has, as file 00 section 12 requires. With reduced motion it changes at once.
+  has, as file 00 section 12 requires. With reduced motion it changes at once. The tile
+  comes back selected, and the blue plate would hide the move, so until the learner's
+  next touch or key the tile is drawn in its own colours (4.11).
 
 **The view** decides which value colours a tile: `reading`, `writing`, `oral` or
 `combined`, which are the views of `learner_confidence_map`. The band beneath the stage
@@ -1027,8 +1030,9 @@ furthest and a nearest view and an opening of its own (4.5).
 and it can be in both at once or in neither. The tile **under the finger** is the one that
 the line of Azurite of 4.6 is round, and a touch puts the line there. The **selected**
 tile is the one that a press chose, or that an arrow key, search or the return from an
-attempt did (below), and it is drawn as the blue plate (4.6). A **press** is the trackpad
-pushed down to its click with the finger on it.
+attempt did (below), and it is drawn as the blue plate (4.6), which a tile just back from
+an attempt becomes at the next touch or key (4.11). A **press** is the trackpad pushed
+down to its click with the finger on it.
 
 1. Touch anywhere. The line is round the tile under the finger.
 2. Slide. The line follows the finger.
@@ -1056,7 +1060,9 @@ pushed down to its click with the finger on it.
   under a finger that stays still, by a key or by the glide of 4.7: the tile and its line
   move together, and the finger's next point puts the line under the finger. Each sheet
   keeps its own line. Two things take the line back to a tile it was round before: a
-  second finger (above), and a slip as the pad goes down (below).
+  second finger (above), and a slip as the pad goes down (below). One thing puts it on a
+  tile with no touch at all: the return from an attempt, which leaves the line on the
+  tile that was tried (4.11).
 - **Of what the hand does, only a press selects.** Apart from the hand, an arrow key moves
   the selection (below), search selects the tile it finds (4.14), and the item that was
   tried is selected on the return from an attempt. File 03's layer reports a press with a
@@ -1090,7 +1096,8 @@ pushed down to its click with the finger on it.
   finger lets a selection go.
 - **One item is selected at a time on each sheet.** Changing the view leaves the
   selection alone, and each sheet keeps its own. Back from an attempt, the item that
-  was tried is selected, with no card.
+  was tried is selected, with no card, and section 4.11 says how it is drawn until the
+  next touch or key.
 - **A rest is of a finger that is down.** A rest of `look_ms` on one tile brings that
   tile's card, whether or not a tile is selected, and a rest of `family_rest_ms` lights
   its families where no tile is selected (4.18). The clock of a rest starts at the `down`
@@ -1161,8 +1168,9 @@ asked for 5.
   its tile. Not a press. Not a stop of the view: the nearest view, the furthest, or the
   edge past which the sheet slides no further. Not a change that no point of a touch
   makes: the line going back at a press, or when a second finger ends the first finger's
-  touch, a selection that a key or search moves, the item selected on the return from an
-  attempt, or the view moving under a finger that stays still.
+  touch, a selection that a key or search moves, the return from an attempt, which puts
+  the line on the item that was tried, or the view moving under a finger that stays
+  still.
 - **It is on unless the learner turns it off**, by the preference `map.knock` (2.3),
   which is among the map's settings (file 07 section 4.21).
 - **It is the map's alone**, by the owner's decision: nothing else in the program asks
@@ -1342,9 +1350,17 @@ opening it is a look.
 - **The run** is file 07's (its section 4.13): one question, three tries on a node that
   has been taught and one on a node that has not, with the context `free`.
 - **Coming back.** The run's last report is `{ offer, ended }`. The web view calls
-  `map_enter` again, reads the values, the frontier and the routes afresh, and moves the
-  colour of the tile it tried. Indirect evidence may have changed others, which change
-  at once. A run that is left with Escape comes back the same way (file 07).
+  `map_enter` again and reads the values, the frontier and the routes afresh. The item
+  that was tried is selected, and no card is open. Its families are lit from the return
+  (4.18). Where no pointer is in use, the line is on its tile, as though a finger had
+  left it there. Its plate is not yet the blue plate of 4.6: it is drawn in its own
+  colours, and its colour moves from the one it had to the one it has, so that the move
+  is seen. At the learner's next touch, the first finger of a pinch included, or at the
+  next key, the tile becomes the blue plate, as any selected tile is. With reduced motion
+  the colour changes at once, and the plate still waits for that touch or key. Indirect
+  evidence may have changed other tiles, which change at once. A run that is left with
+  Escape comes back the same way (file 07). That the tile waits so before it turns blue
+  is the owner's decision.
 - **After a wrong answer on an unmet item** the map shows the route to it, from
   `learner_route`, drawn as a destination's is until the selection changes. Nothing is
   set by this. The destination key sets it.
@@ -1466,7 +1482,7 @@ fields sheet. The sounds sheet is small, and the same scene draws it.
 
 | Batch | Holds | Changes when |
 |---|---|---|
-| Plates | A rounded rectangle for each tile: its place, its size, its colour, and the colour and width of its edge. The shader rounds the corners, from the size. | A view change, an answer or a change of the selection rewrites colours, and moves nothing |
+| Plates | A rounded rectangle for each tile: its place, its size, its colour, and the colour and width of its edge. The shader rounds the corners, from the size. | A view change, an answer, a change of the selection or a tried tile's turning blue (4.11) rewrites colours, and moves nothing |
 | Characters | A glyph for each slot that holds a character: its place, its glyph in the atlas, and two inks, the one it has on its plate and the one it has on its own square, so that the move from one to the other (4.6) rebuilds nothing | As the plates do |
 | Characters' own squares | A small rounded rectangle for each character of a word of two characters or more | As the plates do |
 | Stitches | A line for each stitch | Never |
@@ -1611,7 +1627,9 @@ other is the width of a route's ring, 3 px at every size (4.6).
   paper. None of them is on the sheet.
 - **Trying.** In the writing view, with 好 selected, the learner presses Return. `map_try`
   takes `write` on `char:好`, file 07 asks for 好 by hand, and the answer is wrong. Back on
-  the map the tile's colour moves toward red.
+  the map 好 is still selected, with its family lit and the line round it. Its plate is in
+  its own colour for the moment, and that colour moves toward red. At the learner's next
+  touch the plate is blue again.
 - **A destination.** The learner pinches out, finds the picture of a computer among the
   marks, goes nearer, presses the trackpad on 电脑 and then presses `D`. Its plate is ringed
   and numbered. Nearer in, from 28 px to a unit, 电 and 脑 are each ringed inside it, since
@@ -2061,8 +2079,12 @@ because `build` stops without it, and so is the hook of step 2 below, which is w
    - In the writing view "go on" on 好 starts a `write` question on `char:好`. In
      `combined` it starts the skill of lowest confidence, and never `spell`. In the
      writing view on a pattern it chooses among the pattern's skills.
-   - After the run the tile's colour is the new value, and with motion on it is seen to
-     move. A run left with Escape comes back to the map.
+   - After the run the tile that was tried is selected, the line is round it, no card is
+     open and its families are lit. Its plate is not Azurite: its colour is the new value,
+     and with motion on it is seen to move. With reduced motion it changes at once. At
+     the next touch, at the first finger of a pinch or at the next key, the plate is
+     Azurite with its characters in Blank, and not before, with motion on or reduced. A
+     run left with Escape comes back to the map in the same way.
    - On a node that is not ready the card shows the later mark, no run starts, and the
      map still holds the pad.
 8. **Destinations.** Setting one rings the tiles of its route and numbers them in the

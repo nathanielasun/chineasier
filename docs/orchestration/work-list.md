@@ -983,7 +983,7 @@ has shown how much one builder holds.
 
 ### `08.7` Trying
 
-- reads: 08: 3.2, 4.6, 4.11, 4.12; 00: 4; 02: 3.2; 07: 3.1, 4.13
+- reads: 08: 3.2, 4.6, 4.8, 4.11, 4.12, 4.18; 00: 4; 02: 3.2; 07: 3.1, 4.13
 - builds: `map_try`
 - calls: 02: `learner_confidence`, `learner_route`, `learner_confidence_map`; 03:
   `pad_enter`, `pad_leave`; 07: `lesson_start`
