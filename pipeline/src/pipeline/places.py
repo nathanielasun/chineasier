@@ -13,24 +13,24 @@ from pathlib import Path
 
 def top() -> Path:
     """The top folder of the repository."""
-    raise NotImplementedError
+    return Path(__file__).resolve().parents[3]
 
 
 def data() -> Path:
     """`data/`, in the top folder."""
-    raise NotImplementedError
+    return top() / "data"
 
 
 def sources() -> Path:
     """The archive of the sources, `data/sources/`."""
-    raise NotImplementedError
+    return data() / "sources"
 
 
 def models() -> Path:
     """The folder of the speech models' files, `data/speech/models/`."""
-    raise NotImplementedError
+    return data() / "speech" / "models"
 
 
 def lock_file() -> Path:
     """The lock file, `pipeline/sources.lock.toml`."""
-    raise NotImplementedError
+    return top() / "pipeline" / "sources.lock.toml"
