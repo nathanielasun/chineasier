@@ -1042,13 +1042,14 @@ pushed down to its click with the finger on it.
   core need not decide it, as it must in a lesson.
 - **The line changes only at a point of a touch.** The `down` of a touch and each of its
   `move` events put the line round the tile under that point. Over the paper between tiles
-  the line stays on the tile it was last on. A touch that begins on paper has no tile
-  under it until it reaches one, and until then the line is on no tile. A lift leaves the
-  line where it was. So does a movement of the view under a finger that stays still, by a
-  key or by the glide of 4.7: the tile and its line move together, and the finger's next
-  point puts the line under the finger. Each sheet keeps its own line. Two things take the
-  line back to a tile it was round before: a second finger (above), and a slip as the pad
-  goes down (below).
+  the line stays on the tile it was last on in that touch. A touch that begins on paper
+  has no tile under it until it reaches one, and until then the line is on no tile: it
+  has left the tile that an earlier touch left it on. A lift leaves the line where it
+  was. So does a movement of the view under a finger that stays still, by a key or by the
+  glide of 4.7: the tile and its line move together, and the finger's next point puts the
+  line under the finger. Each sheet keeps its own line. Two things take the line back to
+  a tile it was round before: a second finger (above), and a slip as the pad goes down
+  (below).
 - **Of what the hand does, only a press selects.** Apart from the hand, an arrow key moves
   the selection (below), search selects the tile it finds (4.14), and the item that was
   tried is selected on the return from an attempt. File 03's layer reports a press with a
@@ -1089,8 +1090,10 @@ pushed down to its click with the finger on it.
   family, and one that stops on the paper beside a tile rests on that tile. A lift ends
   a rest: nothing that had not appeared by then appears afterwards.
 - **A card closes** when the line leaves its tile, by Escape (below), or when a second
-  finger ends the touch that brought it. Paper keeps the line, and so keeps the card. A
-  press neither brings a card nor closes one, and a lift leaves a card that had appeared.
+  finger ends the touch that brought it. Paper that the finger slides onto keeps the
+  line, and so keeps the card, and a touch that begins on paper takes the line off its
+  tile, and so closes the card. A press neither brings a card nor closes one, and a lift
+  leaves a card that had appeared.
 - **A tile is under the finger only where its characters are at half their strength or
   more** (4.7), which with the values of 4.16 is from 6.125 px to a unit. The tile is the
   one whose block holds the point (4.1).
@@ -1128,12 +1131,13 @@ point of a touch brings the line onto a tile that it was not round just before. 
 as a touch begins on a tile other than the one the line was left on, and as it slides from
 one tile onto another, straight across or by way of paper. A touch that begins on the tile
 the line is already round gives none, and neither does a finger that comes back from paper
-onto the tile it left, since the line never left that tile. Whether a tile is selected
-makes no difference. A knock is one short beat of the trackpad, which the finger feels and
-the ear can hear. File 03's layer makes it when the web view asks with `pad_knock` (its
-section 4.1). It lets a sliding finger feel each word it comes onto. Nothing rests on a
-knock felt by a finger at rest: in hands-on test 6, with the pad held and a finger resting
-still, the owner marked as felt 3 knocks of 6, where the test asked for 5.
+onto the tile it left in the same touch, since the line never left that tile. Whether a
+tile is selected makes no difference. A knock is one short beat of the trackpad, which
+the finger feels and the ear can hear. File 03's layer makes it when the web view asks
+with `pad_knock` (its section 4.1). It lets a sliding finger feel each word it comes
+onto. Nothing rests on a knock felt by a finger at rest: in hands-on test 6, with the pad
+held and a finger resting still, the owner marked as felt 3 knocks of 6, where the test
+asked for 5.
 
 - **One kind of knock for every tile**, on every sheet, a cell of the sounds sheet
   counting as a tile. Whether a region under the finger further out, or a small tile of
@@ -1643,8 +1647,8 @@ are built of shared characters.
     sheet. The tile under the finger lights nothing of its own meanwhile. They go out
     when the selection moves or is let go.
   - **With no tile selected**, they are those of the tile under the finger, once a finger
-    has rested on it for `family_rest_ms` (4.8). They go out as the line changes tile, and
-    they stay after a lift, as the line does.
+    has rested on it for `family_rest_ms` (4.8). They go out as the line leaves that tile,
+    and they stay after a lift, as the line does.
   - A selected tile that has no family lights nothing, and no other tile lights anything
     while it is selected. A region has no family, and while one is selected the families
     are lit as with nothing selected.
@@ -1882,9 +1886,9 @@ because `build` stops without it, and so is the hook of step 2 below, which is w
    - With no tile selected, a rest of `family_rest_ms` on a tile lights the family of each
      of its characters: every thread of it beneath the plates, a bar under the shared
      character in each other tile, and a knot where a thread meets another plate. A rest
-     that ends sooner lights none. The families go out as the line changes tile, and stay
-     when the finger lifts. With reduced motion a family comes and goes at once, after
-     the same rest.
+     that ends sooner lights none. The families go out as the line leaves the tile, and
+     stay when the finger lifts. With reduced motion a family comes and goes at once,
+     after the same rest.
    - A tile lights its families as it is selected, with no rest, however it is selected
      (4.18): here, by a click. They stay while a rest is made on other tiles, none of
      which lights anything, and they stay when the sheet is slid so far that the selected
@@ -1962,10 +1966,10 @@ because `build` stops without it, and so is the hook of step 2 below, which is w
      the one the line is round asks for a knock, and one that begins on the tile the line
      is round asks for none, whether or not that tile is selected. A finger that slides
      across paper onto another tile asks for one, and one that comes back from paper onto
-     the tile it left asks for none. A finger that passes onto paper, a press, a slide or
-     a pinch that brings the view to a stop, a second finger, an arrow key, search and the
-     return from an attempt ask for none. With `map.knock` off,
-     and with the pointer, nothing asks for a knock. No step of a lesson asks for one.
+     the tile it left in the same touch asks for none. A finger that passes onto paper, a
+     press, a slide or a pinch that brings the view to a stop, a second finger, an arrow
+     key, search and the return from an attempt ask for none. With `map.knock` off, and
+     with the pointer, nothing asks for a knock. No step of a lesson asks for one.
    - After a `released` event with the reason `focus`, the map works with the pointer,
      and the next key press takes the pad again. So does the next click on the sheet,
      which selects nothing.
