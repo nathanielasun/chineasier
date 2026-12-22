@@ -56,7 +56,8 @@ question does.
 - The questions that the text did not answer.
 - Anything you left undone, with the reason.
 
-Do not report that the gate passes. Another agent runs it, and its result is what counts.
+Do not report that the gate passes. The lead or another agent runs it, and that result is
+what counts.
 
 ## What you do not do
 
