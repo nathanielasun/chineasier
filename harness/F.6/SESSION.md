@@ -1263,7 +1263,7 @@ is a tile other than their `at_press` (where `back300` is `none` it differs from
 `acted=1` and `cam=1` together with the `click` lines counted by `press_back_differs` that have `cam=1` (the lines on which the camera
 moved within the window of a take-back that decided or would have decided); `read lift_parts_pick`, the `lift` lines of 5d's legs
 whose `after_click` names a click that picked a tile (the `click` line with that `n` and `edge=down` has a `picked` other than `none`) and
-whose `left` is another tile than that `picked`; and `read letgo_<cause>`, for each cause that stands on a `pad` line with `on=0` in the
+whose `left` is another tile than that `picked`, but leaving out a lift of `free` whose `after_click` names a click that stands before the leg's `show` line with `sheet=full` while the lift stands after that line, since the script cleared that click's pick at the change of sheet, so that no pick of it was left for the lift to part from; and `read letgo_<cause>`, for each cause that stands on a `pad` line with `on=0` in the
 session of 5d, the count of those lines of that cause, whatever their `at`. `read tap_call_us_max` and the other `read` lines of 5b
 and 5c are still printed as they were.
 
