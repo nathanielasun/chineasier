@@ -1098,8 +1098,8 @@ finger on it.
   place: the smallest whose span holds the point and whose mark is at half its own
   strength or more (4.7), or failing one the region of the top level there, where it has
   a mark. A press selects that region, in place of a selected tile, and the keys then act
-  on it. A point with no such region counts as paper, and paper, the slip at a press and
-  letting go are for a region as they are for a tile.
+  on it. A point with no such region counts as paper, and paper, the rest that brings a
+  card, the slip at a press and letting go are for a region as they are for a tile.
 - **A region under the finger** is shown by its mark, with a ring of Azurite round it,
   3 px wide and 1.5 px outside the disc. **A selected region** is shown by its mark on a
   disc of Azurite, where every other mark has a disc of Paper (4.7). Either mark is drawn
