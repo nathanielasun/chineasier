@@ -15,7 +15,7 @@ printed to standard output.
 
 What is owed fails nothing and is printed only when `--owed` asks for it, after the
 failures, as lines whose check is `owed`: the tests of the units that are owed, then the
-checks that section 6 of the outline gives the gate and that are not built yet (`owed.py`).
+check that section 6 of the outline gives the gate and that is not built yet (`owed.py`).
 
 At a terminal the gate says what it is doing: where standard error is a terminal, a line
 there names each part of the work as it begins, and one more at the end gives the time it
@@ -24,10 +24,10 @@ written, and standard output is the same either way.
 
 `docs/orchestration/README.md` section 6 says what the gate decides and which parts it
 gains as the program is built. Today it has the checks of the documents, of the work
-list, of the role files and of the acceptance tests, and those that the scaffold brought:
-the tools of each language, the licences of the dependencies, what is kept out of git,
-and the network. `--checks` prints the commands of the tools of each language, and runs
-none.
+list, of the role files, of the acceptance tests and of the seams, which are the commands
+that one unit builds and another calls, and those that the scaffold brought: the tools of
+each language, the licences of the dependencies, what is kept out of git, and the network.
+`--checks` prints the commands of the tools of each language, and runs none.
 """
 
 import sys
@@ -56,6 +56,7 @@ import network
 import owed
 import progress
 import roles
+import seams
 import selftest
 import toolchain
 import units
@@ -97,7 +98,8 @@ def gate(arguments: list[str] | None, told: progress.Progress) -> int:
         action="append",
         default=[],
         metavar="UNIT=COMMIT",
-        help="for a unit that is not joined yet, the commit that holds its acceptance tests",
+        help="for a unit that is not joined yet, the commit that holds its acceptance tests; "
+        "the unit is held to its seams as well",
     )
     parser.add_argument(
         "--empty",
@@ -164,6 +166,8 @@ def gate(arguments: list[str] | None, told: progress.Progress) -> int:
         failures += roles.check(root)
         told.part("the tools of each language, run at once: " + languages)
         failures += toolchain.check(root)
+        told.part("the seams: each command that a joined unit, or one in flight, builds")
+        failures += seams.check(root, in_flight)
         told.part("the licences of the dependencies")
         failures += licences.check(root)
         told.part("what is kept out of git")

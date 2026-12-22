@@ -1,12 +1,10 @@
 """What the outline asks of the gate, and the gate does not do yet. Check name: `owed`.
 
-`docs/orchestration/README.md` section 6 gives the gate a check of the seams, that every
-command a joined unit builds exists in the code under the name and with the arguments that
-section 3 of its file gives it, and a check that no English for an everyday word passes
-the boundary that file 01 section 3.3 sets. Neither is built yet. Until each is, `--owed`
-prints a line for it, as for any other thing owed: it fails nothing. Both are to be built
-before the first unit of stage 1 that builds a command is joined, and the line of each
-goes from `NOT_BUILT` when its check comes.
+`docs/orchestration/README.md` section 6 gives the gate a check that no English for an
+everyday word passes the boundary that file 01 section 3.3 sets. It is not built yet. Until
+it is, `--owed` prints a line for it, as for any other thing owed: it fails nothing. It is
+to be built before the first unit of stage 1 that builds a command is joined, and its line
+goes from `NOT_BUILT` when it comes.
 """
 
 from __future__ import annotations
@@ -22,11 +20,6 @@ SECTION = "## 6."
 # Each check that section 6 gives the gate and that is not built: words of the section's
 # line that names it, by which the line is found, and what is owed.
 NOT_BUILT = (
-    (
-        "**The seams**",
-        "section 6 gives the gate a check of the seams, that every command a joined unit builds exists in the code "
-        "under the name and with the arguments that section 3 of its file gives it, and the check is not built yet",
-    ),
     (
         "no English for an everyday word",
         "section 6 gives the gate a check that no English for an everyday word passes the boundary that file 01 "
