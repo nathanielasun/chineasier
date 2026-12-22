@@ -605,7 +605,10 @@ As file 04 section 4.5 defines it for tiles, so for every choice:
 - A second finger is ignored, as on the pad.
 - **A touch made with the pad pressed down** is a touch like any other, as file 03 has it
   (its section 4.1). It lights as it slides and chooses at its lift, and the attempt's
-  `device` is `trackpad`.
+  `device` is `trackpad`. The press itself changes nothing: on the trackpad a choice in a
+  lesson is made by touch, slide and lift. That is the owner's decision, and the owner
+  keeps open letting a press choose in a lesson as well, to be decided after the map has
+  been used.
 - **A touch the system cancels** is as if it had not been made. A gesture that takes the
   fingers over ends a touch without a lift, and file 03 reports that as `cancel` and not
   as `up`. Nothing is chosen by it, and it is not counted as a choice

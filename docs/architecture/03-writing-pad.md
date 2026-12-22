@@ -355,9 +355,10 @@ choices of 286 in the first sitting, nearly all by a short click in place, and i
 284 in the second, where three presses in four were held along a slide and the rest were
 clicks in place. The touch goes on as it was, with the same samples and the same lift,
 and the click is one of the events that the layer takes and does nothing with. So a
-press changes nothing: not a stroke, and not a choice (file 07 section 4.3). That is the
-owner's decision. The click that the system makes of a tap, where tap-to-click is on,
-comes after the lift and does nothing either.
+press changes nothing: not a stroke, and not a choice. That is the owner's decision. File
+07 section 4.3 holds the rule for a choice, and says what the owner keeps open there. The
+click that the system makes of a tap, where tap-to-click is on, comes after the lift and
+does nothing either.
 
 The layer also sets a plain pressure behaviour, which is meant to stop a hard press
 from opening Look Up. In hands-on test 1 the view reported the behaviour as set at every
