@@ -45,7 +45,8 @@ that has none.
   channel is a level from 0 to 255.
 - **A leg's lines.** A `leg` line begins a leg. Every `frame`, `cover` and `slid` line after
   it, up to the next `leg` line or the `done` line, belongs to that leg. Lines of other kinds
-  may stand among them without ending the leg.
+  may stand among them without ending the leg. In a scripted run an `again` line withdraws a try of a leg, and every reader takes
+  the last try ("The lines of a scripted run alone").
 
 ## The lines, in the order they first appear
 
@@ -1137,7 +1138,7 @@ The names are the plan's (section 3), and the reckoning reads these and no other
 `pad-far`, `pad-most`, `owner-named`, `owner-named-12` and `owner-family`, and round 5c's `family-long`,
 `named-rings-1`, `named-rings-2`, `taps-free`, `taps-held`, `taps-kinds`, `owner-taps` and `named-taps`, and round 5d's
 `marks`, `click-mid-1`, `click-mid-2`, `click-tempt`, `click-full`, `click-12`, `click-48` and `free`. A leg of
-round 5a stands once in a session. A leg of round 5b may stand more than once: an owner's leg that the pad was let go in is
+round 5a stands once in a session. A scripted run may run a leg again after an `again` line, and only its last try counts. A leg of round 5b may stand more than once: an owner's leg that the pad was let go in is
 run again whole, from a new `leg` line of the same name, and the reckoning takes one of them (below). In
 a number's name a hyphen is written as an underscore: `far-60k` is `far_60k`, `slide-read` is
 `slide_read`, `owner-named-12` is `owner_named_12`, `named-rings-1` is `named_rings_1`, `click-mid-1` is `click_mid_1`.
@@ -1178,7 +1179,9 @@ either left out, the command writes nothing and ends with a status other than 0.
 `<session>/session.log` of each (and, for statement 18 alone, `<session>/pad.jsonl`), writes only into the
 results folder, changes nothing under `harness/F.6/`, nothing in the folder it is run from and nothing in a
 session's folder, and ends with status 0 where it read the logs, whatever the verdicts. It covers statements 1 to
-5, 9, 11 to 16, 18, 19 and 21. A log with no `session` line has no result for any statement: for each of those fifteen
+5, 9, 11 to 16, 18, 19 and 21. Of a scripted run it reads the last try of each leg, leaving out the lines that an `again` line
+withdraws ("The lines of a scripted run alone"); a log with no `again` line, as that of every session by hand, is read as it is
+written. A log with no `session` line has no result for any statement: for each of those fifteen
 the command prints `sNNN no result session`.
 
 ### Several sessions
@@ -1875,7 +1878,7 @@ lines are the played ones.
 ## What a scripted run must show (the tests of statements 17, 20 and 22 read it)
 
 `f6-harness --scripted --into DIR`, with `F6_CURSOR_TRAP=1` set, ends with status 0 (never 87) within
-420 seconds, and its last line on standard output is the session's folder under `DIR`. That folder's
+420 seconds and the seconds its `again` lines allow, 180 at the most, and its last line on standard output is the session's folder under `DIR`. That folder's
 `session.log` has `round=all` in its `session` line; a `panel` line for each panel of the four rounds (the
 test counts at least 18 and looks for one before each of 5b's, 5c's and 5d's first legs, and before each leg of 5d, the titles being the builder's);
 frames in every leg that a scripted run makes, which are the legs of 5a but `owner-far`, `owner-most`,
@@ -1910,9 +1913,11 @@ lines of 5d's legs to the rules of "Round 5d's rules" ("What statements 17 and 2
 
 A scripted run's window stands aside (the next section), and so its log has one `window` line with `placed=aside`, which says that its
 window stood aside (`seen_width` and `seen_height` of 26 or less, the corner asked for being 24 and 2 points allowed for rounding, `level=floating`, `focusable=0`), and no `window` line with
-`placed=moved`. It has no `page-hidden` line: a run whose page was hidden for a moment has frames that paused and timings that are not
-sound, so it fails and is made again. It has a `stray` line just before `done`, whose `keys` is 0. A scripted run ends with one of
-these statuses: 0, where it went through every part and wrote `done`; 3, where its own clock of 420 seconds ended it; 4, where its
+`placed=moved`. A leg that a `page-hidden` line fell within is run again, at most twice more (the `again` line, below), since a page
+that was hidden for a moment has frames that paused and timings that are not sound. No `page-hidden` line that names a leg stands
+in that leg's last try; where one does, the run fails and is made again. The test's run is started with
+`F6_HIDE_IN=click-mid-2:600` (below). It has a `stray` line just before `done`, whose `keys` is 0. A scripted run ends with one of
+these statuses: 0, where it went through every part and wrote `done`; 3, where its own clock ended it, at 420 seconds and the time allowed to its repeats; 4, where its
 window could not be kept aside, so that it ended rather than cover the screen (the next section), with no `done` line; and 87, where
 the cursor's guard ended it, which never happens in a run that is right.
 Where the run's clock ends it (status 3), the clock asks the application to end, and the process ends by itself, with status 3, no later
@@ -1965,7 +1970,8 @@ screen, with its menu and its keys, and writes none of the four lines at the end
   are not stopped. The counts are written in the `stray` line.
 - **The page says when it is hidden.** Where the web view stops showing the page (the display sleeps or the screen is locked, or the
   window is wholly covered after all), the page writes a `page-hidden` line at once and sends it, without waiting for a frame, so
-  that it stands in the log even in a run that then stalls; when it is shown again it writes a `page-shown` line in the same way.
+  that it stands in the log even in a run that then stalls; when it is shown again it writes a `page-shown` line in the same way. A leg that a `page-hidden` line fell within is run again as
+  it ends ("`again`", in "The lines of a scripted run alone").
 
 ### The played path of a scripted run in round 5d
 
@@ -2219,21 +2225,55 @@ changes after that, or when the window could not be placed (above), and carries 
 tests fail (statement 17).
 `window placed=aside left=-1416 top=876 width=1440 height=868 seen_width=24 seen_height=24 level=floating focusable=0 spaces=all titled=0`
 
-**`page-hidden at=<ms> leg=<name or none> part=<n>`.** Written at once each time the page's visibility state becomes hidden. `at` is the
+**`page-hidden at=<ms> leg=<name or none> part=<n> [made=1]`.** Written at once each time the page's visibility state becomes hidden. `at` is the
 page's own clock, in ms since the page loaded (not counted from a leg's first frame, as a field named `at` is in the legs' lines; this
 is the one exception, and it is the same clock as the `at` of `page-shown`). `leg` is the leg that was running, or `none` where no leg
 ran. `part` is the part number that the page then holds (the number that `pad.jsonl`'s lines carry as `part` at that moment). The
-line also goes to the terminal. A run that holds one fails and is made again.
+line also goes to the terminal. `made=1` stands on a line that the word `F6_HIDE_IN` made (below) and on no other: a line without
+it is the system's doing. A leg that one fell in is run again; statement 17 fails a run where one that names a leg stands in that
+leg's last try.
 `page-hidden at=61240.8 leg=pinch-steps part=2`
 
-**`page-shown at=<ms> after_ms=<ms>`.** Written at once each time the page's visibility state becomes visible after having been
-hidden. `at` is the page's clock as for `page-hidden`; `after_ms` is `at` less the `at` of the `page-hidden` line it ends.
+**`page-shown at=<ms> after_ms=<ms> [made=1]`.** Written at once each time the page's visibility state becomes visible after having been
+hidden. `at` is the page's clock as for `page-hidden`; `after_ms` is `at` less the `at` of the `page-hidden` line it ends. It has
+`made=1` where that line has.
 `page-shown at=61312.4 after_ms=71.6`
 
 **`stray keys=<n> scrolls=<n> gestures=<n> clicks=<n>`.** Written once, just before `done`, in a run that ends with `done`. Whole numbers: the
 person's key presses (`keys`, always 0, since the window can never take the keyboard), scroll events (`scrolls`), pinches (`gestures`) and
 clicks and context menus (`clicks`) that reached the page and were stopped. No field is a time.
 `stray keys=0 scrolls=0 gestures=0 clicks=0`
+
+**`again leg=<name> try=<2 or 3> allow_ms=<ms>`.** A scripted run runs a leg again where the page was hidden in it, since the person
+at the machine works while the run is made. A **try** of a leg begins at its `leg` line, and its frames end where the leg's run is
+over. It **was hidden** where a `page-hidden` line was written between the two, whatever that line's `leg` says. A page hidden while
+a panel stands, before the `leg` line, pauses no frame of the leg and counts for nothing. When a hidden try has ended, and every
+line that belongs to it has been written (`input`, `hit-check` and `played-outside` among them, and the `tap` lines of its asks),
+the run writes this line and runs the leg again from its beginning: with the same tiles named, and with what the try changed (the
+taps' form, `family_rest_ms`, the mark, the values that a played key changes) put back as it was. The numbers that run through the
+session (the `seq` of the taps, the counts of clicks and lifts) are not put back. `try` is the number of the try about to begin. A
+leg is run at most three times: after a third hidden try no `again` line is written, and the try stands with its `page-hidden`
+line. `allow_ms` is the whole time of the try replaced, in ms, by which the run's clock is lengthened.
+`again leg=click-mid-2 try=2 allow_ms=5120`
+
+**What a reader takes** is the last try of each leg. For each `again` line naming a leg, the lines from the last `leg name=` line of
+that leg before it up to the `again` line, and the `again` line itself, are left out, **but** for the `window`, `error`, `pad`,
+`answer`, `refused` and `taps-off` lines among them and every `tap` line whose `leg=` names another leg, which stay. What is said
+of the run as a whole is held on the log **as written**: its `window` and `stray` lines, that it has no `error` line, that the
+`tap` lines' `seq` run from 1 with none missing, and that `pad.jsonl` has a `tap` line for each `tap` line. The reckoning, and the
+tests of statements 17, 20 and 22, read so.
+
+**The word `F6_HIDE_IN=<leg>:<ms>`**, a variable of the environment, makes a hidden page in a scripted run, so that the running
+again can be tried. `<leg>` is of lower-case letters, digits and hyphens, and `<ms>` a whole number from 1 to 5000. In the first
+try of the leg named, once in a run and at its first standing, at the first frame whose `at` is 500 or more and is not the leg's
+last, the page writes `page-hidden` with `made=1`, holds that the try was hidden, sends its lines, waits `<ms>` before it asks for
+the next frame, and writes `page-shown` with `made=1`. So the leg's frames pause as under a hidden page, and nothing of the window
+or the pointer is touched. A start with the word that is not `--scripted`, `--sitting` among them, or with a word of another form,
+prints why and ends with status 2 before it takes the lock, makes a folder or opens a window. Without the word every start runs as
+it did.
+
+**The run's clock.** A scripted run is ended by its own clock at 420 seconds and the sum of the `allow_ms` of its `again` lines,
+that sum held to 180 seconds, so that no run lasts longer than 600 seconds. A sitting runs no leg again and has no such allowance.
 
 ## The files of `--sheets-out`, and the commands that the tests of 7 and 10 run
 

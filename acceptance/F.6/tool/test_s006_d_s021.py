@@ -14,7 +14,7 @@ import unittest
 from f6_reckon_case import S21, S21_C, S21_SLIP, Reckoned
 from f6_sessions_b import PAD_ON
 from f6_sessions_c import COMMIT_C, STAMP_C, good_c
-from f6_sessions_d import LEG_BASE, SPECIAL, STAMP_D, good_d, session_d, with_changes
+from f6_sessions_d import LEG_BASE, SPECIAL, STAMP_ALL_D, STAMP_D, good_d, scripted_all_d, session_d, with_changes
 
 LEGS = ("click-mid-1", "click-mid-2", "click-full")
 # The sentence the note says first, whatever sessions are given (SESSION.md, "Statement 21"): the half that failed, with the
@@ -385,6 +385,34 @@ class Statement21(Reckoned):
         self.assertIn("s021", out.results, out.describe())
         numbers = out.results["s021"]["numbers"]
         self.assertEqual(S21_SLIP - {"slip_free_changed"}, {n for n in numbers if n.startswith("slip_")}, numbers)
+
+    # -----------------------------------------------------------------------------------
+    # A leg run again: the reckoning reads the last try (SESSION.md, "What a reader takes")
+    # -----------------------------------------------------------------------------------
+
+    def test_s006_s021_of_a_scripted_run_with_a_leg_run_again_the_reckoning_reads_the_last_try(self) -> None:
+        # Wrong if: a line of the withdrawn try is read: its clicks counted among `clicks_press`, its frames or choices among the
+        # numbers of any statement.
+        plain = self.go([(STAMP_ALL_D, scripted_all_d())])
+        parts = scripted_all_d()
+        for leg in ("click-mid-1-d", "click-full-d"):
+            name = leg[: -len("-d")]
+            withdrawn = [re.sub(r" (n|click_n|lift_n|after_click)=(\d+)", r" \1=9\2", x) for x in parts[leg]]
+            parts[leg] = withdrawn + [f"again leg={name} try=2 allow_ms=4000"] + parts[leg]
+        again = self.go([(STAMP_ALL_D, parts)])
+        self.assertEqual(plain.printed["s021"]["clicks_press"], again.printed["s021"]["clicks_press"])
+        self.assertEqual(dict(plain.printed), dict(again.printed), again.stdout)
+        self.assertEqual(plain.missing, again.missing, again.stdout)
+
+    def test_s006_s021_a_taps_off_line_of_a_withdrawn_try_is_still_read(self) -> None:
+        # Satisfied by the code as it stands (it pins what must stay).
+        # Wrong if: the whole of a withdrawn try is left out, so that a slow call to make a tap in it no longer fails 19.
+        parts = good_d()
+        free = parts["free"]
+        withdrawn = [free[0], free[1], "taps-off why=slow at=5000 call_us=62000"]
+        parts["free"] = [*withdrawn, "again leg=free try=2 allow_ms=4000", *free[1:]]
+        out = self.only_d(parts)
+        self.assertEqual("fails", out.results.get("s019", {}).get("verdict"), out.describe())
 
 
 if __name__ == "__main__":

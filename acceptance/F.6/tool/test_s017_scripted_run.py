@@ -7,7 +7,8 @@ file with the network unused, and every command of these tests runs under `F6_CU
 `f6_support.environment_without_network` sets for every run of every test. Then:
 
 - the pure tests of the pad (`cargo test --locked --offline --test logic`) pass: they link no call on the pointer;
-- `f6-harness --scripted --into DIR` ends with status 0, never 87, within the scripted limit; its last line is a
+- `f6-harness --scripted --into DIR` ends with status 0, never 87, within the scripted limit, lengthened by what the log's
+  `again` lines allow; its last line is a
   folder under DIR whose `session.log` has `round=all`, a `panel` line for each panel of the four rounds, frames in
   every leg that a scripted run makes, a `refused` line for the T it played, no `pad` line with `on=1`, no `answer`
   line, and ends with `done`; and a frame with `fam=1` exists, and every such frame has `uploads` of at least 1
@@ -15,8 +16,11 @@ file with the network unused, and every command of these tests runs under `F6_CU
 - the window of the run stands aside, so that the run goes on while the owner works: its log has one `window` line with
   `placed=aside` whose window cannot take the keyboard (`focusable=0`), stands at the floating level (`level=floating`), stands on every Space (`spaces=all`) and has no title bar (`titled=0`), each read back from the window, and
   shows a `seen` (as the form defines it) of no more than 26 by 26 points (`seen_width` and `seen_height` of 26 or less; the corner asked for is 24 and 2 points are for rounding), and no `window` line with
-  `placed=moved`; it has no `page-hidden` line (a run whose page was hidden has frames that paused and timings that are not sound,
-  and is made again: the message says in which leg); and a `stray` line stands just before `done`, counting no key;
+  `placed=moved`; no leg's last try had the page hidden (a leg that a `page-hidden` line fell within is run again, and every
+  reading of a leg here is of its last try, `f6_scripted.last_tries`; where a last try was hidden the run is made again, and the
+  message says in which leg); and a `stray` line stands just before `done`, counting no key;
+- the run is started with `F6_HIDE_IN=click-mid-2:600`, and the log as written holds the made span, the `again` line and a
+  second try with the tiles of the first;
 - its folder holds `pad.jsonl` (the pad's own log, which the reckoning reads for statement 18 alone) with played
   `touch`, `scroll`, `pressure` and `click` lines, a `tap` line for each `tap` line of the log (each `made=0`,
   `why=no_pad`) and no `cursor` line;
@@ -59,7 +63,20 @@ from collections import defaultdict
 from pathlib import Path
 
 import f6_blue as B
-from f6_scripted import legs_of, pad_lines, seventeen, sources, word
+import f6_taps as T
+from f6_scripted import (
+    SEAM_LEG,
+    allowed_seconds,
+    hidden_problems,
+    last_tries,
+    legs_of,
+    pad_lines,
+    seam_problems,
+    seventeen,
+    sources,
+    system_repeats,
+    word,
+)
 from f6_support import (
     EXECUTABLES,
     PIXI,
@@ -184,22 +201,18 @@ class ScriptedRun(unittest.TestCase):
         ran = seventeen().scripted()
         self.assertNotEqual(87, ran.done.returncode, "a call on the pointer ended the run: " + said(ran.done))
         self.assertEqual(0, ran.done.returncode, said(ran.done))
-        self.assertLessEqual(ran.seconds, SCRIPTED_LIMIT, "the run is to end by itself within the scripted limit")
+        allowed = allowed_seconds(seventeen().raw_log())
+        self.assertLessEqual(ran.seconds, SCRIPTED_LIMIT + allowed, "the run is to end by itself within the limit and what its repeats allow")
 
     def test_s017_the_window_stood_aside_and_the_page_was_never_hidden(self) -> None:
-        # Wrong if: a `page-hidden` line stands (the page's frames paused while its window was covered, and the timings after the
-        # pause are not sound: the run is to be made again, and the harness is not at fault); or the log has no `window placed=aside`
+        # Wrong if: a `page-hidden` line that names a leg stands in that leg's last try (the page's frames paused while its window
+        # was covered, and the timings after the pause are not sound: the run is to be made again, and the harness is not at fault,
+        # unless the line says it was made); or the log has no `window placed=aside`
         # line, or it has more than one, or its window could take the keyboard (`focusable` not 0), stood at another level than
         # `floating`, did not stand on every Space (`spaces` not `all`), had a title bar (`titled` not 0), or had a `seen`, as the form defines it, of more than 26 by 26 points (`seen_width` or `seen_height` over 26); or a `window
         # placed=moved` line stands; or no `stray` line stands just before `done`, or it counts a key.
-        log = seventeen().log()
-        for kind, fields in log:
-            if kind == "page-hidden":
-                self.fail(
-                    f"the page was hidden in the leg {fields.get('leg')} at {fields.get('at')} ms of the page's clock (part {fields.get('part')}): "
-                    "its frames paused and the timings of the run are not sound. The run is to be made again; this does not say "
-                    "that the harness is at fault"
-                )
+        log = seventeen().raw_log()
+        self.assertEqual([], hidden_problems(log))
         windows = [f for k, f in log if k == "window"]
         aside = [f for f in windows if f.get("placed") == "aside"]
         self.assertEqual(1, len(aside), f"one `window placed=aside` line is wanted: {windows}")
@@ -216,6 +229,14 @@ class ScriptedRun(unittest.TestCase):
         self.assertEqual("done", log[-1][0])
         self.assertEqual("stray", log[-2][0], "a `stray` line stands just before `done`")
         self.assertEqual("0", log[-2][1].get("keys"), f"a real key reached the page: {log[-2][1]}")
+
+    def test_s017_the_made_hidden_page_has_the_leg_run_again_with_the_same_tiles(self) -> None:
+        # Wrong if: the word made no span, or one outside the first try of the leg, or one under its time; no `again` line
+        # follows with try=2; the second try names other tiles (what the try had changed was not put back).
+        raw = seventeen().raw_log()
+        for _, f in system_repeats(raw):
+            print(f"the system hid the page: the leg {f.get('leg')} was run again (try {f.get('try')})", file=sys.stderr)
+        self.assertEqual([], seam_problems(raw), SEAM_LEG)
 
     def test_s017_its_last_line_is_a_folder_under_dir_with_a_log(self) -> None:
         # Wrong if: the last line is not the full path of a folder under DIR.
@@ -306,7 +327,7 @@ class ScriptedRun(unittest.TestCase):
         self.assertIn("pressure", kinds, "a played pressure line (round 5d's clicks)")
         self.assertIn("click", kinds, "a played click line (round 5d's clicks)")
         taps = [x for x in lines if x.get("kind") == "tap"]
-        in_log = [f for k, f in seventeen().log() if k == "tap"]
+        in_log = [f for k, f in seventeen().raw_log() if k == "tap"]
         self.assertTrue(in_log, "the log holds `tap` lines")
         self.assertEqual(len(in_log), len(taps), "a `tap` line of pad.jsonl for each `tap` line of the log")
         self.assertEqual(sorted(int(f["seq"]) for f in in_log), sorted(int(x["seq"]) for x in taps))
@@ -726,6 +747,121 @@ class Reckoning(unittest.TestCase):
         }.items():  # fmt: skip
             with self.subTest(statement=name):
                 self.assertLessEqual(wanted, set(printed[name]), sorted(wanted - set(printed[name])))
+
+
+def made_up(text: str) -> list[tuple[str, dict[str, str]]]:
+    """Lines of a log made up by hand, one a line."""
+    return [(w[0], dict(x.split("=", 1) for x in w[1:])) for w in (line.split() for line in text.splitlines()) if w]
+
+
+HIDDEN = "page-hidden at=900 leg=click-mid-2 part=2"
+SHOWN = "page-shown at=1500 after_ms=600.4"
+
+
+def seam_log(*, made: str = " made=1", again: str = "again leg=click-mid-2 try=2 allow_ms=5000", tiles: str = "a b", after: str = "600.4") -> str:
+    """A run whose first try of `click-mid-2` had the page hidden and whose second had not."""
+    second = "\n".join(f"target n={n} leg=click-mid-2 tile={t}" for n, t in enumerate(tiles.split(), 1))
+    return f"""
+window placed=aside
+leg name=click-mid-2
+target n=1 leg=click-mid-2 tile=a
+{HIDDEN}{made}
+page-shown at=1500 after_ms={after}{made}
+target n=2 leg=click-mid-2 tile=b
+{again}
+leg name=click-mid-2
+{second}
+leg name=click-tempt
+done
+"""
+
+
+class RepeatsOnMadeUpLogs(unittest.TestCase):
+    """The readers of a leg run again, tried on logs made up by hand (no run)."""
+
+    def test_s017_a_withdrawn_try_is_left_out_but_for_what_is_kept_and_a_log_with_no_again_line_is_unchanged(self) -> None:
+        # Wrong if: a line of the withdrawn try stays, a `window`, `error`, `pad`, `answer`, `refused` or `taps-off` line of it or
+        # another leg's `tap` is lost, an earlier standing of the same leg is left out too, or a log with no `again` is touched.
+        text = """
+leg name=family-near
+family words=1
+leg name=family-near
+family words=2
+tap seq=1 leg=family-near
+tap seq=2 leg=other
+window placed=moved
+error at=1
+pad on=1
+answer name=x value=1
+refused what=t
+taps-off why=slow
+frame at=0
+again leg=family-near try=2 allow_ms=10
+leg name=family-near
+family words=3
+done
+"""
+        got = last_tries(made_up(text))
+        self.assertEqual(
+            ["leg", "family", "tap", "window", "error", "pad", "answer", "refused", "taps-off", "leg", "family", "done"],
+            [k for k, _ in got],
+        )
+        self.assertEqual(["1", "3"], [f["words"] for k, f in got if k == "family"])
+        self.assertEqual(["other"], [f["leg"] for k, f in got if k == "tap"])
+        self.assertEqual(["1", "3"], [f["words"] for part in legs_of(got)["family-near"] for k, f in part if k == "family"])
+        plain = made_up("leg name=free\npage-hidden at=1 leg=free part=1\ndone")
+        self.assertEqual(plain, last_tries(plain))
+
+    def test_s017_a_leg_run_again_after_the_system_hid_it_passes_and_a_last_try_still_hidden_fails(self) -> None:
+        # Wrong if: the hidden first try fails the run, a hidden last try passes, or a line that names no leg is held to one.
+        passes = made_up(seam_log(made=""))
+        self.assertEqual([], hidden_problems(passes))
+        self.assertEqual(["click-mid-2"], [f["leg"] for _, f in system_repeats(passes)])
+        self.assertEqual(5.0, allowed_seconds(passes))
+        third = made_up(f"leg name=free\n{HIDDEN}\nagain leg=free try=2 allow_ms=100000\nleg name=free\n"
+                        "page-hidden at=2 leg=free part=1\nagain leg=free try=3 allow_ms=100000\nleg name=free\n"
+                        "page-hidden at=3 leg=free part=1\ndone")  # fmt: skip
+        found = hidden_problems(third)
+        self.assertEqual(1, len(found), found)
+        self.assertIn("leg free", found[0])
+        self.assertIn("made again", found[0])
+        self.assertEqual(180, allowed_seconds(third), "the allowance is held to 180 s")
+        self.assertEqual([], hidden_problems(made_up("page-hidden at=1 leg=none part=1\ndone")))
+
+    def test_s017_a_made_hidden_page_is_not_taken_for_the_systems(self) -> None:
+        # Wrong if: a made span counts among the legs the system hid, or one left in a last try is told as the system's doing.
+        run_again = made_up(seam_log())
+        self.assertEqual([], hidden_problems(run_again))
+        self.assertEqual([], system_repeats(run_again))
+        left = hidden_problems(made_up(f"leg name=click-mid-2\n{HIDDEN} made=1\ndone"))
+        self.assertEqual(1, len(left), left)
+        self.assertIn("F6_HIDE_IN", left[0])
+        self.assertNotIn("made again", left[0])
+
+    def test_s017_the_reader_of_the_seam_passes_the_right_log_and_names_each_fault(self) -> None:
+        # Wrong if: a right log is named, or a span not marked made, too short, with no `again` or try=3, or a second try with
+        # other tiles, in another order or with none, or a second made span, is passed.
+        self.assertEqual([], seam_problems(made_up(seam_log())))
+        twice = seam_log().replace("leg name=click-tempt", f"leg name=click-tempt\n{HIDDEN} made=1\n{SHOWN} made=1")
+        for name, text in {
+            "nothing made": seam_log(made=""),
+            "too short": seam_log(after="599"),
+            "not run again": seam_log(again="played what=key"),
+            "try 3": seam_log(again="again leg=click-mid-2 try=3 allow_ms=5000"),
+            "other tiles": seam_log(tiles="c d"),
+            "another order": seam_log(tiles="b a"),
+            "no tiles": seam_log(tiles=""),
+            "a second made span": twice,
+        }.items():
+            with self.subTest(fault=name):
+                self.assertTrue(seam_problems(made_up(text)), name)
+
+    def test_s017_the_seq_of_the_taps_is_counted_over_the_withdrawn_tries_too(self) -> None:
+        # Wrong if: the numbers from 1 are asked of the last tries alone, in which the taps of a withdrawn try are not.
+        raw = made_up("leg name=a\ntap seq=1 leg=a cause=probe\nagain leg=a try=2 allow_ms=1\nleg name=a\n"
+                      "tap seq=2 leg=a cause=probe\ndone")  # fmt: skip
+        self.assertEqual([], T.tap_problems(last_tries(raw), [], raw))
+        self.assertTrue(T.tap_problems(last_tries(raw), []))
 
 
 class StaticCheck(unittest.TestCase):

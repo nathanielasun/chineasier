@@ -46,6 +46,11 @@ def log() -> list[T.Line]:
     return seventeen().log()
 
 
+def written() -> list[T.Line]:
+    """The log as written: what is said of the run as a whole is held on it, the withdrawn tries counted in."""
+    return seventeen().raw_log()
+
+
 def leg(name: str) -> list[T.Line]:
     """The last standing of a leg of 5c, from its `leg` line to the next."""
     segments = legs_of(log()).get(name)
@@ -132,11 +137,11 @@ class TapLines(unittest.TestCase):
         # `main` of the last `taps` line before the naming line (the `soft` of it where the verdict is soft).
         for name in ("owner-taps", "named-taps"):
             with self.subTest(leg=name):
-                self.assertEqual([], T.tap_problems(log(), owner() if name == "owner-taps" else leg(name)))
+                self.assertEqual([], T.tap_problems(log(), owner() if name == "owner-taps" else leg(name), written()))
 
     def test_s020_the_seq_of_the_tap_lines_run_from_1_with_none_missing(self) -> None:
         # Wrong if: an ask was lost unseen (a gap in the `seq` of the whole log), or the numbers start elsewhere.
-        seqs = sorted(int(f["seq"]) for k, f in log() if k == "tap")
+        seqs = sorted(int(f["seq"]) for k, f in written() if k == "tap")
         self.assertTrue(seqs, "no `tap` line in the log")
         self.assertEqual(list(range(1, len(seqs) + 1)), seqs)
 
@@ -154,7 +159,7 @@ class TapLines(unittest.TestCase):
         # Wrong if: a scripted run made a tap, or says it did, in the log or in the pad's own log.
         lines = pad_lines(seventeen().folder())
         self.assertTrue([x for x in lines if x.get("kind") == "tap"], "pad.jsonl has `tap` lines")
-        self.assertEqual([], T.never_made(log(), lines))
+        self.assertEqual([], T.never_made(written(), lines))
 
 
 class Source(unittest.TestCase):
