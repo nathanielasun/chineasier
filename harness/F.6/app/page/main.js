@@ -1,8 +1,9 @@
 // The harness's page. It leads a session through its parts in order, draws the sheets of file
 // 08 as design C2 has them, moves the camera along the legs, and writes the log in the form of
 // harness/F.6/SESSION.md. The application says which round the session is of (`plan.round`):
-// `5a` (`--sitting 5a`), `5b` (`--sitting 5b`), `5c` (`--sitting 5c`), `all` (`--scripted`, the
-// parts of 5a, then those of 5b, then those of 5c) or `sleep` (`--sleep`).
+// `5a` (`--sitting 5a`), `5b` (`--sitting 5b`), `5c` (`--sitting 5c`), `5d` (`--sitting 5d`), `all`
+// (`--scripted`, the parts of 5a, then those of 5b, then those of 5c, then those of 5d) or `sleep`
+// (`--sleep`).
 //
 // Round 5b (the plan of round 5b, section 2) begins with its own start: the start lines, the
 // trial, the atlas at the height kept, the `kept` line, one reply each of `mid` and `full`, and
@@ -18,6 +19,12 @@
 // part 5, the named tiles once more with the taps as kept. A part's panel that asks for T holds the
 // pad in the owner's session, and the page gives it back after the part's leg; a scripted run passes
 // each such panel by T, which holds nothing.
+// Round 5d (the plan of round 5d, section 5) has its parts in one list, `ROUND_D_PARTS`, which a
+// scripted run goes through once 5c's parts are done, and the owner's session of 5d (`sessionD`)
+// after its introduction: its start and the way out read again with, by hand, the pad's trial; part
+// 1, two marks of a picked word; part 2, named words picked by a click, in six legs; part 3, the map
+// in use, on both sheets; and part 4, its questions. Each leg holds the pad by its own T, and the page
+// gives the pad back after it. A click of the trackpad picks a word only in round 5d's legs.
 // The rule of a tap is `taps.js`; the page asks the application for each tap (`pad_tap`)
 // without waiting, and writes its `tap` line when the reply comes on the channel (`tapped`). A
 // scripted run makes no tap: the application counts each, and says so in its reply.
@@ -87,8 +94,11 @@ const PIXI = window.PIXI;
  * nothing is stopped, and a scripted run's keys go through `play` as in round 5a.
  */
 const nativeKeys = { on: false };
-/** The owner's sittings that are runs with the pad, as `pad_hello` and the `session` line name them: 5b and, from round 5c on, 5c. */
-const SITTINGS_WITH_THE_PAD = ["5b", "5c"];
+/**
+ * The owner's sittings that are runs with the pad, as `pad_hello` and the `session` line name them: 5b,
+ * and from round 5c on 5c, and from round 5d on 5d.
+ */
+const SITTINGS_WITH_THE_PAD = ["5b", "5c", "5d"];
 window.addEventListener(
   "keydown",
   (event) => {
@@ -2226,7 +2236,9 @@ const onMains = (power) => power.source === "ac" && power.low_power === "0";
  * The screen shown where the `power` line does not say mains power with Low Power Mode off: what
  * was read, how to put it right, and that Return goes on all the same, with what then has no
  * verdict: by default the words of rounds 5a and 5b, which stay as they were; round 5c gives its
- * own, since off mains power its one result with no verdict is the one about a family's frames.
+ * own, since off mains power its one result with no verdict is the one about a family's frames; and
+ * round 5d its own, since off mains power its results keep their verdicts and only the times beside
+ * them are taken otherwise (`POWER_D`).
  */
 function powerScreen(power, unjudged = "the two results of speed then have no verdict") {
   const said = [];
@@ -2923,7 +2935,7 @@ function beginRoundB() {
   showHold();
 }
 
-/** The `kept` line: the values every leg of rounds 5b and 5c runs on, with `family_rest_ms` and `fade_ms`. */
+/** The `kept` line: the values every leg of rounds 5b, 5c and 5d runs on, with `family_rest_ms` and `fade_ms`. */
 function keptLine() {
   const { marksLow, marksHigh, pFar } = marksOf(KEPT);
   line("kept", {
@@ -5505,6 +5517,56 @@ async function namedTapsC() {
 // ---------------------------------------------------------------- round 5d
 
 /**
+ * What round 5d's screen about power says goes on all the same: off mains power, or with Low Power Mode
+ * on, no result of round 5d loses its verdict (power bars statements 1, 2 and 15 alone, none of which
+ * draws on 5d), but the times of frames and of taps given beside its results are not taken as in the
+ * earlier rounds.
+ */
+const POWER_D =
+  "the times of the frames and of the taps given beside this round's results may then differ from the earlier rounds'; the results themselves keep their verdicts";
+
+/**
+ * The owner's session of round 5d (`--sitting 5d`), as the plan of round 5d's section 5 has it and as
+ * round 5c's is built: the screen about power where the `power` line does not say mains power with Low
+ * Power Mode off, the introduction word for word and full screen, the start lines with the trial of the
+ * scene's means and the atlas, and then the parts of round 5d (`roundDParts`): the rest of the start with
+ * the way out read again and the pad's trial with its two questions, and parts 1 to 4, each leg held by
+ * the T its own panel asks for and given back by the page after its last frame, one leg to a hold. A leg
+ * cut short is offered again whole by T or left out by N (`padLeg`), and a leg left out is followed by
+ * none of its questions. A part that gives `false` has ended the session itself (the trial's pointer did
+ * not come back, or a Return on a refused T closed the harness), and no part follows it. No `reply` line,
+ * no `shader-check`, no `look` and no `events-60k` is written in it.
+ */
+async function sessionD(face) {
+  if (!onMains(plan.power)) {
+    show("Mains power", powerScreen(plan.power, POWER_D));
+    await key(["Enter"], "Enter");
+  }
+  show(
+    "Round 5d",
+    `<p>This session tries three things on the map: picking a word with a click at the smallest size; two
+     ways of marking the word you pick, a lighter plate and a light blue ring just inside its edge; and how
+     the map feels in use, with a tap each time the blue line reaches a new word. A press of the trackpad
+     picks the word the blue line is on at the moment you press down, even if your finger goes on sliding
+     while you hold the press. The blue line now stays on the last word while your finger crosses empty
+     space, and lifting your finger usually no longer moves it onto a word you only brushed. It takes about
+     twelve minutes.</p>
+     <p>At times the pointer will be frozen and hidden. The way out is on the sheet, and the band beneath
+     the map shows its first three steps whenever the pad is held.</p>
+     <p>Press <kbd>Return</kbd> to go to full screen.</p>`,
+  );
+  await key(["Enter"], "Enter");
+  await invoke("set_full", { on: true });
+  await settle();
+  await startParts(face);
+  part = "start";
+  show("Starting", "<p>Nothing to do: wait while the page prepares the sheets, about half a minute.</p>");
+  await painted();
+  if (!(await roundDParts())) return;
+  await done();
+}
+
+/**
  * The parts of round 5d (the plan of round 5d, section 5), each an entry that `roundDParts` runs in
  * turn, after round 5c's in a scripted run: `part`, the number of the part that `pad.jsonl` is told (0
  * the start and its trial, 1 to 4 the parts); `run(entry)`, which gives `false` where it has ended the
@@ -5687,7 +5749,9 @@ async function markAnswer(name, title, text, scripted) {
 /**
  * Part 1, two marks (the plan of round 5d, section 5): `mid` still on its middle at 6.125 px to a unit,
  * `marks` with its hold, and after it, where it was not left out, `mark_seen`, whose mark is the pick's
- * in parts 2 and 3, with its `mark … by=answer` line. A scripted run passes the question by P.
+ * in parts 2 and 3, with its `mark … by=answer` line. A scripted run passes the question by P. Where a
+ * call to make a tap took too long in the leg, the panel that says the taps are off comes last, as in
+ * round 5c (`slowNotice`); every later part is sat with no tap.
  */
 async function marksD(entry) {
   part = "marks";
@@ -5715,6 +5779,7 @@ async function marksD(entry) {
     setMark(value === 1 ? "plate" : "ring", "answer");
     await flush();
   }
+  await slowNotice(title);
   return true;
 }
 
@@ -5749,13 +5814,16 @@ function clickPanel(entry) {
 /**
  * Part 2, named words picked by a click (the plan of round 5d, section 5), one leg an entry, each with
  * its own panel and hold: the leg's sheet still on its middle at its size behind the panel, and then the
- * leg. The page asks nothing in this part.
+ * leg. The page asks nothing in this part, but says, once, that the taps are off where a call to make
+ * one took too long (`slowNotice`).
  */
 async function clickLegD(entry) {
   part = "named clicks";
   await setPadPart(entry.part);
+  const title = partTitleD(2, "named words, picked by a click");
   drawStill(scenes[entry.sheet], { cx: 0, cy: 0, p: entry.p });
-  await padLeg(partTitleD(2, "named words, picked by a click"), clickPanel(entry), () => countedD(entry));
+  await padLeg(title, clickPanel(entry), () => countedD(entry));
+  await slowNotice(title);
   return true;
 }
 
@@ -6462,8 +6530,10 @@ async function freeLegD(entry) {
 
 /**
  * Part 4, the questions (the plan of round 5d, section 5): where `free` came to its end, `tap_late`,
- * `tap_too_many`, `line_jumped` and `click_wrong`, each by Y or N; then always `mark_kept`, by P or R. A
- * scripted run passes the first four by N and the last by R.
+ * `tap_too_many`, `line_jumped` and `click_wrong`, each by Y or N; then, where a call to make a tap took
+ * too long in `free`, the panel that says the taps are off (`slowNotice`), after free's questions as in
+ * round 5c; then always `mark_kept`, by P or R. A scripted run passes the first four by N and the last by
+ * R.
  */
 async function questionsD(entry) {
   part = "questions";
@@ -6475,6 +6545,7 @@ async function questionsD(entry) {
     await question("line_jumped", title, "<p>Did the blue line ever jump, as you lifted your finger or clicked, in a way that seemed wrong?</p>");
     await question("click_wrong", title, "<p>Did a click ever pick a word you did not mean?</p>");
   }
+  await slowNotice(title);
   await markAnswer(
     "mark_kept",
     title,
@@ -6587,9 +6658,9 @@ async function startLines() {
 }
 
 /**
- * What the window says where, in the owner's sitting of 5b or 5c, the application's key monitor is not
- * in place (`pad_hello`): T, which only the monitor reads, would reach nothing, and no panel would say
- * why.
+ * What the window says where, in the owner's sitting of 5b, 5c or 5d, the application's key monitor is
+ * not in place (`pad_hello`): T, which only the monitor reads, would reach nothing, and no panel would
+ * say why.
  */
 const NO_MONITOR =
   "The keys' monitor could not be put in place, so the key T can hold nothing and the session cannot go on. " +
@@ -6599,8 +6670,8 @@ async function main() {
   await openChannel();
   plan = await invoke("harness_plan", { width: window.innerWidth, height: window.innerHeight });
   await startLines();
-  // The owner's sittings of 5b and 5c alone, before any panel asks for anything: never a scripted run
-  // or 5a.
+  // The owner's sittings of 5b, 5c and 5d alone, before any panel asks for anything: never a scripted
+  // run or 5a.
   if (SITTINGS_WITH_THE_PAD.includes(plan.round) && !plan.scripted && hello.monitor !== true) {
     await failed(NO_MONITOR);
     return;
@@ -6625,6 +6696,7 @@ async function main() {
   }
   if (plan.round === "5b") await sessionB(face);
   else if (plan.round === "5c") await sessionC(face);
+  else if (plan.round === "5d") await sessionD(face);
   else await session(face);
 }
 
