@@ -1,4 +1,7 @@
-"""Statement 6 of unit F.6, the part for statement 18 of round 5c: a tap is felt with the pad held.
+"""Statement 6 of unit F.6, the part for statement 18 of round 5c, as round 5d rewords it: a tap made with the pad held moves no touch
+it is made under. The felt half (five of six taps matched by a press, at most one stray, the answer `felt_held`) is no part of the rule
+now: it stands beside it in the numbers, and a session that matched 3 of 6 still holds. What decides it is a click within 100 ms after a
+tap and the movement after the taps against the movement before them.
 
 Made-up sessions of round 5c in the form of `harness/F.6/SESSION.md` (`f6_sessions_c`), with a made-up `pad.jsonl`
 beside `session.log`. The numbers are worked out by hand: the six taps of the held stretch are at 3,000 ms apart from
@@ -48,26 +51,30 @@ class Statement18(Reckoned):
                          move_after_max_mm=0.4, move_before_max_mm=0.4, pressure_after=2, pressure_before=1,
                          call_us_max=412)  # fmt: skip
 
-    def test_s006_s018_five_taps_felt_of_six_hold_and_four_fail(self) -> None:
-        # Wrong if: the least is six, or over five, or is of the free stretch's.
+    def test_s006_s018_taps_matched_by_a_press_are_counted_beside_the_rule_and_decide_nothing(self) -> None:
+        # Wrong if: the least matched is five, or six (the felt half failed in 5c and is out of the rule), or the free stretch's are counted.
         presses = list(HELD_PRESSES)
-        s18 = self.form(self.only_c(with_presses(presses[:3] + presses[4:])), "s018", "fails", S18)
+        s18 = self.form(self.only_c(with_presses(presses[:3] + presses[4:])), "s018", "holds", S18)
         self.numbers_are(s18, matched=4, strays=1)
+        s18 = self.form(self.only_c(with_presses(presses[:1])), "s018", "holds", S18)
+        self.numbers_are(s18, matched=1, strays=0)
+        s18 = self.form(self.only_c(with_presses([])), "s018", "holds", S18)  # 3 of 6 would do as well: none at all does
+        self.numbers_are(s18, matched=0, strays=0, match_median_ms=0, match_max_ms=0)
         s18 = self.form(self.only_c(with_presses(presses + [18400])), "s018", "holds", S18)
         self.numbers_are(s18, matched=6, strays=1, match_median_ms=700, match_max_ms=1200)  # 400, 400, 600, 800, 1000, 1200
 
-    def test_s006_s018_one_stray_press_holds_and_two_fail(self) -> None:
-        # Wrong if: a stray is none unless over two, or a second press within a tap's 1,500 ms is a second tap's press.
-        s18 = self.form(self.only_c(with_presses(PRESS_MATCHED + [3600])), "s018", "fails", S18)
+    def test_s006_s018_strays_are_counted_by_the_press_that_is_the_first_within_a_taps_1500_ms_and_decide_nothing(self) -> None:
+        # Wrong if: a second press within a tap's 1,500 ms is a second tap's press, or a stray fails the statement.
+        s18 = self.form(self.only_c(with_presses(PRESS_MATCHED + [3600])), "s018", "holds", S18)
         self.numbers_are(s18, matched=5, strays=2)
         s18 = self.form(self.only_c(with_presses([x for x in PRESS_MATCHED if x != 8200])), "s018", "holds", S18)
         self.numbers_are(s18, matched=5, strays=0)
 
     def test_s006_s018_a_press_is_after_the_tap_and_within_1500_ms_of_it_and_the_first_of_them_alone(self) -> None:
         # Wrong if: a press at the tap's own rx is its press, or one 1,500.1 ms after, or one at 1,500 is not.
-        s18 = self.form(self.only_c(with_presses([3000, 6600, 8200, 9800, 13000, 16200])), "s018", "fails", S18)
+        s18 = self.form(self.only_c(with_presses([3000, 6600, 8200, 9800, 13000, 16200])), "s018", "holds", S18)
         self.numbers_are(s18, matched=4, strays=2)
-        s18 = self.form(self.only_c(with_presses([3400, 6600, 8200, 9800, 13000, 16500.1])), "s018", "fails", S18)
+        s18 = self.form(self.only_c(with_presses([3400, 6600, 8200, 9800, 13000, 16500.1])), "s018", "holds", S18)
         self.numbers_are(s18, matched=4, strays=2)
         s18 = self.form(self.only_c(with_presses([3400, 6600, 8200, 9800, 13000, 16500])), "s018", "holds", S18)
         self.numbers_are(s18, matched=5, strays=1, match_max_ms=1500, match_median_ms=800)
@@ -90,9 +97,10 @@ class Statement18(Reckoned):
                 self.lacks(self.only_c(session_c(taps_held=held_leg(taps=taps))), "s018", "taps")
 
     def test_s006_s018_each_part_it_needs_is_named_in_the_order_the_statement_lists_them(self) -> None:
-        # Wrong if: a missing leg, answer or file passes, or two are named, or the order is not leg, taps, answer, file.
+        # Wrong if: a missing leg or file passes, or two are named, or the answer `felt_held` is still a part it needs (it is none now).
         self.lacks(self.only_c(session_c(taps_held=None)), "s018", "taps-held")
-        self.lacks(self.only_c(session_c(felt_held=None)), "s018", "felt_held")
+        s18 = self.form(self.only_c(session_c(felt_held=None)), "s018", "holds", S18)
+        self.numbers_are(s18, felt_held=0, matched=5)
         self.lacks(self.only_c(session_c(pad_jsonl=None)), "s018", "pad.jsonl")
         self.lacks(self.only_c(session_c(pad_jsonl=held_pad()[1:])), "s018", "pad.jsonl")
         out = self.only_c(session_c(taps_held=None, felt_held=None, pad_jsonl=None))
@@ -101,9 +109,9 @@ class Statement18(Reckoned):
         self.assertIn("s018 no result pad.jsonl (the session of round 5c has no pad.jsonl, or it has no device line)", self.only_c(session_c(pad_jsonl=None)).stdout)
         self.others_hold(self.only_c(session_c(pad_jsonl=None)), "s018")
 
-    def test_s006_s018_the_answer_that_it_was_not_felt_fails(self) -> None:
-        # Wrong if: the answer is not in the rule.
-        s18 = self.form(self.only_c(session_c(felt_held=["answer name=felt_held value=0"])), "s018", "fails", S18)
+    def test_s006_s018_the_answer_that_it_was_not_felt_is_beside_the_rule_and_does_not_fail_it(self) -> None:
+        # Wrong if: the answer is in the rule.
+        s18 = self.form(self.only_c(session_c(felt_held=["answer name=felt_held value=0"])), "s018", "holds", S18)
         self.numbers_are(s18, felt_held=0, matched=5)
 
     def test_s006_s018_a_click_in_the_window_after_a_tap_fails_and_one_outside_does_not(self) -> None:
@@ -172,6 +180,29 @@ class Statement18(Reckoned):
         free = probe_leg("taps-free", FREE_BASE, taps, FREE_PRESSES, seq0=1, secs=24)
         s18 = self.form(self.only_c(session_c(taps_free=free)), "s018", "holds", S18)
         self.numbers_are(s18, free_taps=5, free_matched=4)
+
+NOTE_18 = (
+    "Round 5c's trial of whether a tap made with the pad held is felt through a finger at rest matched 3 of 6 taps where 5 were asked, "
+    "and failed (session 2026-12-21T11-58-18Z, commit 10816db); the design does not rest on it."
+)
+
+
+class Statement18Note(Reckoned):
+    def test_s006_s018_its_note_is_the_fixed_sentence_alone_whether_it_holds_or_fails_and_whatever_sessions_are_given(self) -> None:
+        # Wrong if: the note is left out or worded otherwise, carries more, or depends on the verdict or on the sessions given.
+        held_ok = self.only_c()
+        self.assertEqual("holds", held_ok.results["s018"]["verdict"])
+        self.assertEqual(NOTE_18, self.note(held_ok, "s018"))
+        failing = self.only_c(session_c(pad_jsonl=held_pad(clicks=(3060,))))
+        self.assertEqual("fails", failing.results["s018"]["verdict"])
+        self.assertEqual(NOTE_18, self.note(failing, "s018"))
+        # a session that matched 3 of 6 taps (the same figures as the note) still holds, with the same note
+        presses = list(HELD_PRESSES)
+        three = self.only_c(with_presses(presses[:3]))
+        self.assertEqual(NOTE_18, self.note(three, "s018"))
+        # with sessions of the other rounds beside it
+        for out in (self.three(), self.four()):
+            self.assertEqual(NOTE_18, self.note(out, "s018"))
 
 
 if __name__ == "__main__":

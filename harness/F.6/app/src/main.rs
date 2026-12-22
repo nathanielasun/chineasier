@@ -2,35 +2,45 @@
 //! under `page/`, with the content security policy of the program's own window.
 //!
 //! ```text
-//! f6-harness --sitting 5c            the owner's session of round 5c
+//! f6-harness --sitting 5d            the owner's session of round 5d
+//! f6-harness --sitting 5c            the owner's session of round 5c, as it was sat; kept
+//!                                    as a record, and asked of nobody again
 //! f6-harness --sitting 5b            the owner's session of round 5b, as it was sat; kept
 //!                                    as a record, and asked of nobody again
 //! f6-harness --sitting 5a            the owner's session of round 5a, as it was sat; kept
 //!                                    as a record, and asked of nobody again
 //! f6-harness --sleep                 the owner's session of the sleep part alone
-//! f6-harness --scripted [--into DIR] an agent's run, which goes through the parts of round
-//!                                    5a, then those of round 5b, then those of round 5c, and
-//!                                    gives no result; its session is written under DIR where
+//! f6-harness --scripted [--into DIR] an agent's run, which goes through the parts of rounds
+//!                                    5a to 5d: those of round 5a, then those of round 5b,
+//!                                    then those of round 5c, then those of round 5d; it gives
+//!                                    no result, and its session is written under DIR where
 //!                                    given, and otherwise under the repository's
-//!                                    data/harness/F.6/
+//!                                    data/harness/F.6/; its window stands aside while the
+//!                                    owner works: a corner of 24 points at the lower left of
+//!                                    the main screen's working area, in front, on every
+//!                                    desktop, and the rest off the working area (but for the
+//!                                    Dock's band, see `aside.rs`); it never takes the keyboard
 //! f6-harness --sheets-out DIR        writes the three made-up sheets into DIR as day.json,
 //!                                    mid.json and full.json, and ends, opening no window
 //! ```
 //!
 //! The plain start, with no word, opens no window: it prints the usage and ends with status
 //! 2, so that no start of an owner's session is made by habit or by a slip (the plan of
-//! round 5b, section 1). So does `--sitting` with any word but `5a`, `5b` and `5c`, or beside
-//! any other word.
+//! round 5b, section 1). So does `--sitting` with any word but `5a`, `5b`, `5c` and `5d`, or
+//! beside any other word.
 //!
 //! A session's last line on the standard output, at every end of the window, is the full
-//! path of the session's folder and nothing else.
+//! path of the session's folder and nothing else; but where a scripted run's main thread has not
+//! answered its clock, the process ends by itself with status 3 and writes nothing, not even that
+//! line (`end_now`).
 //!
 //! The pad, carried from unit F.1, is the library `f6_harness` (`src/lib.rs`, `src/pad/`). What
-//! the process is, a run with the pad (`--sitting 5b` or `--sitting 5c`) or without it (every
-//! other start), is set first thing (`pad/run.rs`). Every start with a window takes the session's lock before its
-//! folder is made, ending with status 75 where another session holds it, and writes the pad's
-//! own log, `pad.jsonl`, beside the session's.
+//! the process is, a run with the pad (`--sitting 5b`, `--sitting 5c` or `--sitting 5d`) or
+//! without it (every other start), is set first thing (`pad/run.rs`). Every start with a window
+//! takes the session's lock before its folder is made, ending with status 75 where another
+//! session holds it, and writes the pad's own log, `pad.jsonl`, beside the session's.
 
+mod aside;
 mod panel;
 mod place;
 mod power;
@@ -48,7 +58,7 @@ use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use tauri::ipc::{InvokeResponseBody, Response};
-use tauri::{AppHandle, LogicalSize, State, WebviewWindow};
+use tauri::{AppHandle, State, WebviewWindow};
 
 use f6_harness::clock::wall_ms;
 use f6_harness::fields;
@@ -58,8 +68,8 @@ use power::Power;
 use session::Session;
 use sheet::{Covered, Made};
 
-const USAGE: &str = "usage: f6-harness --sitting 5c | --sitting 5b | --sitting 5a | --sleep | --scripted [--into DIR] | --sheets-out DIR\n\
-    f6-harness opens no window without one of these: the owner's session of round 5c is `--sitting 5c`";
+const USAGE: &str = "usage: f6-harness --sitting 5d | --sitting 5c | --sitting 5b | --sitting 5a | --sleep | --scripted [--into DIR] | --sheets-out DIR\n\
+    f6-harness opens no window without one of these: the owner's session of round 5d is `--sitting 5d`";
 
 /// The round a session with a window is of, as its `session` line names it (harness/F.6/SESSION.md).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -68,10 +78,14 @@ enum Round {
     A,
     /// `--sitting 5b`: the owner's session of round 5b, as it was sat.
     B,
-    /// `--sitting 5c`: the owner's session of round 5c (the plan of round 5c, section 2).
+    /// `--sitting 5c`: the owner's session of round 5c, as it was sat (the plan of round 5c,
+    /// section 2).
     C,
+    /// `--sitting 5d`: the owner's session of round 5d (the plan of round 5d, section 5).
+    D,
     /// `--scripted`: an agent's run, through the parts of round 5a, then those of round 5b, then
-    /// those of round 5c (the plan of round 5c, section 1, and its question L8).
+    /// those of round 5c (the plan of round 5c, section 1, and its question L8), and those of round
+    /// 5d last (the plan of round 5d, section 1).
     All,
     /// `--sleep`: the owner's session of the sleep part alone.
     Sleep,
@@ -84,6 +98,7 @@ impl Round {
             Self::A => "5a",
             Self::B => "5b",
             Self::C => "5c",
+            Self::D => "5d",
             Self::All => "all",
             Self::Sleep => "sleep",
         }
@@ -94,10 +109,11 @@ impl Round {
         self == Self::All
     }
 
-    /// A run with the pad: the owner's sittings of rounds 5b and 5c, and no other start (the plan
-    /// of round 5c, section 9, step 5). Every other round's start is a run without the pad.
+    /// A run with the pad: the owner's sittings of rounds 5b, 5c and 5d, and no other start (the
+    /// plan of round 5c, section 9, step 5, and the plan of round 5d, section 9, step 6). Every other
+    /// round's start is a run without the pad.
     fn pad(self) -> bool {
-        matches!(self, Self::B | Self::C)
+        matches!(self, Self::B | Self::C | Self::D)
     }
 }
 
@@ -121,6 +137,7 @@ fn mode(words: &[String]) -> Result<Mode, String> {
         [flag, word] if flag == "--sitting" && word == "5a" => window(Round::A, None),
         [flag, word] if flag == "--sitting" && word == "5b" => window(Round::B, None),
         [flag, word] if flag == "--sitting" && word == "5c" => window(Round::C, None),
+        [flag, word] if flag == "--sitting" && word == "5d" => window(Round::D, None),
         [flag] if flag == "--scripted" => window(Round::All, None),
         [a, b, dir] if a == "--scripted" && b == "--into" => window(Round::All, Some(dir)),
         [a, dir, b] if a == "--into" && b == "--scripted" => window(Round::All, Some(dir)),
@@ -136,7 +153,7 @@ fn main() -> ExitCode {
     let words: Vec<String> = std::env::args().skip(1).collect();
     let mode = mode(&words);
     // What the process is, first thing, and once: a run with the pad is the owner's sitting of
-    // round 5b or of round 5c, and nothing else (`pad/run.rs`).
+    // round 5b, of round 5c or of round 5d, and nothing else (`pad/run.rs`).
     f6_harness::run::set(match &mode {
         Ok(Mode::Window { round, .. }) if round.pad() => f6_harness::run::Run::Pad,
         _ => f6_harness::run::Run::NoPad,
@@ -208,6 +225,22 @@ const WINDOW_HEIGHT: f64 = 900.0;
 const SCRIPTED_LIMIT: Duration = Duration::from_secs(420);
 /// The status of a scripted run that the clock ended.
 const ENDED_BY_THE_CLOCK: i32 = 3;
+/// A scripted run's process ends by itself no later than this after its clock goes off (the thread
+/// that ends it is started before the clock says or asks anything), even where the main thread does
+/// not answer, and writes nothing as it does so, so that a hung main thread or a blocked standard
+/// output cannot leave the window on the screen and the session's lock held. It does nothing once
+/// the main thread has begun its own end: where the event loop has returned and the main thread
+/// ends the run in the ordinary way, nothing watches that end
+/// (harness/F.6/SESSION.md, "What a scripted run must show"). A scripted run holds no pointer, so
+/// nothing is left to give back.
+const SCRIPTED_GRACE: Duration = Duration::from_secs(5);
+/// Taken once, by whichever ends a scripted run's process: the main thread, once its event loop has
+/// returned, or the clock's own end, [`SCRIPTED_GRACE`] after the clock went off. The other then
+/// leaves the end to it, so that the two never end the process at once.
+static PROCESS_ENDED: AtomicBool = AtomicBool::new(false);
+/// The status of a scripted run whose window could not be kept aside (`aside.rs`): it ends rather
+/// than cover the owner's screen.
+const ASIDE_REFUSED: i32 = 4;
 /// The stage of file 07 section 4.1: the trackpad's proportions, this laptop's own since the
 /// harness of round 5a reads no pad, and the share of the window's width it takes
 /// (`stage_width`, file 07 section 4.23).
@@ -226,6 +259,20 @@ fn end(app: &AppHandle, code: i32) {
     STATUS.store(code, Ordering::SeqCst);
     ENDING.store(true, Ordering::SeqCst);
     app.exit(code);
+}
+
+/// Ends a scripted run's process at once with `code`, from the clock's own end, where the main
+/// thread has not answered the clock (harness/F.6/SESSION.md, "What a scripted run must show"). It
+/// writes nothing, not even the session's folder: a main thread that does not answer may be the one
+/// that holds the standard output, or the standard output may be blocked, and a write would then
+/// keep the process from ending. No handler of the process's end is run either, so that nothing that
+/// such a main thread holds can keep the process from ending. The session's log is written line by
+/// line; of the pad's log, a line that its thread has not yet written is lost, as in a process
+/// killed outright (`pad/log.rs`).
+fn end_now(code: i32) -> ! {
+    // SAFETY: `_exit` ends the process at once and returns to nothing; it runs no code of this
+    // process, and the session's lock, a lock on an open file, goes with the process.
+    unsafe { libc::_exit(code) }
 }
 
 /// Prints a line on the terminal the harness was started from, unless the end is asked for.
@@ -301,8 +348,8 @@ impl Face {
 
 /// What the application holds while it runs.
 struct Harness {
-    /// The round of the session. A scripted run (`Round::All`) never sleeps the machine and
-    /// never goes to full screen.
+    /// The round of the session. A scripted run (`Round::All`) never sleeps the machine, never
+    /// goes to full screen, and its window stands aside (`aside.rs`).
     round: Round,
     /// The three made-up sheets, made before the first asking.
     sheets: Vec<Made>,
@@ -334,8 +381,8 @@ struct Plan {
     scripted: bool,
     /// The session is the sleep part alone (`--sleep`).
     sleep: bool,
-    /// The round of the session, as its `session` line names it: `5a`, `5b`, `5c`, `all` or
-    /// `sleep`.
+    /// The round of the session, as its `session` line names it: `5a`, `5b`, `5c`, `5d`, `all`
+    /// or `sleep`.
     round: &'static str,
     /// The session's folder, its full path.
     session: String,
@@ -618,12 +665,14 @@ fn run(round: Round, into: Option<PathBuf>) -> tauri::Result<i32> {
         Round::A => Some("5a"),
         Round::B => Some("5b"),
         Round::C => Some("5c"),
+        Round::D => Some("5d"),
         Round::All | Round::Sleep => None,
     };
     f6_harness::commands::started(&name, scripted, sitting);
-    // The pad's half of the start: the permit, granted by `--sitting 5b` and `--sitting 5c` alone,
-    // the attach of an ordinary start, the guard, the watcher and the ticker, each of which makes
-    // no call and puts nothing in place outside a run with the pad (`pad/commands.rs`, `start`).
+    // The pad's half of the start: the permit, granted by `--sitting 5b`, `--sitting 5c` and
+    // `--sitting 5d` alone, the attach of an ordinary start, the guard, the watcher and the ticker,
+    // each of which makes no call and puts nothing in place outside a run with the pad
+    // (`pad/commands.rs`, `start`).
     f6_harness::commands::start(&folder, &lock);
     // Read once, as the harness starts, and written into the `power` line.
     let power = Power::read();
@@ -632,8 +681,9 @@ fn run(round: Round, into: Option<PathBuf>) -> tauri::Result<i32> {
     session.append(&[line])?;
     // Read once, as the harness starts, and written by the page into the `display` line.
     let panel = Panel::read();
-    // The trackpad's four settings, read once, before the window opens, and written by the page
-    // into the `trackpad` line (`pad/tap.rs`).
+    // The trackpad's six settings, round 5c's four and `Clicking` from its two domains (round 5d),
+    // read once, before the window opens, and written by the page into the `trackpad` line
+    // (`pad/tap.rs`).
     f6_harness::tap::read_settings();
     let covered = Covered::read(&face_folder());
     let sheets = make_sheets(covered.as_ref());
@@ -651,7 +701,14 @@ fn run(round: Round, into: Option<PathBuf>) -> tauri::Result<i32> {
         power,
         panel,
     };
-    let app = tauri::Builder::default()
+    // A scripted run has no menu, so that no key of a menu acts on it, and does not make itself the
+    // active application as it starts (`aside.rs`). In every other start both are true, their
+    // default.
+    let builder = tauri::Builder::default().enable_macos_default_menu(!scripted);
+    #[cfg(target_os = "macos")]
+    let builder = builder.activate_ignoring_other_apps(!scripted);
+    #[cfg_attr(not(target_os = "macos"), allow(unused_mut))]
+    let mut app = builder
         .manage(harness)
         .invoke_handler(tauri::generate_handler![
             map_sheet,
@@ -673,9 +730,16 @@ fn run(round: Round, into: Option<PathBuf>) -> tauri::Result<i32> {
             f6_harness::commands::pad_tap,
             f6_harness::played::play_touches,
             f6_harness::played::play_events,
-            f6_harness::played::play_key
+            f6_harness::played::play_key,
+            f6_harness::played::play_clicks
         ])
-        .on_window_event(|_window, event| {
+        .on_window_event(move |window, event| {
+            // A scripted run's window stands aside, and is watched for a move by the system
+            // (`aside.rs`).
+            if scripted {
+                aside::window_event(window, event);
+                return;
+            }
             // The window's events in a run with the pad alone (the plan of round 5b, section 5).
             if !f6_harness::run::pad() {
                 return;
@@ -694,9 +758,29 @@ fn run(round: Round, into: Option<PathBuf>) -> tauri::Result<i32> {
                 "main",
                 tauri::WebviewUrl::App("index.html".into()),
             )
-            .title("F.6: the map at full size")
-            .inner_size(WINDOW_WIDTH, WINDOW_HEIGHT)
-            .center()
+            .title("F.6: the map at full size");
+            // A scripted run's window is built with no title bar and no shadow, with the inner size
+            // the page had and already at the corner, and hidden, so that it is placed before it is
+            // seen; it neither takes the keyboard nor makes the application active, can never become
+            // the key window, and floats, at the level that `aside::place` sets (`aside.rs`). It is
+            // built unresizable: tao gives a borderless window an edge that can be dragged unless it
+            // is built so, and leaves that edge out of the window's style as it makes the window,
+            // with the inner size as asked and no call after. Every other start's window is as it
+            // was.
+            let window = if scripted {
+                let frame = aside::asked((WINDOW_WIDTH, WINDOW_HEIGHT))?;
+                window
+                    .inner_size(frame.width, frame.height)
+                    .position(frame.left, frame.top)
+                    .decorations(false)
+                    .resizable(false)
+                    .shadow(false)
+                    .visible(false)
+                    .focused(false)
+                    .focusable(false)
+            } else {
+                window.inner_size(WINDOW_WIDTH, WINDOW_HEIGHT).center()
+            }
             .build()?;
             // The pad's half of the setup: in every run with a window, the handle by which the
             // played events and the pad's own ends of a hold reach the main thread, where the
@@ -704,17 +788,27 @@ fn run(round: Round, into: Option<PathBuf>) -> tauri::Result<i32> {
             // puts nothing in place outside a run with the pad (`pad/commands.rs`, `setup`).
             f6_harness::commands::setup(app.handle(), &window)?;
             if scripted {
-                // A scripted run's window takes the screen's area under the menu bar, and goes
-                // to no full screen.
-                let (work_width, work_height, frame_width, frame_height) = screen(&window)?;
-                window.set_size(LogicalSize::new(
-                    WINDOW_WIDTH.min(work_width - frame_width),
-                    WINDOW_HEIGHT.min(work_height - frame_height),
-                ))?;
-                window.center()?;
+                // A scripted run's window keeps the inner size the page had, and stands aside: only
+                // a corner of it lies on the working area (and, where the Dock is shown, the part in
+                // the Dock's band: `aside.rs`), so that WebKit, which stops a page's frames while
+                // its window is wholly covered, keeps drawing while the owner works in front of it. It
+                // goes to no full screen.
+                aside::place(app.handle(), &window)?;
                 let handle = app.handle().clone();
                 std::thread::spawn(move || {
                     std::thread::sleep(SCRIPTED_LIMIT);
+                    // The clock's own end is set going first, on a thread of its own: the process
+                    // ends by itself, with the clock's status and writing nothing, once the main
+                    // thread has had `SCRIPTED_GRACE` to answer; where it answered, it ends the
+                    // process itself, and the clock's end does nothing. Set going before the clock
+                    // says anything, so that a standard output that is blocked, which would hold
+                    // the line below, cannot keep the process from ending.
+                    std::thread::spawn(|| {
+                        std::thread::sleep(SCRIPTED_GRACE);
+                        if !PROCESS_ENDED.swap(true, Ordering::SeqCst) {
+                            end_now(ENDED_BY_THE_CLOCK);
+                        }
+                    });
                     say(&format!(
                         "the scripted run ended by the clock after {} s",
                         SCRIPTED_LIMIT.as_secs()
@@ -725,6 +819,14 @@ fn run(round: Round, into: Option<PathBuf>) -> tauri::Result<i32> {
             Ok(())
         })
         .build(tauri::generate_context!())?;
+    // A scripted run is an accessory: no icon in the Dock and no menu bar of its own. Applied as the
+    // application launches, before any window exists.
+    #[cfg(target_os = "macos")]
+    if scripted {
+        app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+    }
+    // A scripted run holds an activity against App Nap for its life (`aside.rs`).
+    let _awake = scripted.then(aside::stay_awake);
     let returned = app.run_return(|_, event| {
         if let tauri::RunEvent::Exit = event {
             // The pad let go, the watcher told that the end is chosen, and every line of the
@@ -736,6 +838,13 @@ fn run(round: Round, into: Option<PathBuf>) -> tauri::Result<i32> {
             f6_harness::log::flush();
         }
     });
+    // A scripted run's clock may already be ending the process, the main thread having answered
+    // later than `SCRIPTED_GRACE`: the end is then the clock's, and the main thread waits for it.
+    if scripted && PROCESS_ENDED.swap(true, Ordering::SeqCst) {
+        loop {
+            std::thread::park();
+        }
+    }
     ENDING.store(true, Ordering::SeqCst);
     // Every line of the pad's log on the disk before the folder is printed.
     f6_harness::log::flush();
@@ -785,30 +894,32 @@ mod tests {
             Ok(Mode::Window { round, into: None }) => round,
             _ => panic!("`{line}` opens no window of its own"),
         };
+        assert_eq!(round("--sitting 5d"), Round::D);
         assert_eq!(round("--sitting 5c"), Round::C);
         assert_eq!(round("--sitting 5b"), Round::B);
         assert_eq!(round("--sitting 5a"), Round::A);
         assert_eq!(round("--sleep"), Round::Sleep);
         assert_eq!(round("--scripted"), Round::All);
         assert_eq!(
-            ["5a", "5b", "5c", "all", "sleep"],
-            [Round::A, Round::B, Round::C, Round::All, Round::Sleep].map(Round::word)
+            ["5a", "5b", "5c", "5d", "all", "sleep"],
+            [Round::A, Round::B, Round::C, Round::D, Round::All, Round::Sleep].map(Round::word)
         );
         // Only the scripted run is scripted: it never sleeps the machine nor goes to full
         // screen.
         assert!(Round::All.scripted());
-        for owner in [Round::A, Round::B, Round::C, Round::Sleep] {
+        for owner in [Round::A, Round::B, Round::C, Round::D, Round::Sleep] {
             assert!(!owner.scripted(), "{owner:?}");
         }
-        // The plain start prints the usage, which names the owner's start of round 5c.
+        // The plain start prints the usage, which names the owner's start of round 5d.
         match mode(&[]) {
-            Err(usage) => assert!(usage.contains("--sitting 5c"), "{usage}"),
+            Err(usage) => assert!(usage.contains("--sitting 5d"), "{usage}"),
             Ok(_) => panic!("the plain start opened a window"),
         }
         // `--sitting` with any other word, with none, or beside any other word.
         for refused in [
             "--sitting",
-            "--sitting 5d",
+            "--sitting 5e",
+            "--sitting 5D",
             "--sitting 5C",
             "--sitting c",
             "--sitting both",
@@ -817,6 +928,19 @@ mod tests {
             "--sitting 5B",
             "--sitting 5b 5a",
             "--sitting 5c 5b",
+            "--sitting 5d 5c",
+            "--sitting 5c 5d",
+            "--sitting 5d --sitting 5c",
+            "--sitting 5c --sitting 5d",
+            "--sitting 5d --scripted",
+            "--scripted --sitting 5d",
+            "--sitting 5d --sleep",
+            "--sleep --sitting 5d",
+            "--sitting 5d --into /x",
+            "--into /x --sitting 5d",
+            "--sitting 5d --sheets-out /x",
+            "--sheets-out /x --sitting 5d",
+            "--scripted --into /x --sitting 5d",
             "--sitting 5b --scripted",
             "--sitting 5c --scripted",
             "--scripted --sitting 5b",
@@ -833,6 +957,7 @@ mod tests {
             "--sheets-out /x --sitting 5b",
             "--scripted --into /x --sitting 5b",
             "--scripted --into /x --sitting 5c",
+            "5d",
             "5c",
             "5b",
             "5a",
@@ -842,9 +967,10 @@ mod tests {
     }
 
     #[test]
-    fn only_the_sittings_of_5b_and_5c_are_runs_with_the_pad() {
+    fn only_the_sittings_of_5b_5c_and_5d_are_runs_with_the_pad() {
         assert!(Round::B.pad());
         assert!(Round::C.pad());
+        assert!(Round::D.pad());
         for without in [Round::A, Round::All, Round::Sleep] {
             assert!(!without.pad(), "{without:?}");
         }

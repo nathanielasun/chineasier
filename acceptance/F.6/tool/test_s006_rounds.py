@@ -12,7 +12,7 @@ import json
 import re
 import unittest
 
-from f6_reckon_case import ALL_FILES, FROM_C, NAMES, RESULT_FILES, ROUND_A_ONLY, S15, S15_B, S15_LONG, S15_MAX, Reckoned, session, session_b
+from f6_reckon_case import ALL_FILES, FROM_C, FROM_D, NAMES, RESULT_FILES, ROUND_A_ONLY, S15, S15_B, S15_LONG, S15_MAX, Reckoned, session, session_b
 from f6_sessions import ATLAS, COMMIT, cover, fields, good, leg
 from f6_sessions_b import (
     COMMIT_B,
@@ -53,7 +53,8 @@ class TwoSessions(Reckoned):
         for name in ROUND_A_ONLY:
             self.assertEqual(COMMIT, out.results[name]["commit"], name)
         self.assertEqual(
-            sorted(f"{n} no result round-5c (no session of round 5c was given)" for n in FROM_C),
+            sorted([f"{n} no result round-5c (no session of round 5c was given)" for n in FROM_C]
+                   + [f"{n} no result round-5d (no session of round 5d was given)" for n in FROM_D]),
             sorted(x for x in out.stdout.splitlines() if " no result " in x),
             out.stdout,
         )
@@ -170,6 +171,9 @@ class FromTheRoundsTheRulesName(Reckoned):
         for name in FROM_C:
             self.assertEqual(["round-5c"], out.missing[name], name)
             self.assertIn(f"{name} no result round-5c (no session of round 5c was given)", out.stdout)
+        for name in FROM_D:
+            self.assertEqual(["round-5d"], out.missing[name], name)
+            self.assertIn(f"{name} no result round-5d (no session of round 5d was given)", out.stdout)
         out = self.go([(STAMP_B, good_b())])
         self.assertEqual(["s014.json"], out.files)
         for name in ("s001", "s002", "s009") + ROUND_A_ONLY:
@@ -177,6 +181,8 @@ class FromTheRoundsTheRulesName(Reckoned):
             self.assertIn(f"{name} no result round-5a (no session of round 5a was given)", out.stdout)
         for name in FROM_C:
             self.assertEqual(["round-5c"], out.missing[name], name)
+        for name in FROM_D:
+            self.assertEqual(["round-5d"], out.missing[name], name)
 
     def test_s006_statement_4_is_read_in_the_session_of_the_sleep_where_one_is_given(self) -> None:
         # Wrong if: the context line of the session of 5a is read where a sleep session was given, or its commit is.
@@ -231,9 +237,6 @@ class Refused(Reckoned):
 
 
 class Replace(Reckoned):
-    def path(self, out, name: str) -> str:
-        return str(out.folder / f"{name}.json")
-
     def test_s006_a_result_that_is_new_is_written_and_told_by_its_verdict(self) -> None:
         # Wrong if: the line opens with another word, or has no path.
         out = self.both()

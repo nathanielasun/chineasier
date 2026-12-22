@@ -5,7 +5,7 @@
 //! `cancel`, which the rule sends, carries the pen's own last point. `take_scroll` and
 //! `take_magnify` first call the rule's `gesture` and send the `cancel` it gives; they send the
 //! slide's `dx` and `dy` and the pinch's `by` and point, and their lines gain `precise`, and the
-//! point sent and `mid`. A pressure and a click write their lines and send nothing. Cut: the
+//! point sent and `mid`. A pressure writes its line and sends nothing. Cut: the
 //! choice in hand and everything it used (`places`, `asked`, `too_soon`, `chosen`, the `lit`
 //! message), the pen's place for the private reader (`PEN_AT`, `DEVICE_MM`, `PEN_DOWN_RX`), the
 //! brush's points (`force`), and the kill of F.1's part 18 (`watcher::stroke_moved`).
@@ -14,6 +14,16 @@
 //! that AppKit gives the native view, logged in `pad.jsonl` in the form of F.1's SESSION.md and
 //! sent to the page. The rule of the pen (`pen.rs`) says which touch is the pen. The scripted
 //! run's touches, slides and pinches are played into the same functions (`played.rs`).
+//!
+//! Round 5d (the plan of round 5d, section 3): a click's `click` line gains the kind of its down
+//! (`how`, by `rules::how_of`), the live touches that do not rest (`fingers`) and the age of the
+//! last pressure line (`pressure_ms`), and its up the greatest stage since the down (`stage_max`);
+//! `take_click` sends one `click` message on the pad's channel, the core let go first, so that the
+//! page can pick a word at the down. A pressure line keeps its time and stage in the core for them.
+//! The scripted run's clicks and their pressure are played into `take_click` and `take_pressure`
+//! (`played.rs`), which take the real ones. A Look Up asked of the pad's view writes its
+//! `quicklook` line here and goes nowhere ([`quicklook`]). Nothing here makes an event, posts one
+//! to the system, or calls on the cursor.
 
 use objc2_app_kit::{NSEvent, NSEventPhase, NSTouchPhase, NSView};
 use serde_json::{Value, json};
@@ -24,6 +34,7 @@ use crate::fields;
 use crate::log;
 use crate::mode;
 use crate::pen::Phase;
+use crate::rules;
 use crate::stream;
 use crate::view::PadView;
 
@@ -201,9 +212,15 @@ pub fn pressure(event: &NSEvent) {
 }
 
 /// What the documented path does with a pressure event once it is taken apart: its line, and
-/// nothing sent. Main thread.
+/// nothing sent. Main thread. Round 5d keeps its `t` in the core as the last pressure line's, and
+/// raises the greatest stage since the last click's down, for [`take_click`].
 pub fn take_pressure(t: f64, rx: f64, value: f32, stage: isize) {
-    let stroke = core::with(|core| core.pen.current()).map_or(-1, |s| s as i64);
+    let stroke = core::with(|core| {
+        core.last_pressure_t = Some(t);
+        core.stage_max = Some(core.stage_max.map_or(stage, |most| most.max(stage)));
+        core.pen.current()
+    })
+    .map_or(-1, |s| s as i64);
     mode::touched();
     log::put("pressure", fields! {"t" => t, "rx" => rx, "stroke" => stroke, "value" => value, "stage" => stage});
 }
@@ -337,10 +354,62 @@ pub fn click(event: &NSEvent, edge: &str) -> isize {
     stage
 }
 
-/// What the documented path does with a click's edge once it is taken apart: its line, and
-/// nothing sent, since a click is taken and ignored (file 03 section 4.1). Main thread.
+/// What the documented path does with a click's edge once it is taken apart: its line, and one
+/// `click` message on the pad's channel, in the order the events came (the plan of round 5d,
+/// section 3). Main thread. `edge` is `down` or `up`.
+///
+/// A down empties the greatest stage since the last down, and gives the kind of the click
+/// (`rules::how_of`), from the age of the last pressure line and the count of live touches that do
+/// not rest, played ones among them; its line and its message carry `how`, `fingers` and
+/// `pressure_ms` (null where no pressure line has come in the session). An up carries `stage_max`,
+/// the greatest stage among the pressure lines since the down, or 1 where none has come. What it
+/// needs of the core is read first and the core let go before the line and the message. A click is
+/// activity for the idle clock as a touch is (`mode::touched`), and nothing more: it holds nothing,
+/// lets nothing go, and calls nothing on the cursor.
 pub fn take_click(t: f64, rx: f64, edge: &str, stage: isize) {
-    let stroke = core::with(|core| core.pen.current()).map_or(-1, |s| s as i64);
+    let down = edge == "down";
+    let (stroke, fingers, pressure_ms, stage_max) = core::with(|core| {
+        if down {
+            core.stage_max = None;
+        }
+        let fingers = core.live.values().filter(|touch| !touch.resting).count();
+        let pressure_ms = core.last_pressure_t.map(|last| t - last);
+        (core.pen.current(), fingers, pressure_ms, core.stage_max.unwrap_or(1))
+    });
+    let stroke = stroke.map_or(-1, |s| s as i64);
     mode::touched();
-    log::put("click", fields! {"t" => t, "rx" => rx, "edge" => edge, "stroke" => stroke, "stage" => stage});
+    if down {
+        let how = rules::how_of(pressure_ms, fingers).word();
+        log::put(
+            "click",
+            fields! {
+                "t" => t, "rx" => rx, "edge" => edge, "stroke" => stroke, "stage" => stage,
+                "how" => how, "fingers" => fingers, "pressure_ms" => pressure_ms,
+            },
+        );
+        stream::send(json!({
+            "kind": "click", "edge": "down", "at": t, "rx": rx,
+            "how": how, "fingers": fingers, "pressure_ms": pressure_ms,
+        }));
+    } else {
+        log::put(
+            "click",
+            fields! {
+                "t" => t, "rx" => rx, "edge" => edge, "stroke" => stroke, "stage" => stage,
+                "stage_max" => stage_max,
+            },
+        );
+        stream::send(json!({"kind": "click", "edge": "up", "at": t, "rx": rx, "stage_max": stage_max}));
+    }
+}
+
+/// Look Up asked of the pad's view (`quickLookWithEvent:`, the plan of round 5d, section 3, and its
+/// choice L14), which the view passes nowhere: its `quicklook` line in `pad.jsonl`, and nothing sent.
+/// No rule reads the line; it shows that the system asked. It is no activity for the idle clock, and
+/// it holds nothing and lets nothing go. Main thread.
+pub fn quicklook(event: &NSEvent) {
+    let rx = now_ms();
+    let t = event.timestamp() * 1000.0;
+    let stroke = core::with(|core| core.pen.current()).map_or(-1, |s| s as i64);
+    log::put("quicklook", fields! {"t" => t, "rx" => rx, "stroke" => stroke});
 }

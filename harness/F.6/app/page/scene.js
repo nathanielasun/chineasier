@@ -6,9 +6,10 @@
 
 import { Batch, intoSquares, runsIn } from "./batch.js";
 import * as S from "./shaders.js";
-import { GUIDE, BLANK, scaleColour, strength } from "./draw.js";
+import { GUIDE, BLANK, scaleColour, strength, channels, clamp } from "./draw.js";
 import { marksOf, ownStrengths } from "./marks.js";
 import { Lights, LINE_FLOATS } from "./families.js";
+import { PICK_VEIL, AZURITE_LIGHT } from "./kept.js";
 
 /** File 08 section 4.16's values that the owner does not set. */
 export const P_NEAR = 48;
@@ -37,6 +38,31 @@ function plateOf(state) {
   if (state.frontier) return { kind: 2, colour: 0, ink: INK_CODE };
   return { kind: 0, colour: BLANK, ink: UNMET_CODE };
 }
+
+/**
+ * The word for a plate's state of 4.6, as a `target` line and a `pick` line write it (round 5d): by the
+ * same tests, in the same order, as `plateOf`.
+ */
+export function plateWord(state) {
+  if (state.met && state.value !== null && !state.inferred) return "filled";
+  if (state.met && state.inferred) return "inferred";
+  if (state.met) return "guide";
+  if (state.frontier) return "frontier";
+  return "unmet";
+}
+
+/**
+ * A colour veiled toward Blank by `by`, as the lighter plate is drawn (the plan of round 5d, section 4):
+ * each sRGB channel c becomes `c + by × (255 − c)`, rounded to a whole of 255.
+ */
+export function veiled(colour, by = PICK_VEIL) {
+  const [r, g, b] = channels(colour).map((c) => Math.round(c + by * (255 - c)));
+  return (r << 16) | (g << 8) | b;
+}
+
+/** Azurite, `#1E5AA8`, and Azurite light, `#8EACD4`, as the marker shader's `uInk` takes them. */
+const INK_AZURITE = [30 / 255, 90 / 255, 168 / 255];
+const INK_AZURITE_LIGHT = channels(AZURITE_LIGHT).map((c) => c / 255);
 
 /** A character's own square for its state, or null where it has none (an unmet character). */
 function squareOf(state) {
@@ -105,12 +131,40 @@ export class Scene {
      */
     this.selected = -1;
     this.named = -1;
+    /**
+     * Round 5d's pick, by `ord`, or -1: the tile a click picked, which only a click and the page's
+     * script change (`main.js`, `setPick`).
+     */
+    this.picked = -1;
+    /**
+     * Round 5d's two marks (the plan of round 5d, section 4), each `plate` (P, the lighter plate) or
+     * `ring` (R, the light blue ring just inside the plate's edge), which the page sets: `marked`, by
+     * `ord` or -1, the target of the leg `marks`, drawn with `markedWith`, its own mark; and the pick,
+     * drawn with `pickedWith`, the mark in force, where `pickShown`, which is false in `marks`, whose
+     * pick is not drawn. P is drawn only on a plate filled with a scale value; on any other plate R
+     * stands in its place. The marked target is drawn in place of the pick where both are set.
+     */
+    this.marked = -1;
+    this.markedWith = "ring";
+    this.pickedWith = "ring";
+    this.pickShown = true;
     /** The named tile's ring, `thin` (section 4.6's) or `heavy` (round 5c's), which `showNamed` sets. */
     this.namedRing = "thin";
     this.added = [];
     this.ring = null;
     this.ringHeavy = null;
     this.selLine = null;
+    /**
+     * Round 5d's marks as drawn (`addMarkers`): `pickRing`, R, one more line of the marker shader, and
+     * `pickPlate`, P, a batch of one plate drawn with the plates' shaders, whose one instance is written
+     * where its tile or colour changes (`aimPick`); and what the frame draws of them, `pickDrawn`, `plate`,
+     * `ring` or `none`, on `pickTile`.
+     */
+    this.pickRing = null;
+    this.pickPlate = null;
+    this.pickPlateHolds = { tile: -1, colour: -1 };
+    this.pickDrawn = "none";
+    this.pickTile = -1;
     /** Round 5b's families as they light and go out (`addFamilies`), or null. */
     this.lights = null;
     const tiles = reply.tiles;
@@ -127,6 +181,14 @@ export class Scene {
     let reachX = 0;
     let reachY = 0;
     const plates = new Array(n);
+    /** Each tile's plate state as a word (`plateWord`), by `ord`, for round 5d's `pick` lines. */
+    this.plateWords = new Array(n);
+    /**
+     * Each tile's scale value, by `ord`, where its plate shows one (filled with it, or an inferred
+     * plate's band of its colour), else null: round 5d's `target` lines, and the order of value in
+     * which `markTargets` pairs the targets of `marks`.
+     */
+    this.values = new Array(n);
     for (let k = 0; k < n; k++) {
       const t = tiles[k];
       this.ti[k] = t.i;
@@ -135,6 +197,10 @@ export class Scene {
       reachX = Math.max(reachX, Math.abs(t.i), Math.abs(t.i + t.w));
       reachY = Math.max(reachY, Math.abs(2 * t.j), Math.abs(2 * t.j + 2));
       plates[k] = plateOf(states.nodes[k]);
+      this.plateWords[k] = plateWord(states.nodes[k]);
+      const shows = this.plateWords[k] === "filled" || this.plateWords[k] === "inferred";
+      const value = states.nodes[k].value;
+      this.values[k] = shows && value !== null && value !== undefined ? value : null;
     }
     this.reachX = reachX;
     this.reachY = reachY;
@@ -365,12 +431,19 @@ export class Scene {
    * start builds the scene's index, and sent to the graphics chip with the scene's other batches.
    * Round 5c adds the heavier ring (the plan of round 5c, section 7): its inner edge 0.11 units
    * outside the plate, where the ring of 4.6 stands, and 3 px wide at every size.
+   *
+   * Round 5d adds its two marks (the plan of round 5d, section 4), each one draw: R, the light blue ring,
+   * one more line of the same shaders in Azurite light, its `uLine` set each frame by `aimPickRing`; and
+   * P, the lighter plate, a batch of one plate drawn with the plates' own shaders, whose one instance is
+   * the picked plate with its fill veiled (`aimPick`). Each line's colour is its own `uInk`: Azurite for
+   * the three lines of rounds 5b and 5c.
    */
   addMarkers(renderer) {
-    const marker = (name, line) => {
+    const marker = (name, line, ink = INK_AZURITE) => {
       const group = new this.PIXI.UniformGroup({
         uBox: { value: new Float32Array(4), type: "vec4<f32>" },
         uLine: { value: new Float32Array(line), type: "vec4<f32>" },
+        uInk: { value: new Float32Array(ink), type: "vec3<f32>" },
       });
       const batch = new Batch(this.PIXI, {
         name: `${this.name}-${name}`,
@@ -390,6 +463,19 @@ export class Scene {
     this.ring = marker("ring", [0.11, 0.045, 1.5, 3]);
     this.ringHeavy = marker("ring-heavy", [0.11, 0, 3, 3]);
     this.selLine = marker("selected", [0.07, 0.11, 3, 6]);
+    this.pickRing = marker("pick-ring", [0, 0, 2, 2], INK_AZURITE_LIGHT);
+    this.pickPlate = new Batch(this.PIXI, {
+      name: `${this.name}-pick-plate`,
+      means: this.batchMeans,
+      texels: 1,
+      data: new Float32Array(4),
+      count: 1,
+      vertex: S.PLATE_VERTEX,
+      fragment: S.BOX_FRAGMENT,
+      frame: this.frame,
+    });
+    this.added.push(this.pickPlate);
+    this.pickPlate.prime(renderer);
     renderer.resetState();
   }
 
@@ -436,6 +522,60 @@ export class Scene {
     box[3] = 1;
   }
 
+  /**
+   * Round 5d's R on `tile`, or on nothing where it is -1, at the frame's `p` (the plan of round 5d,
+   * section 4): its block, and its `uLine`, `[−(e + w)/p, 0, w, w]`. w, the ring's width, is
+   * `clamp(0.16 p, 2, 4.5)` px; e, the plate's own edge, is `clamp(0.16 p, 1.5, 4.5)` on an inferred
+   * plate (kind 1), `clamp(0.08 p, 1, 2)` on the frontier (kind 2), and 0 on any other, so that the
+   * inferred band and the frontier's edge of Ink stay whole outside the ring.
+   */
+  aimPickRing(tile) {
+    this.aimMarker(this.pickRing, tile);
+    if (tile < 0) return;
+    const p = this.frame.uniforms.uP;
+    const w = clamp(0.16 * p, 2, 4.5);
+    const kind = this.plates[tile].kind;
+    const e = kind === 1 ? clamp(0.16 * p, 1.5, 4.5) : kind === 2 ? clamp(0.08 * p, 1, 2) : 0;
+    const line = this.pickRing.group.uniforms.uLine;
+    line[0] = -(e + w) / p;
+    line[1] = 0;
+    line[2] = w;
+    line[3] = w;
+  }
+
+  /**
+   * What the frame draws of round 5d's marks, set as it is prepared, once `p` is (the plan of round 5d,
+   * section 4): the marked target with its own mark where there is one, else the pick with the mark in
+   * force where the pick is shown, else nothing; P only on a plate filled with a scale value, and R in
+   * its place on any other. P's one instance, the plate with its fill veiled (`veiled`), is written to
+   * the graphics chip only where its tile or its colour changes.
+   */
+  aimPick() {
+    if (!this.pickRing) return;
+    let tile = -1;
+    let which = "none";
+    if (this.marked >= 0) {
+      tile = this.marked;
+      which = this.markedWith;
+    } else if (this.pickShown && this.picked >= 0) {
+      tile = this.picked;
+      which = this.pickedWith;
+    }
+    if (which === "plate" && this.plateWords[tile] !== "filled") which = "ring";
+    this.pickTile = tile;
+    this.pickDrawn = tile >= 0 ? which : "none";
+    this.aimPickRing(this.pickDrawn === "ring" ? tile : -1);
+    if (this.pickDrawn !== "plate") return;
+    const colour = veiled(this.plates[tile].colour);
+    const holds = this.pickPlateHolds;
+    if (holds.tile !== tile || holds.colour !== colour) {
+      this.pickPlate.store.set([this.ti[tile], this.tj[tile], this.tw[tile] * 4 + this.plates[tile].kind, colour]);
+      this.pickPlate.send(1);
+      holds.tile = tile;
+      holds.colour = colour;
+    }
+  }
+
   /** Sends every batch's buffers and textures to the graphics chip. */
   prime(renderer) {
     for (const b of this.batches) b.prime(renderer);
@@ -454,6 +594,10 @@ export class Scene {
     // 4, the families' threads, those leaving and then those arriving.
     if (lights) lights.drawThreads(renderer, false);
     d.plates = this.platesBatch.draw(renderer, runs.plates);
+    // Round 5d's mark, P or R (`aimPick`), straight after the plates and before all that is drawn on
+    // them, so that it hides nothing.
+    if (this.pickDrawn === "plate") this.pickPlate.drawWhole(renderer);
+    else if (this.pickDrawn === "ring") this.pickRing.batch.drawWhole(renderer);
     // 7, where the characters are not in full, the threads once more over the plates, at the
     // strength by which the characters are absent, which the shader gives from `p`.
     if (lights && sr < 1) lights.drawThreads(renderer, true);
@@ -545,6 +689,7 @@ export class Scene {
     }
     if (st.sq > 0) this.runsFor(this.squaresLaid, this.reach.squares, box, margin, runs.squares);
     else runs.squares.length = 0;
+    this.aimPick();
 
     // The marks: each one's own strength by 4.7's three steps, times the strength of all.
     ownStrengths(this.marks, p, this.own);

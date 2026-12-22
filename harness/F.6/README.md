@@ -6,29 +6,34 @@ assumes. It draws made-up sheets of the map as design C2 has them: the tiles wit
 colours, the characters in the bundled Chinese face, the squares of words, the stitches
 between them and the marks of the regions.
 
-Rounds 5a and 5b, the first two sessions, are done. Their texts stay at the end of this
-sheet as their records, under "Round 5b's session (done)" and "Round 5a's session (done)".
-The session now is round 5c. It asks three things:
+Rounds 5a, 5b and 5c, the first three sessions, are done. Their texts stay at the end of this
+sheet as their records, under "Round 5c's session (done)", "Round 5b's session (done)" and
+"Round 5a's session (done)". The session now is round 5d. It tries three things on the map:
 
-1. whether a tap of the trackpad is felt while the pad is held, and which way of tapping is
-   right when a finger crosses many words quickly;
-2. whether a thicker ring lets a named word be found sooner at the smallest size at which a
-   touch selects a tile;
-3. a second time, whether a family of about a hundred words comes in without a lost frame.
+1. picking a word with a click of the trackpad, at the smallest size at which a touch selects
+   a word;
+2. two ways of marking the word you pick: a lighter plate, and a light blue ring just inside
+   the plate's edge;
+3. how the map feels in use, with a tap of the trackpad each time the blue line reaches a new
+   word.
 
-A click still chooses nothing, and a route, a card and the detail view are not drawn: those
-come later. The words are made up, and the pictures of the marks are stand-ins drawn for the
-design, not the program's own.
+A press of the trackpad picks the word the blue line is on at the moment you press down, even
+if your finger goes on sliding while you hold the press. The blue line now stays on the last
+word while your finger crosses empty space, and lifting your finger usually no longer moves it
+onto a word you only brushed.
+
+A route, a card and the detail view are not drawn: those come later. The words are made up,
+and the pictures of the marks are stand-ins drawn for the design, not the program's own.
 
 For parts of this session the harness holds the trackpad. While it is held, the pointer is
-frozen in the middle of the window and hidden, and the trackpad is read finger by finger. In
-parts 3, 4 and 5 the trackpad may also tap under your finger: a tap is a small pulse of the
-trackpad's glass, which you feel and do not see. The way out, below, gives the pointer back;
-read it before you build or start anything.
+frozen in the middle of the window and hidden, and the trackpad is read finger by finger. While
+it is held the trackpad also taps under your finger each time the blue line reaches a new
+word: a tap is a small pulse of the trackpad's glass, which you feel and do not see. The way
+out, below, gives the pointer back; read it before you build or start anything.
 
 The application measures and writes what it measured into a log, from which the lead works
-out the results. The session takes about seventeen minutes, in five parts after its start.
-Much of it needs nothing but waiting or watching, and the window says when it needs you.
+out the results. The session takes about twelve minutes, in four parts after its start, and
+the window says when it needs you.
 
 ## Before the session
 
@@ -51,12 +56,14 @@ Much of it needs nothing but waiting or watching, and the window says when it ne
 - In System Settings, under Trackpad, see that "Force Click and haptic feedback" is on.
   If it is off, turn it on for the session, and tell the lead that it was off. Leave every
   other setting of the trackpad as it is.
+- Leave "Tap to click" under Trackpad as it is: the session records whether it is on.
 
 The harness reads, as it starts, whether the laptop is on mains power and whether Low Power
 Mode is on, and writes both into the session's log. Where either is not as asked above, or
 could not be read, the window says so before anything else. Put it right, close the harness
 with Command and Q, and start it again: it reads both only as it starts. You may also press
-Return to go on all the same, but then the result about a family's frames has no verdict.
+Return to go on all the same: the results of this round then keep their verdicts, but the
+times of the frames and of the taps given beside them may differ from the earlier rounds'.
 
 ## The way out
 
@@ -108,7 +115,7 @@ folder first.
 The first time only, install PixiJS, the library the page draws with. This is the one
 thing the harness fetches from the network: one pinned release, from the npm registry, as
 the lock file `harness/F.6/app/pnpm-lock.yaml` names it. It needs pnpm 12, the release it
-was installed with. If round 5a's or round 5b's session was sat from this copy of the
+was installed with. If round 5a's, 5b's or 5c's session was sat from this copy of the
 repository, this and the two copies below are done already, and you may go on to the build.
 
     pnpm --dir harness/F.6/app install --frozen-lockfile
@@ -128,14 +135,14 @@ Build the application. It uses the network for nothing: every crate it needs is 
 release the program itself uses, already on this machine. It builds three programs: the
 harness, `f6-harness`; the watcher, `f6-watcher`, which the harness starts beside itself and
 which you never start; and `f6-restore`, the sixth step of the way out. Build again before the
-session even if you built for round 5b: the harness of round 5c is new. The build takes a
+session even if you built for round 5c: the harness of round 5d is new. The build takes a
 minute or two.
 
     cargo build --release --locked --offline --manifest-path harness/F.6/app/Cargo.toml
 
 Start the session with this one command:
 
-    harness/F.6/app/target/release/f6-harness --sitting 5c
+    harness/F.6/app/target/release/f6-harness --sitting 5d
 
 A window opens with a short introduction. When you press Return it goes to full screen for
 the whole session.
@@ -157,6 +164,184 @@ If the window says that the bundled face is missing, the copy of the face did no
 the page: the session ends there. Press Return to close the harness, and tell the lead.
 
 ## The session, part by part
+
+Stay with the window while it runs, and do not switch to another application: a window
+that is not in front is not drawn, and switching lets the pad go.
+
+The keys are read by their place on the keyboard, as an English keyboard marks them,
+whatever the keyboard's layout:
+
+- **Return** goes on. **Y** and **N** answer the page's questions.
+- **T** holds the pad, where a panel asks for it, and nowhere else: a T pressed on any other
+  screen is refused and changes nothing. Press T once and let go.
+- **Escape** lets the pad go and gives the pointer back, at every press.
+- **P** and **R** answer the two questions that ask which mark: P for the lighter plate, and
+  R for the light blue ring.
+- **W**, in part 3: press it each time a click or a lift lands on a word you did not mean.
+- **M**, in part 3, changes the mark of the picked word between the lighter plate and the
+  light blue ring.
+- **=** and **-**, in part 3, bring the sheet nearer and further by a step.
+
+To click is to press the trackpad down until it clicks. A click picks a word only while the
+pad is held.
+
+The pad is held only where a panel asks for T: for the trial in the start, and for eight
+stretches after it, each of which holds one leg: the marks of part 1, each of the six sets of
+named words of part 2, and the use of the map in part 3. The page gives the pad back itself
+after each, so that the pointer is yours for every question and every panel. If the pad is
+let go during a stretch by anything else (Escape, the sixty seconds, the window losing the
+keyboard, the machine going to sleep), the stretch ends at once; the window says what let it
+go, and offers T to run it again from its beginning, whole, or N to leave it out. Leaving a
+stretch out leaves its result out too, and the questions that would follow it are not asked.
+
+- **The introduction.** Press Return to begin. The window goes to full screen.
+- **The start** (about a minute). Nothing to do but wait at first. The page tries its means
+  of drawing, draws every character of the sheets in the bundled face and sends them to the
+  graphics card, and prepares the sheets. Then the window shows the way out whole, as above,
+  once more; press Return when you have read it. Then a trial of five seconds, before any
+  other hold: press T once, and the pointer jumps to the middle of the window, stops and
+  vanishes. While it is gone, touch the trackpad once, near its lower left corner; a touch in
+  the first second after the window asks for it is not judged, so read the window before you
+  touch. After five seconds the pointer comes back by itself. Then two questions apart: did
+  the pointer vanish, and did it come back. If you answer that the pointer did not come back,
+  no other part begins, the harness holds the pad no more, and the window gives the keys that
+  close the harness; once it has closed, the watcher watches the pointer for ten seconds and
+  gives it back itself if it does not move.
+- **Part 1 of 4: two marks** (about a minute). The sheet of 13,000 words, still. Press T.
+  One word on the sheet is marked, twelve times, one after another: for some words its plate
+  is drawn lighter, and for others a light blue ring runs just inside its edge. Nothing is
+  written beneath the sheet. Touch the trackpad: a thick blue line goes round the word under
+  your finger. Slide until the line is on the marked word, then press the trackpad down until
+  it clicks. The click picks the word, and the next one is marked. Your finger may stay on the
+  trackpad between words. The trackpad taps each time the line reaches a new word. The page
+  gives the pad back by itself after the twelfth. Then one question: which mark was easier to
+  find? Press P for the lighter plate, or R for the light blue ring. The word you pick in parts
+  2 and 3 shows the mark you choose here.
+- **Part 2 of 4: named words, picked by a click** (about five and a half minutes, in six
+  stretches, each after its own T). The sheet of 13,000 words, still. Press T. A word is named
+  twenty times, one after another: its tile gets a thick blue ring, and the word is written
+  beneath the sheet. Slide until the blue line is on the ringed tile, and click. The first
+  click after a word is named is your answer, so click only when the line is where you want
+  it. A click in the first third of a second after a word is named is too soon to count: the
+  band beneath the sheet says "Too soon to count: click again.", and your next click is the
+  answer. Your finger may stay on the trackpad between words. The word you pick shows the mark
+  you chose in part 1; where you chose the lighter plate, a word that is white or grey shows
+  the light blue ring, since it cannot be drawn lighter. Two fingers and the keys do not move
+  the sheet here. The trackpad taps each time the line reaches a new word. The page gives the
+  pad back by itself after the twentieth. Then, each after its own T: twenty more in the same
+  way; twelve more in the same way; twenty more on the sheet of 60,000 words; six words with
+  the sheet nearer; and six more with the sheet nearer still. The page asks nothing in this
+  part.
+- **Part 3 of 4: use the map** (about two and three quarter minutes). The sheet of 13,000
+  words. Press T. For two and a half minutes, use the sheet as you like: one finger moves the
+  blue line, a click picks a word, and two fingers slide and pinch. The trackpad taps each
+  time the line reaches a new word. When your finger rests, the words that share the
+  characters of the word under the blue line light up in blue after a moment, as on the map.
+  After a minute and a quarter the page changes by itself from the sheet of 13,000 words to
+  that of 60,000; if your finger is on the trackpad then, the blue line leaves the word, and
+  comes back on the new sheet as your finger moves. Press W each time a click or a lift lands
+  on a word you did not mean. Press M to change the mark of the picked word between the
+  lighter plate and the light blue ring. `=` and `-` bring the sheet nearer and further. The
+  band shows which sheet is shown, the mark in force, and the two keys. The page gives the pad
+  back by itself at the end.
+- **Part 4 of 4: questions** (about half a minute). Each is answered by Y or N, one at a
+  time: did a tap ever come late, after the blue line had already moved on; were there ever
+  too many taps; did the blue line ever jump, as you lifted your finger or clicked, in a way
+  that seemed wrong; and did a click ever pick a word you did not mean. These four are not
+  asked if you left part 3 out. Then the last: which mark should the map keep for a picked
+  word? Press P for the lighter plate, or R for the light blue ring.
+- **The end.** The pad is let go if it is held. The window says that the session is done and
+  shows its folder, whose text can be selected and copied with Command and C. Press Return to
+  close the harness; the window leaves full screen. The terminal then shows the same folder
+  as its last line. Tell the lead that the session is done, and give that folder.
+
+If the window says that the taps are off for the rest of the session because one took too
+long, press Return: the session goes on, and every part still to come is sat with no tap.
+
+If something goes wrong, the window says what, and the pad is let go. You may close the
+window at any time with Command and Q, which lets the pad go too. The log then keeps every
+part that was finished and every answer you gave. Start again with the same command: each
+start makes a new session, from its beginning. Tell the lead the folders of both. If the
+window says that PixiJS is not on the page, run the two copy commands and the build command
+above again.
+
+## Working out the results
+
+Each session is a folder under `data/harness/F.6/` at the top of the repository, which
+git ignores. It is named by the moment it began, in UTC, such as
+`data/harness/F.6/2026-12-22T09-30-00Z`, and holds two files: `session.log`, and `pad.jsonl`,
+the application's own record of the pad. The terminal that started the harness prints the
+folder too. From the top of the repository, with the names of the sessions of rounds 5a, 5b,
+5c and 5d in place of the examples, one of each round, make a folder for the results and run
+the reckoning on the four sessions at once:
+
+    mkdir -p data/harness/F.6/results
+
+    python3 harness/F.6/reckon.py --session data/harness/F.6/2026-12-17T09-30-00Z --session data/harness/F.6/2026-12-20T09-30-00Z --session data/harness/F.6/2026-12-21T09-30-00Z --session data/harness/F.6/2026-12-22T09-30-00Z --results data/harness/F.6/results
+
+This section is the lead's: the owner makes no folder and runs no reckoning. The reckoning
+follows `harness/F.6/SESSION.md`, which says which statement draws on which round and how a
+leg cut short is passed over; for one statement, whether a tap made with the pad held moves
+the touch it is made under, it reads the `pad.jsonl` of the session of round 5c as well. It
+prints one line for each statement, `holds` or `fails`, with the file it wrote, `s001.json` to
+`s005.json`, `s009.json`, `s011.json` to `s016.json`, `s018.json`, `s019.json` and
+`s021.json` in the results folder, or `no result` and which part or round is missing. It
+writes no result over a file that differs from it unless the statement is named in
+`--replace`. Each file holds the verdict, the commit the harness was built on, and every
+number measured. A verdict of `fails` is a finding about the architecture's assumption, with
+a fallback that file 08 names, or, for the taps and the click, a finding for the owner, and
+not a fault of the harness or of the laptop.
+
+The lead, and nobody else, puts results into `harness/F.6/`.
+
+## Other ways to start it
+
+These are for the agents who build the harness, and you do not need them. Each of them runs
+with `F6_CURSOR_TRAP=1` set in the same command, and none of them can hold the pad, make the
+trackpad tap or click anything.
+
+- `harness/F.6/app/target/release/f6-harness --scripted` makes a session with no person,
+  through round 5a's parts, then round 5b's, then round 5c's, then round 5d's, in short legs,
+  and ends by itself within seven minutes. With `--into DIR` after it, its session's folder is
+  made under DIR and not under `data/`, as the tests have it. It shows each panel that a key
+  passes for a moment and passes it as the key would, a question by the key that lets every
+  later part be played, and writes a `panel` line for each. It plays the reading part of 5a by
+  presses of its keys, and in place of the sleep it loses the drawing's context by WebGL's own
+  means and restores it. In rounds 5b to 5d it moves the sheet by made-up slides and pinches
+  and plays made-up touches through the application's rule of the finger; in round 5b it also
+  plays T and Escape into the application's own function of the keys, where T is refused,
+  since such a run never holds the pad. In rounds 5c and 5d it plays the rule of a tap with
+  made-up touches and asks the application for each tap that the rule gives; the application
+  counts each, writes it and answers, and makes none: a run without the pad never calls the
+  system to tap. In round 5d it plays its clicks inside the harness: made-up clicks, and their
+  pressure, go into the application's own functions that take the trackpad's clicks, and no
+  event is ever posted to the system. It makes no leg of yours and writes no answer. It never
+  goes to full screen and never puts the laptop to sleep. An agent or the gate may make such a
+  run while you work, and what you may see of it, for a few minutes, is a small square at the
+  lower left corner of the screen, in front of your windows. Where the Dock is kept shown, the
+  square stands at the corner just above the Dock or just right of it, and a strip of the
+  window lies below or beside it, in the Dock's band: 24 points wide one way and as long as the
+  Dock is thick the other (for example 24 points by 45 below the square, or 64 by 24 beside
+  it). The window is in front of your windows but behind the Dock, and the Dock draws only as
+  long as its icons, so you may see that strip wherever the Dock's own tile does not cover it.
+  With the Dock hidden, the square is all there is. The square takes no key and can be left
+  alone, it cannot be moved or resized, nor quit from the keyboard, and it goes by itself when
+  the run ends.
+  A click on it makes the harness the active application, with nothing in it to type into,
+  until you click back into your own window. Its session is marked as scripted and gives no
+  result: the reckoning only prints its numbers.
+- `harness/F.6/app/target/release/f6-harness --sheets-out DIR` writes the three made-up
+  sheets, `day`, `mid` and `full`, into DIR as `day.json`, `mid.json` and `full.json` in the
+  form of `SESSION.md`, prints their `sheet` lines, and ends without opening a window.
+
+## Round 5c's session (done)
+
+The text that follows is round 5c's sheet from its part "The session, part by part", kept
+word for word as its record, with the command that started the session taken out, so that
+nobody starts round 5c again from this sheet by habit. Its session was sat, and its results
+are with the lead.
+
+### The session, part by part
 
 Stay with the window while it runs, and do not switch to another application: a window
 that is not in front is not drawn, and switching lets the pad go.
@@ -288,60 +473,6 @@ part that was finished and every answer you gave. Start again with the same comm
 start makes a new session, from its beginning. Tell the lead the folders of both. If the
 window says that PixiJS is not on the page, run the two copy commands and the build command
 above again.
-
-## Working out the results
-
-Each session is a folder under `data/harness/F.6/` at the top of the repository, which
-git ignores. It is named by the moment it began, in UTC, such as
-`data/harness/F.6/2026-12-21T09-30-00Z`, and holds two files: `session.log`, and `pad.jsonl`,
-the application's own record of the pad. The terminal that started the harness prints the
-folder too. From the top of the repository, with the names of the sessions of rounds 5a, 5b
-and 5c in place of the examples, one of each round, make a folder for the results and run
-the reckoning on the three sessions at once:
-
-    mkdir -p data/harness/F.6/results
-
-    python3 harness/F.6/reckon.py --session data/harness/F.6/2026-12-17T09-30-00Z --session data/harness/F.6/2026-12-20T09-30-00Z --session data/harness/F.6/2026-12-21T09-30-00Z --results data/harness/F.6/results
-
-This section is the lead's: the owner makes no folder and runs no reckoning. The reckoning
-follows `harness/F.6/SESSION.md`, which says which statement draws on which round and how a
-leg cut short is passed over; for one statement, the tap felt with the pad held, it reads the
-`pad.jsonl` of the session of round 5c as well. It prints one line for each statement,
-`holds` or `fails`, with the file it wrote, `s001.json` to `s005.json`, `s009.json`,
-`s011.json` to `s016.json`, `s018.json` and `s019.json` in the results folder, or `no result`
-and which part or round is missing. It writes no result over a file that differs from it
-unless the statement is named in `--replace`. Each file holds the verdict, the commit the
-harness was built on, and every number measured. A verdict of `fails` is a finding about the
-architecture's assumption, with a fallback that file 08 names, or, for the taps, a finding
-for the owner, and not a fault of the harness or of the laptop.
-
-The lead, and nobody else, puts results into `harness/F.6/`.
-
-## Other ways to start it
-
-These are for the agents who build the harness, and you do not need them. Each of them runs
-with `F6_CURSOR_TRAP=1` set in the same command, and none of them can hold the pad or make the
-trackpad tap.
-
-- `harness/F.6/app/target/release/f6-harness --scripted` makes a session with no person,
-  through round 5a's parts, then round 5b's, then round 5c's, in short legs, and ends by
-  itself within seven minutes. With `--into DIR` after it, its session's folder is made under
-  DIR and not under `data/`, as the tests have it. It shows each panel that a key passes for
-  a moment and passes it as the key would, a question by the key that lets every later part
-  be played, and writes a `panel` line for each. It plays the reading part of 5a by presses
-  of its keys, and in place of the sleep it loses the drawing's context by WebGL's own means
-  and restores it. In rounds 5b and 5c it moves the sheet by made-up slides and pinches and
-  plays made-up touches through the application's rule of the finger; in round 5b it also
-  plays T and Escape into the application's own function of the keys, where T is refused,
-  since such a run never holds the pad. In round 5c it plays the rule of a tap with made-up
-  touches and asks the application for each tap that the rule gives; the application counts
-  each, writes it and answers, and makes none: a run without the pad never calls the system
-  to tap. It makes no leg of yours and writes no answer. It never goes to full screen and
-  never puts the laptop to sleep. Its session is marked as scripted and gives no result: the
-  reckoning only prints its numbers.
-- `harness/F.6/app/target/release/f6-harness --sheets-out DIR` writes the three made-up
-  sheets, `day`, `mid` and `full`, into DIR as `day.json`, `mid.json` and `full.json` in the
-  form of `SESSION.md`, prints their `sheet` lines, and ends without opening a window.
 
 ## Round 5b's session (done)
 

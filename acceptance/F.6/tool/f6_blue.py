@@ -1,0 +1,190 @@
+"""The readings that statement 22's test makes of a scripted run's log: the blue line, the take-back and the pick worked out from a
+line's own fields (SESSION.md, "What statements 17 and 22 hold the scripted run of round 5d to").
+
+Standard library alone. Each function takes lines of a log as `(kind, fields)` pairs in the order they stand in and returns the problems it
+found, as sentences: an empty list says the claim holds. They are pure, so that each is tried on a log made up by hand
+(`test_s022_blue_line.py` holds such a log for the checks' own tests). A rule's value (`at_press` or `back300`) is read from each
+line's own `rule`: no claim holds the value in force.
+"""
+
+from __future__ import annotations
+
+from f6_taps import number
+
+Line = tuple[str, dict[str, str]]
+
+LEGS_D = ("marks", "click-mid-1", "click-mid-2", "click-tempt", "click-full", "click-12", "click-48", "free")
+NOTHING_PICKED = ("fingers", "no_record", "no_touch", "leg")
+RULES = ("at_press", "back300")
+
+
+def d_lines(log: list[Line]) -> list[Line]:
+    """The lines of round 5d's legs, each leg from its `leg` line to the line before the next `leg` line, in the log's order (the
+    panels between them stand in the lines of the leg before). Lines before the first of them are not."""
+    out: list[Line] = []
+    inside = False
+    for kind, fields in log:
+        if kind == "leg":
+            inside = fields.get("name") in LEGS_D
+        if inside:
+            out.append((kind, fields))
+    return out
+
+
+def take_back(under: str, earlier: str, path_mm: str, depth_mm: str) -> tuple[bool, str]:
+    """Whether the take-back acts, and the tile it leaves the line on: it acts where `earlier` is a tile other than `under`, the
+    path is under 1.5 mm and the depth is a number under 0.2 mm."""
+    path, depth = number(path_mm), number(depth_mm)
+    acts = earlier != "none" and earlier != under and path is not None and path < 1.5 and depth is not None and depth < 0.2
+    return acts, (earlier if acts else under)
+
+
+def lift_problems(lines: list[Line]) -> list[str]:
+    out = []
+    for kind, f in lines:
+        if kind != "lift":
+            continue
+        acts, left = take_back(f["under"], f["earlier"], f["path_mm"], f["depth_mm"])
+        if f.get("acted") != ("1" if acts else "0"):
+            out.append(f"lift n={f.get('n')}: acted={f.get('acted')}, the take-back says {int(acts)} from its own fields")
+        if f.get("left") != left:
+            out.append(f"lift n={f.get('n')}: left={f.get('left')}, the take-back leaves {left}")
+    return out
+
+
+def lift_select_problems(lines: list[Line]) -> list[str]:
+    """A `select` line with `by=lift` whose `tile` is the `left` of the lift before it stands directly after each `lift` line with
+    `acted=1`, and after no other line."""
+    out = []
+    for i, (kind, f) in enumerate(lines):
+        before = lines[i - 1] if i else None
+        if kind == "select" and f.get("by") == "lift":
+            if before is None or before[0] != "lift" or before[1].get("acted") != "1" or before[1].get("left") != f.get("tile") or f.get("what") != "tile":
+                out.append(f"select by=lift at {f.get('at')} does not stand directly after the acted lift naming its tile")
+        if kind == "lift" and f.get("acted") == "1":
+            after = lines[i + 1] if i + 1 < len(lines) else None
+            if after is None or after[0] != "select" or after[1].get("by") != "lift" or after[1].get("tile") != f.get("left"):
+                out.append(f"lift n={f.get('n')} acted=1 has no `select` by=lift of its `left` directly after it")
+    return out
+
+
+def downs(lines: list[Line]) -> list[dict[str, str]]:
+    return [f for k, f in lines if k == "click" and f.get("edge") == "down"]
+
+
+def click_rule_problems(lines: list[Line]) -> list[str]:
+    return [f"click n={f.get('n')}: rule={f.get('rule')}" for f in downs(lines) if f.get("rule") not in RULES]
+
+
+def back300_problems(lines: list[Line]) -> list[str]:
+    out = []
+    for f in downs(lines):
+        if number(f.get("path_mm")) is None:
+            if f.get("back300") != "none":
+                out.append(f"click n={f.get('n')}: path_mm none but back300={f.get('back300')}")
+            continue
+        _, left = take_back(f["at_press"], f["earlier"], f["path_mm"], f["depth_mm"])
+        if f.get("back300") != left:
+            out.append(f"click n={f.get('n')}: back300={f.get('back300')}, the take-back from its own fields gives {left}")
+    return out
+
+
+def picked_problems(lines: list[Line]) -> list[str]:
+    out = []
+    lifts = {f["n"]: f for k, f in lines if k == "lift"}
+    for f in downs(lines):
+        name = f.get("n")
+        if f.get("why") in NOTHING_PICKED:
+            want = "none"
+        elif f.get("how") == "tap":
+            lift = lifts.get(f.get("lift_n", "none"))
+            down_at, up_at = number(f.get("down_at")), number(lift.get("up_at")) if lift else None
+            want = lift["left"] if lift and down_at is not None and up_at is not None and down_at - up_at <= 300 else "none"
+        else:
+            want = f.get(f.get("rule", ""), "?")
+        if f.get("picked") != want:
+            out.append(f"click n={name} how={f.get('how')} rule={f.get('rule')} why={f.get('why')}: picked={f.get('picked')}, wanted {want}")
+    return out
+
+
+def effect_problems(lines: list[Line]) -> list[str]:
+    out = []
+    for f in downs(lines):
+        picked, before = f.get("picked", "none"), f.get("before", "none")
+        if f.get("why") != "none":
+            want = "none"
+        elif picked != "none" and before == "none":
+            want = "select"
+        elif picked != "none" and picked != before:
+            want = "move"
+        elif picked != "none":
+            want = "keep"
+        elif before != "none":
+            want = "clear"
+        else:
+            want = "none"
+        if f.get("effect") != want:
+            out.append(f"click n={f.get('n')}: effect={f.get('effect')}, wanted {want}")
+    return out
+
+
+def pick_problems(lines: list[Line]) -> list[str]:
+    """A `pick` line with `by=click`, whose `tile` is the click's `picked` and whose `click_n` is the click's `n`, stands directly
+    after each `click` line with `edge=down` whose effect is `select`, `move` or `clear`, and after no other `click` line."""
+    out = []
+    for i, (kind, f) in enumerate(lines):
+        after = lines[i + 1] if i + 1 < len(lines) else None
+        if kind == "click" and f.get("edge") == "down":
+            wants = f.get("effect") in ("select", "move", "clear")
+            has = after is not None and after[0] == "pick" and after[1].get("by") == "click"
+            if wants != has:
+                out.append(f"click n={f.get('n')} effect={f.get('effect')}: pick directly after it is {has}")
+            if wants and has:
+                p = after[1]
+                want_tile = "none" if f.get("effect") == "clear" else f.get("picked")
+                if p.get("click_n") != f.get("n") or p.get("tile") != want_tile:
+                    out.append(f"click n={f.get('n')}: its pick names click_n={p.get('click_n')} tile={p.get('tile')}, wanted {f.get('n')} {want_tile}")
+                if (p.get("what") == "none") != (p.get("tile") == "none"):
+                    out.append(f"click n={f.get('n')}: its pick's what={p.get('what')} does not agree with its tile={p.get('tile')}")
+        if kind == "pick" and f.get("by") == "click":
+            before = lines[i - 1] if i else None
+            if before is None or before[0] != "click" or before[1].get("edge") != "down":
+                out.append(f"pick at {f.get('at')} by=click does not stand directly after a click down")
+    return out
+
+
+def drawn_problems(lines: list[Line], log: list[Line]) -> list[str]:
+    """Each `pick` line's `drawn`: `none` where its `what` is `none` and in `marks`, else `plate` where the last `mark` line before it
+    (in the whole log) says `which=plate` and its own `plate` is `filled`, `ring` otherwise."""
+    out = []
+    last_mark = "ring"
+    seen = {id(f) for _, f in lines}
+    for kind, f in log:
+        if kind == "mark":
+            last_mark = f.get("which", last_mark)
+        if kind != "pick" or id(f) not in seen:
+            continue
+        want = "none" if (f.get("what") == "none" or f.get("leg") == "marks") else ("plate" if last_mark == "plate" and f.get("plate") == "filled" else "ring")
+        if f.get("drawn") != want:
+            out.append(f"pick at {f.get('at')} leg={f.get('leg')}: drawn={f.get('drawn')}, wanted {want}")
+    return out
+
+
+def choice_problems(lines: list[Line]) -> list[str]:
+    out = []
+    by_n = {(f.get("leg"), f.get("n")): f for f in downs(lines)}
+    for k, f in lines:
+        if k != "choice":
+            continue
+        click = by_n.get((f.get("leg"), f.get("click_n")))
+        if f.get("how") != "click":
+            out.append(f"choice n={f.get('n')} leg={f.get('leg')}: how={f.get('how')}")
+        if click is None:
+            out.append(f"choice n={f.get('n')} leg={f.get('leg')}: names no click down (click_n={f.get('click_n')})")
+            continue
+        if f.get("selected") != click.get("picked"):
+            out.append(f"choice n={f.get('n')} leg={f.get('leg')}: selected={f.get('selected')}, its click picked {click.get('picked')}")
+        right = "1" if f.get("selected") == f.get("target") else "0"
+        if f.get("right") != right:
+            out.append(f"choice n={f.get('n')} leg={f.get('leg')}: right={f.get('right')}, wanted {right}")
+    return out

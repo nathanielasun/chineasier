@@ -22,6 +22,7 @@ from pathlib import Path
 from f6_sessions import COMMIT, LEG_STATS, text
 from f6_sessions_b import STAMP_A, STAMP_B, good_b
 from f6_sessions_c import PAD, STAMP_C, good_c
+from f6_sessions_d import STAMP_D, good_d
 from f6_support import HARNESS, RECKON, ROOT, run, said
 
 # The sixteen statements the reckoning covers. A session of each of rounds 5a and 5b gives the ten whose rules draw on
@@ -29,10 +30,12 @@ from f6_support import HARNESS, RECKON, ROOT, run, said
 # 5a alone the six whose rules stay 5a's, one of 5c alone the four of `FROM_C`.
 RESULT_FILES = ("s001", "s002", "s003", "s004", "s005", "s009", "s011", "s012", "s014", "s016")
 ROUND_A_ONLY = ("s003", "s004", "s005", "s011", "s012", "s016")
-FROM_C = ("s013", "s015", "s018", "s019")  # the statements that draw on a session of round 5c
-ALL_FILES = tuple(sorted(RESULT_FILES + FROM_C))
+FROM_C = ("s013", "s015", "s018")  # the statements that draw on a session of round 5c (19 moved to round 5d's `free`)
+FROM_D = ("s019", "s021")  # the statements that draw on a session of round 5d
+ABC_FILES = tuple(sorted(RESULT_FILES + FROM_C))  # what a session of each of 5a, 5b and 5c gives: thirteen
+ALL_FILES = tuple(sorted(RESULT_FILES + FROM_C + FROM_D))  # what a session of each of the four rounds gives: fifteen
 FROM_B = ("s001", "s002", "s009", "s014")  # the statements that draw on a session of round 5b
-RESULT_NAME = r"^s(001|002|003|004|005|009|011|012|013|014|015|016|018|019)\.json$"
+RESULT_NAME = r"^s(001|002|003|004|005|009|011|012|013|014|015|016|018|019|021)\.json$"
 
 
 def leg_names(*legs: str) -> set[str]:
@@ -96,17 +99,30 @@ S18 = {
     "free_taps", "free_matched", "free_strays", "felt_free", "match_median_ms", "match_max_ms", "move_after_max_mm",
     "move_before_max_mm", "pressure_after", "pressure_before", "call_us_max",
 }  # fmt: skip
-S19_RULE = {
-    "tap_form", "tap_value", "kept_passes", "kept_taps", "kept_fast", "taps_off_slow", "tap_late", "tap_too_many",
-    "fast_softer",
-}  # fmt: skip
-S19_BESIDE = (
-    {"stop_taps", "keep_stop_taps", "tap_heard", "patterns_differ", "softest", "main_kind", "stops_near", "stops_far",
-     "stops_edge", "late_median_ms", "late_max_ms", "call_us_max", "passings_back", "over_20_share_taps",
-     "over_20_share_free"}
-    | {f"form_{k}_{name}" for k in range(4) for name in ("secs", "passes", "taps")}
+S19_LEG = (
+    {f"{sheet}_{name}" for sheet in ("mid", "full") for name in ("secs", "passes", "taps", "why_tapped", "why_off", "why_frame", "why_gap")}
+    | {"late_median_ms", "late_max_ms", "call_us_max", "passings_back", "over_20_share_taps", "over_20_share_free", "wrong_lines",
+       "taps_off_slow"}
 )  # fmt: skip
-S19 = S19_RULE | S19_BESIDE
+S19_ANSWERS = {"tap_late", "tap_too_many", "line_jumped", "click_wrong"}
+S19 = S19_LEG | S19_ANSWERS
+_S21_LEG = ("choices", "right", "median_ms")
+S21_RULE = {"choices", "right", "timed", "median_ms"}
+S21_LEGS = {f"{leg}_{name}" for leg in ("click_mid_1", "click_mid_2", "click_full") for name in ("choices", "right", "timed", "median_ms")}
+S21_CAND = {
+    "cand_at_press", "cand_at_release", "cand_back300", "cand_back150", "cand_back100", "cand_longest", "cand_raw", "choices_tap",
+    "choices_no_up", "back_differs", "back_differs_press_right", "back_differs_back_right", "lifted", "lifted_right",
+    "nothing_fingers", "nothing_no_record", "nothing_no_touch", "look_median_ms", "look_none", "press_median_ms",
+}  # fmt: skip
+S21_BESIDE = (
+    {f"{leg}_{name}" for leg in ("click_tempt", "click_12", "click_48") for name in _S21_LEG}
+    | {f"tempt_{kind}_{name}" for kind in ("edge", "touching") for name in _S21_LEG}
+)  # fmt: skip
+S21_MARKS = {f"marks_{mark}_{name}" for mark in ("plate", "ring") for name in (*_S21_LEG, "value_median")}
+S21_ANSWERS = {"mark_seen", "mark_kept"}
+S21_CLICKS = {"clicks_press", "clicks_tap", "clicks_unknown"}
+S21_C = {"c_heavy_choices", "c_heavy_right", "c_heavy_median_ms"}  # beside, where a session of 5c is given
+S21 = S21_RULE | S21_LEGS | S21_CAND | S21_BESIDE | S21_MARKS | S21_ANSWERS | S21_CLICKS
 S11 = {f"{what}_{kind}" for what in ("corner", "inside", "s20", "s25", "s30", "s40") for kind in ("diff", "ok")} | {
     "shader_ok_count",
     "uploads_max",
@@ -133,6 +149,7 @@ NAMES = {
     "s016": S16,
     "s018": S18,
     "s019": S19,
+    "s021": S21,
 }
 
 
@@ -170,25 +187,27 @@ class Outcome:
 
     def expected_files(self) -> tuple[str, ...]:
         """The results that a run of these sessions is to write, by the rounds each draws on: 3, 4, 5, 11, 12 and 16
-        on 5a, 1, 2 and 9 on 5a and 5b, 14 on 5b, 13, 15, 18 and 19 on 5c."""
+        on 5a, 1, 2 and 9 on 5a and 5b, 14 on 5b, 13, 15 and 18 on 5c, 19 and 21 on 5d."""
         have = set(self.rounds)
         wanted = {
             "s001": {"5a", "5b"}, "s002": {"5a", "5b"}, "s003": {"5a"}, "s004": {"5a"}, "s005": {"5a"},
             "s009": {"5a", "5b"}, "s011": {"5a"}, "s012": {"5a"}, "s013": {"5c"}, "s014": {"5b"}, "s015": {"5c"},
-            "s016": {"5a"}, "s018": {"5c"}, "s019": {"5c"},
+            "s016": {"5a"}, "s018": {"5c"}, "s019": {"5d"}, "s021": {"5d"},
         }  # fmt: skip
         return tuple(name for name, rounds in wanted.items() if rounds <= have)
 
     def commit_of(self, name: str) -> str:
         """The commit a result is to carry: that of the session of the last round the statement draws on, in the order 5a,
         5b, 5c (the sleep's for statement 4 where one was given)."""
+        if name in FROM_D and "5d" in self.rounds:
+            return self.rounds["5d"][1]
         if name in FROM_C and "5c" in self.rounds:
             return self.rounds["5c"][1]
         if name in FROM_B and "5b" in self.rounds:
             return self.rounds["5b"][1]
         if name == "s004" and "sleep" in self.rounds:
             return self.rounds["sleep"][1]
-        for round_ in ("5a", "both", "5b", "5c"):
+        for round_ in ("5a", "both", "5b", "5c", "5d"):
             if round_ in self.rounds:
                 return self.rounds[round_][1]
         raise AssertionError("no session")
@@ -281,6 +300,19 @@ class Reckoned(unittest.TestCase):
         """A session of round 5c alone (the good one by default)."""
         return self.go([(STAMP_C, good_c() if c is None else c)])
 
+    def only_d(self, d: dict[str, list[str]] | None = None) -> Outcome:
+        """A session of round 5d alone (the good one by default)."""
+        return self.go([(STAMP_D, good_d() if d is None else d)])
+
+    def four(self, a=None, b=None, c=None, d=None) -> Outcome:  # noqa: ANN001
+        """A session of each of the four rounds: the good one of 5a, 5b, 5c and 5d by default."""
+        from f6_sessions import good
+
+        return self.go(
+            [(STAMP_A, good() if a is None else a), (STAMP_B, good_b() if b is None else b), (STAMP_C, good_c() if c is None else c),
+             (STAMP_D, good_d() if d is None else d)]
+        )
+
     @staticmethod
     def snapshot() -> dict[str, object]:
         """What a reckoning could have written under harness/F.6/ or changed there: each file with
@@ -328,6 +360,10 @@ class Reckoned(unittest.TestCase):
         for name, value in expected.items():
             self.assertIn(name, numbers, f"no number {name}")
             self.assertAlmostEqual(value, numbers[name], places=6, msg=name)
+
+    def path(self, out: Outcome, name: str) -> str:
+        """The path the reckoning prints for a result: its file in the results folder."""
+        return str(out.folder / f"{name}.json")
 
     def note(self, outcome: Outcome, name: str) -> str:
         self.assertIn(name, outcome.results, outcome.describe())

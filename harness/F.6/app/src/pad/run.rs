@@ -7,8 +7,8 @@
 //! first thing in `main`, from what the start read in its arguments, and never changed: a second
 //! setting ends the process.
 //!
-//! - `f6-harness --sitting 5b` and `f6-harness --sitting 5c` are runs with the pad, and so are
-//!   `f6-watcher` and `f6-restore`.
+//! - `f6-harness --sitting 5b`, `f6-harness --sitting 5c` and `f6-harness --sitting 5d` are runs
+//!   with the pad, and so are `f6-watcher` and `f6-restore`.
 //! - Every other start is without it: `--sitting 5a`, `--scripted`, `--sleep` and
 //!   `--sheets-out`.
 //!
@@ -40,8 +40,8 @@
 //!   `guard::install` (the restore on a signal or a panic), `watcher::start` and
 //!   `mode::start_ticker`. Should AppKit deliver an event to a view all the same, the view takes
 //!   none (`view.rs`, `native`).
-//! - `mode::enter`, the one way the pad is held, refuses first on the permit, which `--sitting 5b`
-//!   and `--sitting 5c` alone grant.
+//! - `mode::enter`, the one way the pad is held, refuses first on the permit, which `--sitting 5b`,
+//!   `--sitting 5c` and `--sitting 5d` alone grant.
 //! - Tauri's own calls on the cursor (`set_cursor_grab`, `set_cursor_visible`,
 //!   `set_cursor_position`, `set_cursor_icon`, `set_ignore_cursor_events`) are never made, as in
 //!   F.1, and no event is posted to the system.

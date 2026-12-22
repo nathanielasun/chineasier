@@ -21,16 +21,20 @@
 //!   `rules::breaks` says whether a call sets it: from the second call made in the start on, one
 //!   that took longer than `rules::BREAKER_US`; the first call never does, however long it takes,
 //!   since AppKit may make its performer ready in it. Its `call_us` is written like any other.
-//! - The reading of four of the system's settings of the trackpad, which the page writes into the
-//!   `trackpad` line (harness/F.6/SESSION.md, "Round 5c's lines"), so that where no tap is felt the
-//!   lead can see at once whether the system's own switch was off. Each is read by running
-//!   `/usr/bin/defaults read com.apple.AppleMultitouchTrackpad <key>` once, as the application
-//!   starts and before its window opens, with a limit of two seconds each; the four are read side by
-//!   side, so that the start waits two seconds at most. The values are kept for the life of the
-//!   process, and `pad_hello` gives them to the page as `trackpad`. Reading the user's own settings
-//!   calls nothing on the network, holds nothing of the project, and touches neither the pointer nor
-//!   the trackpad. Which of these keys, if any, governs a program's tap is not known (the plan's
-//!   question L11); no rule reads the line.
+//! - The reading of six of the system's settings of the trackpad, which the page writes into the
+//!   `trackpad` line (harness/F.6/SESSION.md, "Round 5c's lines" and "Round 5d's lines"), so that
+//!   where no tap is felt the lead can see at once whether the system's own switch was off, and
+//!   whether "Tap to click" was on. Each is read by running `/usr/bin/defaults read <domain> <key>`
+//!   once, as the application starts and before its window opens, with a limit of two seconds each;
+//!   the six are read side by side, so that the start waits two seconds at most. Four are round 5c's,
+//!   in the built-in trackpad's domain, `com.apple.AppleMultitouchTrackpad`; round 5d (the plan of
+//!   round 5d, section 3) adds `Clicking` from that domain (`clicking`) and from the Bluetooth
+//!   trackpad's, `com.apple.driver.AppleBluetoothMultitouch.trackpad` (`clicking_bt`). The values are
+//!   kept for the life of the process, and `pad_hello` gives them to the page as `trackpad`. Reading
+//!   the user's own settings calls nothing on the network, holds nothing of the project, writes no
+//!   setting, and touches neither the pointer nor the trackpad. Which of the first four keys, if any,
+//!   governs a program's tap is not known (the plan of round 5c's question L11); no rule reads the
+//!   line, and nothing is changed by the values.
 //!
 //! Of `mode`, this file reads whether the pad is held (`mode::ON`) and nothing else: it neither
 //! holds nor lets go the pad, and a tap is not activity for the idle clock (`mode::touched` is not
@@ -171,57 +175,64 @@ fn actuate(pattern: Pattern) -> u64 {
     u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX)
 }
 
-/// The domain of the trackpad's settings.
-const DOMAIN: &str = "com.apple.AppleMultitouchTrackpad";
-/// The four settings, each by the name of its field in the `trackpad` line and its key in the
-/// domain, in the line's order.
-const SETTINGS: [(&str, &str); 4] = [
-    ("force_suppressed", "ForceSuppressed"),
-    ("actuate_detents", "ActuateDetents"),
-    ("actuation_strength", "ActuationStrength"),
-    ("first_click_threshold", "FirstClickThreshold"),
+/// The domain of the built-in trackpad's settings.
+const TRACKPAD: &str = "com.apple.AppleMultitouchTrackpad";
+/// The domain of the Bluetooth trackpad's settings, which holds its own `Clicking` (round 5d).
+const BLUETOOTH: &str = "com.apple.driver.AppleBluetoothMultitouch.trackpad";
+/// How many settings are read.
+const COUNT: usize = 6;
+/// The six settings, each by the name of its field in the `trackpad` line, its domain and its key in
+/// the domain, in the line's order: round 5c's four, then `Clicking` (tap to click) from each domain.
+const SETTINGS: [(&str, &str, &str); COUNT] = [
+    ("force_suppressed", TRACKPAD, "ForceSuppressed"),
+    ("actuate_detents", TRACKPAD, "ActuateDetents"),
+    ("actuation_strength", TRACKPAD, "ActuationStrength"),
+    ("first_click_threshold", TRACKPAD, "FirstClickThreshold"),
+    ("clicking", TRACKPAD, "Clicking"),
+    ("clicking_bt", BLUETOOTH, "Clicking"),
 ];
 /// A read that takes longer than this gives no value.
 const READ_LIMIT: Duration = Duration::from_secs(2);
 /// How often a read in hand is looked at while it runs.
 const LOOK_EVERY: Duration = Duration::from_millis(10);
 
-/// The four values, in the order of `SETTINGS`: each the whole number `defaults` printed, or
+/// The six values, in the order of `SETTINGS`: each the whole number `defaults` printed, or
 /// `None` where the key is absent, the read failed or took too long, or what it printed is no
 /// whole number.
-static READ: OnceLock<[Option<i64>; 4]> = OnceLock::new();
+static READ: OnceLock<[Option<i64>; COUNT]> = OnceLock::new();
 
-/// Reads the four settings, once, as the application starts and before its window opens. A second
+/// Reads the six settings, once, as the application starts and before its window opens. A second
 /// call reads nothing.
 pub fn read_settings() {
     let _ = READ.get_or_init(read_all);
 }
 
-/// The four settings as `pad_hello` gives them to the page: an object of the `trackpad` line's
+/// The six settings as `pad_hello` gives them to the page: an object of the `trackpad` line's
 /// fields, each a whole number or null. Where they were never read, every one is null.
 #[must_use]
 pub fn settings() -> Value {
-    let read = READ.get().copied().unwrap_or([None; 4]);
+    let read = READ.get().copied().unwrap_or([None; COUNT]);
     let mut out = Map::new();
-    for ((field, _), value) in SETTINGS.iter().zip(read) {
+    for ((field, _, _), value) in SETTINGS.iter().zip(read) {
         out.insert((*field).to_string(), value.map_or(Value::Null, Value::from));
     }
     Value::Object(out)
 }
 
-/// The four reads, side by side.
-fn read_all() -> [Option<i64>; 4] {
+/// The six reads, side by side.
+fn read_all() -> [Option<i64>; COUNT] {
     std::thread::scope(|scope| {
         SETTINGS
-            .map(|(_, key)| scope.spawn(move || read_one(key)))
+            .map(|(_, domain, key)| scope.spawn(move || read_one(domain, key)))
             .map(|run| run.join().ok().flatten())
     })
 }
 
-/// One read: `defaults read DOMAIN key`, ended where it runs past the limit.
-fn read_one(key: &str) -> Option<i64> {
+/// One read: `defaults read domain key`, ended where it runs past the limit. It reads, and never
+/// writes.
+fn read_one(domain: &str, key: &str) -> Option<i64> {
     let mut child = Command::new("/usr/bin/defaults")
-        .args(["read", DOMAIN, key])
+        .args(["read", domain, key])
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())

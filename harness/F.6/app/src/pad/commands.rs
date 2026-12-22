@@ -14,8 +14,10 @@
 //! rehearsal: its made-up full screen, its keyboard not given and its activation policy.
 //! `pad_hello` says as well whether the key monitor is in place (`monitor`), so that the page
 //! stops the web view's own keys only where the monitor gives them; and, from round 5c on, the
-//! four settings of the trackpad that `tap.rs` read as the application started (`trackpad`), which
-//! the page writes into the `trackpad` line. `pad_tap` is new in round 5c (the plan of round 5c,
+//! settings of the trackpad that `tap.rs` read as the application started (`trackpad`), which the
+//! page writes into the `trackpad` line: four in round 5c, and from round 5d on six, with
+//! `clicking` and `clicking_bt`, whether "Tap to click" is on for each trackpad (the plan of round
+//! 5d, section 3). `pad_tap` is new in round 5c (the plan of round 5c,
 //! section 5): the page asks for a tap, which `tap.rs` makes or counts on the main thread.
 //!
 //! No command here turns write mode on: only the key T does.
@@ -307,12 +309,12 @@ pub fn setup(app: &tauri::AppHandle, window: &tauri::WebviewWindow) -> Result<()
 }
 
 /// The pad's half of a start, in every run with a window, once `pad.jsonl` is open with its first
-/// line: the session's permit, granted by `--sitting 5b` and `--sitting 5c` alone; the attach of an
-/// ordinary start; the guard; the watcher, handed the session's `lock`; and the ticker. Each but
-/// the permit makes no call and puts nothing in place outside a run with the pad, and the permit is
-/// granted only in one. The start's line is on the disk before the watcher is started, since the
-/// watcher appends its own lines straight to the file and would otherwise race the log's thread to
-/// it.
+/// line: the session's permit, granted by `--sitting 5b`, `--sitting 5c` and `--sitting 5d` alone;
+/// the attach of an ordinary start; the guard; the watcher, handed the session's `lock`; and the
+/// ticker. Each but the permit makes no call and puts nothing in place outside a run with the pad,
+/// and the permit is granted only in one. The start's line is on the disk before the watcher is
+/// started, since the watcher appends its own lines straight to the file and would otherwise race
+/// the log's thread to it.
 pub fn start(session: &Path, lock: &File) {
     if crate::run::pad() {
         cursor::grant(Permit::Session);

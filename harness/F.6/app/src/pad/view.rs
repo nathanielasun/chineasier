@@ -4,6 +4,13 @@
 //! is F.1's, the pressure configuration among them, so that the view takes the trackpad as F.1's
 //! sittings tried it.
 //!
+//! Round 5d (the plan of round 5d, section 3, and its choice L14) adds one method, an empty
+//! `quickLookWithEvent:`: should the system ever ask the view for Look Up, as a hard press could,
+//! the request writes its `quicklook` line and is passed on to no responder, so that no panel of
+//! Look Up opens over the map while the pad is held. The hold ends only when the window loses key,
+//! and such a panel need not take it; this method, and not the loss of focus, is the guard. A
+//! click's down and up still go to `capture::click`, which now also tells the page.
+//!
 //! The native view above the web view (file 03 section 4.1, "The path"): transparent, as large
 //! as the window's content and resizing with it. It opts in to indirect touches and to resting
 //! touches, sets a plain pressure behaviour, and takes every mouse, scroll and gesture event
@@ -154,6 +161,14 @@ define_class!(
 
         #[unsafe(method(smartMagnifyWithEvent:))]
         fn smart_magnify(&self, _event: &NSEvent) {}
+
+        // Look Up asked of the view: its line, and nothing passed on (round 5d).
+        #[unsafe(method(quickLookWithEvent:))]
+        fn quick_look(&self, event: &NSEvent) {
+            if native() {
+                crate::capture::quicklook(event);
+            }
+        }
     }
 );
 

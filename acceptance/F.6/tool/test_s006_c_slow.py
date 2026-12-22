@@ -1,4 +1,5 @@
-"""Statement 6 of unit F.6, the part for statement 19 and a slow call: a `taps-off why=slow` line fails it wherever it stands.
+"""Statement 6 of unit F.6, the part for statement 19 and a slow call: a `taps-off why=slow` line fails it wherever it stands (in
+round 5d, which has statement 19 now: the 5c tests that keep the slow call of 5c's legs stay for 13, 15 and 18).
 
 The lead's decision 12 of the repair of round 5c: statement 19 fails on a `taps-off why=slow` line anywhere in the session,
 with or without the leg `owner-taps` and the answer `tap_form` (SESSION.md, "Statement 19" and "A slow call in `taps-free`,
@@ -15,6 +16,7 @@ from __future__ import annotations
 import unittest
 
 from f6_reckon_case import S13, S13_TAPS, S15, S15_LONG, S15_MAX, Reckoned
+from f6_sessions_d import session_d
 from f6_sessions_c import (
     FREE_BASE,
     FREE_PRESSES,
@@ -77,32 +79,73 @@ def slow_in_kinds() -> dict[str, list[str]]:
 
 
 class SlowCall(Reckoned):
-    def test_s006_s019_a_slow_call_in_taps_free_fails_with_no_leg_and_no_tap_form(self) -> None:
-        # Wrong if: a slow line without the leg `owner-taps` and the answer `tap_form` gives no result naming the leg.
-        out = self.only_c(slow_in_free())
-        s19 = self.form(out, "s019", "fails", {"taps_off_slow"})
-        self.numbers_are(s19, taps_off_slow=1)
-
-    def test_s006_s019_a_slow_call_in_taps_held_fails_with_no_leg_and_no_tap_form(self) -> None:
-        # Wrong if: only a slow line in the leg's own session is read, or the answers of the held stretch are numbers of it.
-        out = self.only_c(slow_in_held())
-        s19 = self.form(out, "s019", "fails", {"taps_off_slow"})
-        self.numbers_are(s19, taps_off_slow=1)
-
-    def test_s006_s019_a_slow_call_in_taps_kinds_fails_and_gives_the_kinds_answers_beside_it(self) -> None:
-        # Wrong if: the answers of the kinds, which the session holds, are left out of the numbers, or are asked of the leg.
-        out = self.only_c(slow_in_kinds())
-        s19 = self.form(out, "s019", "fails", {"taps_off_slow", "patterns_differ", "softest", "main_kind"})
-        self.numbers_are(s19, taps_off_slow=1, patterns_differ=1, softest=3, main_kind=2)
-
-    def test_s006_s019_a_slow_line_fails_it_with_the_leg_there_and_no_tap_form(self) -> None:
-        # Wrong if: the verdict of a slow line waits for the answer `tap_form`, which a session that has the leg may still lack.
-        parts = session_c()
-        parts["owner-taps"] = [x for x in parts["owner-taps"] if not x.startswith(("answer name=tap_form ", "answer name=tap_value "))]
-        parts["owner-taps"] = parts["owner-taps"][:-1] + [SLOW] + parts["owner-taps"][-1:]
-        out = self.only_c(parts)
+    def test_s006_s019_a_slow_call_in_the_free_leg_fails_with_the_answers_and_a_tap_line_left_out(self) -> None:
+        # Wrong if: a slow line without the answers of part 5d, or with a `free` that stopped at the slow call, gives no result naming
+        # what is missing, where it fails first (SESSION.md, "Statement 19": yes or a slow call anywhere fails before the rest).
+        parts = session_d()
+        free = parts["free"]
+        at = max(k for k, x in enumerate(free) if x.startswith("tap seq="))
+        parts["free"] = free[: at + 1] + [SLOW, free[-1]]
+        parts["questions"] = []
+        out = self.only_d(parts)
         self.assertEqual("fails", out.results["s019"]["verdict"], out.describe())
         self.numbers_are(out.results["s019"]["numbers"], taps_off_slow=1)
+
+    def test_s006_s019_a_slow_call_in_a_leg_of_the_clicks_fails_it_all_the_same(self) -> None:
+        # Wrong if: only a slow line in `free` is read.
+        parts = session_d()
+        parts["click-mid-1"] = parts["click-mid-1"][:-1] + [SLOW, parts["click-mid-1"][-1]]
+        out = self.only_d(parts)
+        self.assertEqual("fails", out.results["s019"]["verdict"], out.describe())
+        self.numbers_are(out.results["s019"]["numbers"], taps_off_slow=1)
+
+    def test_s006_s019_a_slow_call_is_the_same_failure_with_a_leg_it_needs_missing(self) -> None:
+        # Wrong if: the missing leg is named instead of the slow call failing it.
+        parts = session_d(free=None)
+        parts["click-mid-1"] = parts["click-mid-1"][:-1] + [SLOW, parts["click-mid-1"][-1]]
+        out = self.only_d(parts)
+        self.assertEqual("fails", out.results["s019"]["verdict"], out.describe())
+        self.numbers_are(out.results["s019"]["numbers"], taps_off_slow=1)
+
+    def test_s006_s019_the_failures_come_ahead_of_the_parts_that_are_lacking(self) -> None:
+        # Wrong if: `kept-taps`, `sheets` or `kept-fast` is named as lacking where a slow call, `tap_late` or `tap_too_many` stands.
+        def seq(x: str) -> int:
+            return int(x.split()[1].split("=")[1])
+
+        def no_taps_after(free: list[str], n: int, upto: int = 99) -> list[str]:
+            return [x for x in free if not (x.startswith("tap seq=") and n < seq(x) <= upto)]
+
+        def answered(**values: int) -> list[str]:
+            base = {"tap_late": 0, "tap_too_many": 0, "line_jumped": 1, "click_wrong": 0, **values}
+            return [f"answer name={k} value={v}" for k, v in base.items()] + ["answer name=mark_kept value=2"]
+
+        # (1) a slow call with no tap made after it: every sheet is under twenty taps (mid has the ten of seq 1 to 10, full none)
+        parts = session_d()
+        free = no_taps_after(parts["free"], 10)
+        parts["free"] = free[:-1] + [SLOW, free[-1]]
+        out = self.only_d(parts)
+        self.assertEqual("fails", out.results["s019"]["verdict"], out.describe())
+        # (2) `tap_late` yes with twelve taps on `full` (seq 26 to 37 of the 24)
+        parts = session_d()
+        parts["free"] = no_taps_after(parts["free"], 37)
+        parts["questions"] = answered(tap_late=1)
+        out = self.only_d(parts)
+        self.assertEqual("fails", out.results["s019"]["verdict"], out.describe())
+        # (3) `tap_too_many` yes with `full` having no pass line and `mid` no passing by gap
+        parts = session_d()
+        parts["free"] = [
+            x.replace("why=gap", "why=frame") for x in parts["free"] if not (x.startswith("pass ") and " sheet=full " in x)
+        ]
+        parts["questions"] = answered(tap_too_many=1)
+        out = self.only_d(parts)
+        self.assertEqual("fails", out.results["s019"]["verdict"], out.describe())
+
+    def test_s006_s019_of_a_session_of_5c_alone_has_no_result_and_names_round_5d_whatever_it_holds(self) -> None:
+        # Wrong if: 19 is still read from the slow call of a session of 5c.
+        for name, parts in (("taps-free", slow_in_free()), ("taps-held", slow_in_held()), ("taps-kinds", slow_in_kinds())):
+            with self.subTest(leg=name):
+                out = self.only_c(parts)
+                self.assertEqual(["round-5d"], out.missing["s019"])
 
     def test_s006_s013_and_s015_of_a_slow_session_read_their_own_legs(self) -> None:
         # Satisfied by the code as it stands (it pins what must stay). Wrong if: the slow line, or the missing legs of part 3 and 4, touches the verdict of 13 or 15.

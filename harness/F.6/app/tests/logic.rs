@@ -291,7 +291,7 @@ mod the_guards {
     #[test]
     fn each_reason_refuses_alone() {
         let cases: [(Entry, &str); 8] = [
-            (Entry { permit: false, ..all() }, "the application was not started with --sitting 5b or 5c"),
+            (Entry { permit: false, ..all() }, "the application was not started with --sitting 5b, 5c or 5d"),
             (Entry { way_out_shown: false, ..all() }, "the page has not shown the way out"),
             (Entry { watcher_ready: false, ..all() }, "the watcher is not running"),
             (Entry { trial_not_back: true, ..all() }, "the pointer did not come back after the trial: close the harness"),
@@ -309,9 +309,9 @@ mod the_guards {
     fn the_first_reason_in_the_order_is_the_one_given() {
         // Each reason in turn, with every later one also refusing: the earlier is given.
         let nothing = Entry::default();
-        assert_eq!(why_refused(&nothing), Some("the application was not started with --sitting 5b or 5c"));
+        assert_eq!(why_refused(&nothing), Some("the application was not started with --sitting 5b, 5c or 5d"));
         let order = [
-            "the application was not started with --sitting 5b or 5c",
+            "the application was not started with --sitting 5b, 5c or 5d",
             "the page has not shown the way out",
             "the watcher is not running",
             "the pointer did not come back after the trial: close the harness",
@@ -419,6 +419,55 @@ mod the_tap {
                 assert_eq!(breaks(call_us, first), wanted, "call_us={call_us} first={first}");
             }
         }
+    }
+}
+
+/// The kind of a click (the plan of round 5d, section 3): a press where a pressure line came from 0
+/// to 50 ms before the down, both included; else a click made of a tap where no touch that does not
+/// rest is live; else one whose kind cannot be told. `rules.rs` is taken in above, by its path.
+mod the_click {
+    use super::rules::{How, PRESSURE_BEFORE_MS, how_of};
+
+    #[test]
+    fn a_pressure_line_exactly_50_ms_before_the_down_makes_a_press_and_one_of_50_1_ms_does_not() {
+        assert_eq!(PRESSURE_BEFORE_MS, 50.0);
+        assert_eq!(how_of(Some(50.0), 0), How::Press);
+        assert_eq!(how_of(Some(50.0), 1), How::Press);
+        assert_eq!(how_of(Some(50.1), 0), How::Tap, "no touch live");
+        assert_eq!(how_of(Some(50.1), 1), How::Unknown, "a touch live");
+    }
+
+    #[test]
+    fn a_pressure_line_at_the_downs_own_time_or_within_the_bound_makes_a_press_whatever_is_live() {
+        // A played press has its pressure line at the same moment as its down.
+        for live in [0, 1, 2, 5] {
+            assert_eq!(how_of(Some(0.0), live), How::Press, "live={live}");
+            assert_eq!(how_of(Some(15.5), live), How::Press, "live={live}");
+            assert_eq!(how_of(Some(49.9), live), How::Press, "live={live}");
+        }
+    }
+
+    #[test]
+    fn with_no_pressure_line_in_the_session_a_click_is_a_tap_with_no_touch_live_and_unknown_with_one() {
+        assert_eq!(how_of(None, 0), How::Tap);
+        assert_eq!(how_of(None, 1), How::Unknown);
+        assert_eq!(how_of(None, 2), How::Unknown);
+    }
+
+    #[test]
+    fn a_pressure_line_too_old_or_timed_after_the_down_splits_tap_from_unknown_by_the_touches_live() {
+        for age in [50.1, 51.0, 300.0, 60_000.0, -0.1, -5.0, f64::NAN] {
+            assert_eq!(how_of(Some(age), 0), How::Tap, "age={age}");
+            assert_eq!(how_of(Some(age), 1), How::Unknown, "age={age}");
+            assert_eq!(how_of(Some(age), 3), How::Unknown, "age={age}");
+        }
+    }
+
+    #[test]
+    fn each_kind_has_the_word_of_the_click_line() {
+        assert_eq!(How::Press.word(), "press");
+        assert_eq!(How::Tap.word(), "tap");
+        assert_eq!(How::Unknown.word(), "unknown");
     }
 }
 

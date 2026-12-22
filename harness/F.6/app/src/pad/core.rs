@@ -3,7 +3,9 @@
 //! the strokes cancelled by the rule are cut, since file 08 section 4.8 gives the map's
 //! selection to the web view; each live touch keeps its last position and whether it rests, for
 //! the point of a pinch; and gestures are asked for from the start, since the map asks for them
-//! and F.6 has no lesson.
+//! and F.6 has no lesson. Round 5d (the plan of round 5d, section 3) adds the time of the last
+//! pressure line and the greatest stage since the last click's down, which `capture.rs` sets and
+//! reads for the kind of a click and for its up.
 //!
 //! What the main thread knows while a session runs: the native view, the touches that are
 //! down and the stroke each belongs to, and the rule of the pen. AppKit's events and Tauri's
@@ -45,6 +47,13 @@ pub struct Core {
     pub device_mm: Option<(f64, f64)>,
     /// Whether a touch has arrived since write mode was entered.
     pub touched_since_entry: bool,
+    /// The `t` of the last pressure line of the session, on the application's clock, or none before
+    /// the first (round 5d): `capture::take_pressure` sets it, and a click's down reads its age.
+    pub last_pressure_t: Option<f64>,
+    /// The greatest stage among the pressure lines since the last click's down, or none where none
+    /// has come since it (round 5d): a down empties it, `capture::take_pressure` raises it, and an
+    /// up reads it, as 1 where it is none.
+    pub stage_max: Option<isize>,
 }
 
 impl Core {
