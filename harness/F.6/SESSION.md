@@ -1888,7 +1888,7 @@ screen, with its menu and its keys, and writes none of the four lines at the end
   that a refused window is never seen.
 - **Only a corner of it is placed on the screen.** Its upper right corner, which with no title bar is the page's own upper right corner, a square of 24 by 24 points (the corner), lies at the lower left
   corner of the main screen's working area (the screen less the menu bar and the Dock), and the rest of the window lies off the
-  screen, to the left and below. The part of the window that is seen is `seen`, which is defined here and nowhere else: on the main
+  working area, to the left and below. The part of the window that is seen is `seen`, which is defined here and nowhere else: on the main
   screen, the part of the window's frame that lies on that screen's working area (the screen less the menu bar and the Dock); on any
   other attached screen, the part that lies on that screen's whole frame; `seen` is the largest of these parts, its width and its
   height in points. With the Dock shown at the bottom or the left of the main screen, the corner stands at the lower left of the
