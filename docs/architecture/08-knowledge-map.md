@@ -1932,9 +1932,8 @@ because `build` stops without it, and so is the hook of step 2 below, which is w
    - With no tile selected, a rest of `family_rest_ms` on a tile lights the family of each
      of its characters: every thread of it beneath the plates, a bar under the shared
      character in each other tile, and a knot where a thread meets another plate. A rest
-     that ends sooner lights none. The families go out as the line leaves the tile, and
-     stay when the finger lifts. With reduced motion a family comes and goes at once,
-     after the same rest.
+     that ends sooner lights none. The families go out as the line leaves the tile.
+     With reduced motion a family comes and goes at once, after the same rest.
    - A tile lights its families as it is selected, with no rest, however it is selected
      (4.18): here, by a click. They stay while a rest is made on other tiles, none of
      which lights anything, and they stay when the sheet is slid so far that the selected
@@ -1963,7 +1962,8 @@ because `build` stops without it, and so is the hook of step 2 below, which is w
    - A touch puts the line round the tile under it, a slide moves the line, and a lift
      leaves it where it was: none of them selects (4.8). Over paper the line stays on the
      tile it was last on, and a touch that begins on paper has the line on no tile until
-     it reaches one.
+     it reaches one. With no tile selected, the families that a rest lit stay when the
+     finger lifts (4.18).
    - A `press` selects the tile that the line was round at the press's `at`, though the
      event is delivered after later points that moved the line. A press on another tile
      moves the selection, and a press on the selected tile leaves it selected. A touch
