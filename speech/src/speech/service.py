@@ -6,8 +6,8 @@
 
 from __future__ import annotations
 
-import atexit
 import contextlib
+import io
 import json
 import os
 import resource
@@ -16,7 +16,7 @@ import sys
 import threading
 import time
 import traceback
-from collections.abc import Callable
+from collections.abc import Buffer, Callable
 
 from speech.contracts import boundary_error
 
@@ -47,45 +47,43 @@ def main(arguments: list[str] | None = None) -> int:
     _open_closed_streams()
     parent = os.getppid()
     messages = _take_standard_output()
-    standard_error = _take_log()
     if arguments is None:
         arguments = sys.argv[1:]
     # The folder is for the units that load a model from it. Nothing here reads it.
     if len(arguments) != 1:
         print("usage: python -m speech DIR", file=sys.stderr)
         return 2
-    threading.Thread(
-        target=_end_with_parent, args=(parent, standard_error), daemon=True
-    ).start()
+    threading.Thread(target=_end_with_parent, args=(parent,), daemon=True).start()
     scorers = [{"name": name, "version": version} for name, version in SCORERS.items()]
     try:
         _send(messages, {"ready": True, "scorers": scorers, "memory_mb": _memory_mb()})
         # A reader of its own: `exit`, which a library may call, closes `sys.stdin`.
         with open(0, "rb", closefd=False) as requests:
             for line in requests:
+                _drop_a_log_nobody_reads()
                 _write(messages, _answer(line))
     except BrokenPipeError:
         pass  # Nobody reads the answers any more, so there is nothing left to do.
     return 0
 
 
-def _end_with_parent(parent: int, standard_error: int) -> None:
+def _end_with_parent(parent: int) -> None:
     """Ends the process once the one that started it is gone (section 4.11).
 
     Its input may stay open then, since `uv run` stands between the core and Python. An
     orphan is handed to process 1, so a parent of 1 means it was gone before the first
     look. The look comes five times in each `shutdown_ms`, and the end is immediate,
     since the thread that reads the input cannot be woken and nobody is left to answer.
-    It is said first on standard error itself, past the log's pipe, which the end would
-    not let empty. The line is written only where there is room for it at once, so that a
-    reader that has stopped reading does not keep the service from ending.
+    It is said first on standard error. The line is written only where there is room for
+    it at once, so that a reader that has stopped reading does not keep the service from
+    ending.
     """
     while parent != 1 and os.getppid() == parent:
         time.sleep(SHUTDOWN_MS / 5 / 1000)
     with contextlib.suppress(OSError, ValueError):
-        if select.select([], [standard_error], [], 0)[1]:
+        if select.select([], [2], [], 0)[1]:
             line = b"speech: the process that started the service is gone, so it ends\n"
-            os.write(standard_error, line)
+            os.write(2, line)
     os._exit(0)
 
 
@@ -115,62 +113,57 @@ def _take_standard_output() -> int:
 
     Returns a new descriptor for it, and turns the old one to standard error, so that what
     an operation or a library of one prints, from Python or from native code, is logged.
-    It stays so until the process ends.
+    It arrives there at once, with nothing of the service's in between, so that the last
+    words of a process that dies are not lost.
+
+    Whoever reads standard error may go away at any time, and no answer depends on it.
+    `sys.stdout` and `sys.stderr` drop what cannot be written, and before each request
+    the log is turned to `/dev/null` if its reader is gone. In the one request during
+    which the reader goes, a write that an operation's Python code makes straight to the
+    descriptor raises, and the operation is answered `speech.internal`; native code gets
+    an error from its write, and no signal, since Python ignores `SIGPIPE`.
     """
     messages = os.dup(1)
     os.dup2(2, 1)
-    sys.stdout = sys.stderr
+    sys.stdout = sys.stderr = io.TextIOWrapper(
+        _Log(), encoding="utf-8", errors="backslashreplace", write_through=True
+    )
     return messages
 
 
-def _take_log() -> int:
-    """Puts a pipe of the service's own between what writes the log and standard error.
+class _Log(io.RawIOBase):
+    """Descriptor 2 as Python's code writes to it: at once, with nothing held back, and a
+    write that fails is dropped."""
 
-    Whoever reads standard error may go away at any time, and a write would then fail: in
-    the service's code, in an operation's, or in native code of a library, which no handler
-    of Python's sees. So descriptors 1 and 2 lead to a pipe that a thread of the service
-    reads, and a write to them does not fail, nor raise `SIGPIPE`. The thread copies what
-    it reads to standard error, and drops what cannot be written there.
+    def writable(self) -> bool:
+        return True
 
-    The thread needs Python's lock, so native code that holds the lock while it writes more
-    than the pipe holds would wait for good. And what is still in the pipe when the process
-    is killed or crashes is lost.
+    def fileno(self) -> int:
+        return 2
 
-    Returns a descriptor for standard error itself.
-    """
-    standard_error = os.dup(2)
-    reading, writing = os.pipe()
-    os.dup2(writing, 1)
-    os.dup2(writing, 2)
-    os.close(writing)
-    copier = threading.Thread(
-        target=_copy_log, args=(reading, standard_error), daemon=True
-    )
-    copier.start()
-    atexit.register(_end_log, copier)
-    return standard_error
+    def isatty(self) -> bool:
+        return os.isatty(2)
 
-
-def _copy_log(reading: int, standard_error: int) -> None:
-    while chunk := os.read(reading, 65536):
+    def write(self, data: Buffer) -> int:
+        line = bytes(data)
         with contextlib.suppress(OSError):
-            _write(standard_error, chunk)
+            _write(2, line)
+        return len(line)
 
 
-def _end_log(copier: threading.Thread) -> None:
-    """Lets the copying finish as the process ends, so that the log is whole.
+def _drop_a_log_nobody_reads() -> None:
+    """Turns descriptors 1 and 2 to `/dev/null` if the reader of standard error is gone.
 
-    It waits a fifth of `shutdown_ms` at the most: a reader of standard error that has
-    stopped reading does not keep the service from ending.
+    `poll` then reports `POLLHUP`, of a pipe, a socket or a terminal. Of a file it reports
+    no such thing, nor of `/dev/null`, which on macOS it cannot poll at all (`POLLNVAL`).
     """
-    with contextlib.suppress(OSError):
-        sys.stderr.flush()
-    # With the pipe's writing ends closed, the copier reaches its end.
-    nowhere = os.open(os.devnull, os.O_WRONLY)
-    os.dup2(nowhere, 1)
-    os.dup2(nowhere, 2)
-    os.close(nowhere)
-    copier.join(SHUTDOWN_MS / 5 / 1000)
+    poller = select.poll()
+    poller.register(2, select.POLLOUT)
+    if any(events & select.POLLHUP for _, events in poller.poll(0)):
+        nowhere = os.open(os.devnull, os.O_WRONLY)
+        os.dup2(nowhere, 1)
+        os.dup2(nowhere, 2)
+        os.close(nowhere)
 
 
 def _encode(message: dict[str, object]) -> bytes:

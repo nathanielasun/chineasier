@@ -6,11 +6,14 @@ import os
 import subprocess
 import sys
 import threading
+from pathlib import Path
 from typing import Any
+
+import pytest
 
 # The service with operations that misbehave.
 SCRIPT = """\
-import ctypes, os, sys
+import atexit, ctypes, errno, os, sys, time
 from speech import service
 
 def prints(request):
@@ -23,6 +26,30 @@ def native(request):
     written = ctypes.CDLL(None, use_errno=True).write(2, b"native\\n", 7)
     return {"written": written}
 
+def held(request):
+    # As native code that holds Python's lock while it writes, more than a pipe holds.
+    written = ctypes.PyDLL(None).write(2, b"z" * 300_000, 300_000)
+    return {"written": written}
+
+def in_flight(request):
+    # Waits for the test to close the reader of standard error, during the request.
+    print("waiting", flush=True)
+    while not os.path.exists(sys.argv[1]):
+        time.sleep(0.01)
+    print("dropped")
+    libc = ctypes.CDLL(None, use_errno=True)
+    if (libc.write(2, b"native\\n", 7), ctypes.get_errno()) != (-1, errno.EPIPE):
+        raise RuntimeError("native code did not get an error")
+    os.write(2, b"straight to the descriptor\\n")
+    return {}
+
+def at_exit(request):
+    def last():
+        print("printed at exit", end="")
+        os.write(2, b"written at exit\\n")
+    atexit.register(last)
+    return {}
+
 def much(request):
     os.write(1, b"x" * 1_000_000 + b"the end of much\\n")
     print("y" * 1_000_000 + "the end of print")
@@ -31,6 +58,9 @@ def much(request):
 def raises(request):
     raise RuntimeError("raised")
 
+service.OPERATIONS["held"] = held
+service.OPERATIONS["in_flight"] = in_flight
+service.OPERATIONS["at_exit"] = at_exit
 service.OPERATIONS["prints"] = prints
 service.OPERATIONS["native"] = native
 service.OPERATIONS["much"] = much
@@ -82,9 +112,13 @@ def test_a_line_that_cannot_be_decoded_is_no_request() -> None:
     assert [a["error"]["code"] for a in answers[:2]] == ["speech.bad_request"] * 2
 
 
-def test_the_reader_of_the_log_may_go_away_in_the_middle_of_a_run() -> None:
+@pytest.mark.parametrize("during", [False, True], ids=["between", "during"])
+def test_the_reader_of_the_log_may_go_away_in_the_middle_of_a_run(
+    tmp_path: Path, during: bool
+) -> None:
+    closed = tmp_path / "closed"
     with subprocess.Popen(
-        [sys.executable, "-c", SCRIPT],
+        [sys.executable, "-c", SCRIPT, str(closed)],
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
@@ -94,22 +128,37 @@ def test_the_reader_of_the_log_may_go_away_in_the_middle_of_a_run() -> None:
         watchdog.start()
         try:
 
-            def ask(op: str) -> Any:
-                assert service.stdin and service.stdout
+            def send(op: str) -> None:
+                assert service.stdin
                 service.stdin.write(request(op) + b"\n")
                 service.stdin.flush()
+
+            def answer() -> Any:
+                assert service.stdout
                 return json.loads(service.stdout.readline())
 
-            assert json.loads(service.stdout.readline())["ready"] is True
+            def ask(op: str) -> Any:
+                send(op)
+                return answer()
+
+            assert answer()["ready"] is True
             assert ask("prints")["ok"] is True
             assert service.stderr.readline() == b"printed by Python\n"
-            service.stderr.close()
-            for op in ["prints", "much", "much"]:
-                assert ask(op) == {"id": op, "ok": True}
-            # No write to the log fails, nor raises SIGPIPE, in native code either.
-            assert ask("native") == {"id": "native", "ok": True, "written": 7}
+            assert service.stderr.readline() == b"written to the descriptor\n"
+            if during:
+                send("in_flight")
+                assert service.stderr.readline() == b"waiting\n"
+                service.stderr.close()
+                closed.touch()
+                # The request in flight may be refused, and it alone.
+                refused = answer()["error"]
+                assert refused["code"] == "speech.internal"
+                assert "Broken pipe" in refused["message"]
+            else:
+                service.stderr.close()
+            for op in ["prints", "much", "native", "held", "ping", "at_exit"]:
+                assert ask(op)["ok"] is True, op
             assert ask("raises")["error"]["code"] == "speech.internal"
-            assert ask("ping")["ok"] is True
             service.stdin.close()
             assert service.stdout.read() == b""
             assert service.wait() == 0
@@ -117,10 +166,36 @@ def test_the_reader_of_the_log_may_go_away_in_the_middle_of_a_run() -> None:
             watchdog.cancel()
 
 
-def test_the_log_is_whole_when_the_service_ends() -> None:
-    _, logged = served(request("much"))
+def test_native_code_that_holds_the_lock_may_write_much_to_the_log() -> None:
+    answers, logged = served(request("held"), request("ping"))
+    assert answers[0] == {"id": "held", "ok": True, "written": 300_000}
+    assert answers[1]["ok"] is True
+    assert "z" * 300_000 in logged
+
+
+def test_the_log_takes_what_is_written_up_to_the_very_end() -> None:
+    _, logged = served(request("much"), request("at_exit"))
     assert "the end of much" in logged
     assert "the end of print" in logged
+    assert logged.endswith("printed at exitwritten at exit\n")
+
+
+@pytest.mark.parametrize("to", ["a file", "/dev/null"])
+def test_standard_error_may_be_what_has_no_reader(tmp_path: Path, to: str) -> None:
+    log = tmp_path / "log" if to == "a file" else Path(to)
+    with log.open("wb") as standard_error:
+        done = subprocess.run(
+            [sys.executable, "-c", SCRIPT],
+            input=(request("prints") + b"\n") * 2,
+            stdout=subprocess.PIPE,
+            stderr=standard_error,
+            timeout=30,
+            check=True,
+        )
+    answers = [json.loads(line) for line in done.stdout.splitlines()[1:]]
+    assert [a["ok"] for a in answers] == [True, True]
+    if to == "a file":
+        assert log.read_bytes().count(b"written to the descriptor\n") == 2
 
 
 def test_started_wrongly_with_nobody_reading_its_log_it_ends_with_status_2() -> None:
