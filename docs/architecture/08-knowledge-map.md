@@ -2121,6 +2121,9 @@ because `build` stops without it, and so is the hook of step 2 below, which is w
    - The view of 好 shows 女 and 子 beneath it, laid out as file 01's `slots` places them,
      each a square in its own colour. In the view of 你, once it is met, the square of 亻,
      which is never asked on its own, is hollow.
+   - With 好 selected and its view open, a touch that lifts on 女 shows 女 in the view's
+     place, with no press. "Go on" and the destination key then act on 女. When the view
+     is closed, 好 is still the selected tile.
 7. **Trying.**
    - In the writing view "go on" on 好 starts a `write` question on `char:好`. In
      `combined` it starts the skill of lowest confidence, and never `spell`. In the
