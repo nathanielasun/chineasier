@@ -1,5 +1,13 @@
 # Feasibility test 1: the trackpad
 
+> **The sittings of this test are over.** Four were sat, and the results are the files named
+> `sNNN.json` in this folder. Statements 1 to 18 were decided by the first two sittings, on
+> commits `f819e81` and `fe41af3`. Their logs are no longer on the machine they were sat on, so
+> those results stand as they were reckoned and cannot be reckoned again. `s023.json` is the
+> result of the fourth sitting, on commit `3dc636b`: it has replaced the third's, which the last
+> paragraph of this sheet still speaks of as standing until then. The text below is kept as it was
+> written for the sittings.
+
 This folder holds a small application that lets you check, with your own hand on the
 trackpad, whether the program can read the trackpad as a writing surface. While you work
 in it, the pointer is frozen in the middle of its window and hidden, and the trackpad is
