@@ -1787,18 +1787,19 @@ speed, at 60,000 plates and at the size that puts the most characters on the sta
 steadiness, with nothing that blinks, comes late or goes while the sheet only slides;
 reading, by which the owner set `read_px`, the height of a character and `unmet_ink` on
 the bundled face; a named tile found by the finger, with a route's ring round it, and
-chosen at the lift; and the rest of `family_rest_ms` before a family lights. During the
-test the owner asked that a tile be selected by a press and not at the lift. That was
-tried in the test's last sitting and fell short, as the row on choosing a tile says, and
-in that sitting the owner chose how a selected tile looks (4.6). The owner has closed the
-test's sittings. No sitting tried what the owner decided after the last of them, so the
-build of the sheet has still to try it. That a press alone selects, and looks back after
-a slip, is tried on the sheet as built by the check made by hand in section 8, step 4.
-The selected tile that keeps its families, the point that a change of distance keeps, the
-glide and Escape's letting a selection go are held by the other checks of that step, and
-the wait of a tile that was just tried before it turns blue by a check of step 7. How
-they serve is for the owner's use of the first build. No sitting tried the selecting of
-a region either, and the look of a selected region (4.8) is untried.
+chosen at the lift; and the rest of `family_rest_ms` before the family of a tile under a
+resting finger lights. During the test the owner asked that a tile be selected by a press
+and not at the lift. That was tried in the test's last sitting and fell short, as the row
+on choosing a tile says, and in that sitting the owner chose how a selected tile looks
+(4.6). The owner has closed the test's sittings. No sitting tried what the owner decided
+after the last of them, so the build of the sheet has still to try it. That a press alone
+selects, and looks back after a slip, is tried on the sheet as built by the check made by
+hand in section 8, step 4. The selected tile that keeps its families, the point that a
+change of distance keeps, the glide and Escape's letting a selection go are held by the
+other checks of that step, and the wait of a tile that was just tried before it turns
+blue by a check of step 7. How they serve is for the owner's use of the first build. No
+sitting tried the selecting of a region either, and the look of a selected region (4.8)
+is untried.
 
 **The trial** that this file quotes figures from, as those of a trial sheet or a trial
 placement, is one thing: made-up vocabularies, from the 667 words of a first day to
