@@ -96,13 +96,17 @@
    - test
 48. **A test that skips itself for a file under `data/` fails, unless the gate is told with `--no-data` that nothing was fetched and the file is not there: then it is owed.**
    - test
-49. **Nothing that git is told to ignore is tracked.** A file that an ignore rule names and
-    that git tracks all the same, as one added with `git add --force` would be, fails the
-    check `kept out`, wherever it lies and whichever `.gitignore` names it
-    (`git ls-files -ci --exclude-standard` lists such files). `kept_out.check(root)` gives
-    one failure to each: its path is the file's, from the top of the tree, its line is 0,
-    and its message says that git is told to ignore the file. A file under `data/` keeps
-    the one line that the check of `data/` gives it, and gets no second one.
+49. **Nothing that git is told to ignore is tracked.** A file that a rule of one of the
+    repository's `.gitignore` files names, the one at the top or one in a folder, and that
+    git tracks all the same, as one added with `git add --force` would be, fails the check
+    `kept out`, wherever it lies. A rule kept outside those files, in the clone's
+    `.git/info/exclude` or in an ignore file that the user's git configuration names
+    (`core.excludesFile`, by default `~/.config/git/ignore`), does not count: it is no rule
+    of the repository, and the gate's verdict is the same on every machine and in every
+    clone. `kept_out.check(root)` gives one failure to each such file: its path is the
+    file's, from the top of the tree, its line is 0, and its message says that git is told
+    to ignore the file. A file under `data/` keeps the one line that the check of `data/`
+    gives it, and gets no second one.
    - test
 50. **What a failing test printed is kept.** When a unit's tests fail in a runner, all that
     the runner printed, on standard output and on standard error, is written to

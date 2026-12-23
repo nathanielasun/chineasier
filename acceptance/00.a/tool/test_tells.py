@@ -15,6 +15,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from scaffold import ROOT, gate_module, gate_patched, run, said, write
 from test_owed_data import ONLY_THE_TESTS, Trees
@@ -86,6 +87,37 @@ class Ignored(unittest.TestCase):
         self.assertEqual({"data/words.csv", "run.log"}, set(found), f"{found}")
         self.assertEqual(1, len(found["data/words.csv"]), f"the file under data/ has two lines: {found}")
         self.assertIn("data/", found["data/words.csv"][0])
+
+    def only_the_repository_s_rule_counts(self, folder: Path, outside: str) -> None:
+        """Of a tree that tracks `run.log`, which its `.gitignore` names, and `notes.txt`,
+        which only a rule kept outside the repository's files names, the first alone fails."""
+        asked = run(["git", "check-ignore", "--no-index", "-q", "notes.txt"], cwd=folder)
+        self.assertEqual(0, asked.returncode, f"git does not read the rule of {outside} here: {said(asked)}")
+        found = self.lines(folder)
+        self.assertEqual({"run.log"}, set(found), f"{found}")
+
+    def test_s049_a_file_that_only_the_clone_s_info_exclude_names_gets_no_line(self) -> None:
+        folder = self.repository(
+            {".gitignore": "*.log\n", "notes.txt": "a\n"}, forced=("run.log",), untracked={}
+        )
+        write(folder, ".git/info/exclude", "notes.txt\n")
+        self.only_the_repository_s_rule_counts(folder, ".git/info/exclude")
+
+    def test_s049_a_file_that_only_the_user_s_excludes_file_names_gets_no_line(self) -> None:
+        folder = self.repository(
+            {".gitignore": "*.log\n", "notes.txt": "a\n"}, forced=("run.log",), untracked={}
+        )
+        # The file lies in `.git/`, out of the way of what the tree holds, and git is told of
+        # it through this process's environment, which the check's own git inherits. No
+        # configuration of the user's is written.
+        write(folder, ".git/the-users-ignore", "notes.txt\n")
+        told = {
+            "GIT_CONFIG_COUNT": "1",
+            "GIT_CONFIG_KEY_0": "core.excludesFile",
+            "GIT_CONFIG_VALUE_0": str(folder / ".git" / "the-users-ignore"),
+        }
+        with mock.patch.dict(os.environ, told):
+            self.only_the_repository_s_rule_counts(folder, "core.excludesFile")
 
 
 # ---------------------------------------------------------------------------------------
