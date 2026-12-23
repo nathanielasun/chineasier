@@ -7,8 +7,9 @@ It reads a session written by the harness's application (`build.json`, `log.json
 `answers.json`), works out the numbers of each of the statements 1 to 18 and 23 of unit F.1,
 applies each statement's rule, and writes one result file `sNNN.json` for each statement whose
 parts are in the session, each finished with no wait passed, in the form of `acceptance/README.md`. `harness/F.1/SESSION.md` is the
-interface it reads, and says every name and rule used here; the comments below point at it
-rather than repeat it.
+interface it reads: it says every name used here, and every rule but the rules by which
+statements 1, 2, 6 and 7 hold, which the functions `s001`, `s002`, `s006` and `s007` state, with
+the functions that they call. The comments below point at the form rather than repeat it.
 
 It prints one line for each statement, `sNNN holds`, `sNNN fails` or `sNNN none: <why>`, and
 ends with status 0 whenever the session was read, 2 when it could not be read (and then writes
