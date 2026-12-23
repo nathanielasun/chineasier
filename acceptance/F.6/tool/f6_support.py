@@ -34,7 +34,7 @@ MISSING_PIXI = (
 SCRIPTED_LIMIT = 420  # seconds, as the plan's section 5 and SESSION.md have it
 SHEETS = ("day", "mid", "full")
 REPEAT_CAP = 180  # seconds by which a scripted run's clock is lengthened at the most, for legs run again
-HIDE_IN = "F6_HIDE_IN"  # the seam of a made hidden page: set for the one scripted run of statement 17 and for no other
+HIDE_IN = "F6_HIDE_IN"  # the seam of a made hidden page: set for the one scripted run of statement 17, and for the one start of `--sheets-out` that is to be refused
 
 # Git's variables of place: a hook sets them, and in a linked working copy they point at the
 # real repository, so a git command given them acts on the wrong one.
