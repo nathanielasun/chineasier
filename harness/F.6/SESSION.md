@@ -1755,7 +1755,7 @@ needs a tap is left out. A `free` that followed has each sheet short of twenty, 
 `taps-off` line in the session of round 5c does not touch statement 19, which reads the session of round 5d alone; `read taps_off`
 still reads it from the session of 5c and from that of 5d, each on its own line.
 
-### Statement 21: a named tile is chosen by a click
+### Statement 21: a click made for a named tile comes in under 3 s at the median
 
 Round 5d's, new. Draws on the session of round 5d alone, with round 5c's heavier-ring figures beside it where a session of 5c is
 given. Needs the legs `click-mid-1`, `click-mid-2` and `click-full`, each the last of its name not cut short (present by its `leg`

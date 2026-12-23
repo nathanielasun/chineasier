@@ -1,4 +1,5 @@
-"""Statement 6 of unit F.6, the part for statement 21 of round 5d: a named tile is chosen by a click.
+"""Statement 6 of unit F.6, the part for statement 21 of round 5d: a click made for a named tile comes in under 3 s
+at the median, right or wrong.
 
 The sessions are those of `f6_sessions_d`, whose sixty choices (`click-mid-1`, `click-mid-2` and `click-full`) are worked out by hand in
 that module's head: 57 right, 59 timed, a median of 1,650 ms, and a count for each candidate of its own. Each test says in one line
