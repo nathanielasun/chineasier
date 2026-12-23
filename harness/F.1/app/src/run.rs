@@ -33,10 +33,13 @@
 //! - Events: the local key monitor (`keys.rs`) is not installed in a rehearsal, nor the
 //!   observers of sleep and waking; the native view is never hit and takes no real event
 //!   (`view.rs`); the private framework is never opened (`reader.rs`).
-//! - Power: `pmset` is not run (`session::armed_key`).
+//! - Power: `pmset` is not run (`session::armed_key`). A rehearsal alone begins an activity of
+//!   the process (`aside::stay_awake`, in `session::run`): it holds off the machine's idle sleep
+//!   for the rehearsal's length, and keeps the display neither awake nor unlocked.
 //! - Besides: no full screen is asked for, the application is an accessory not activated at its
-//!   launch, and its window is never focused or key (`session.rs`, `setup`); the alert is not
-//!   sounded.
+//!   launch, with no menu, and its window is never focused or key and stands aside, with only its
+//!   corner on the screen (`session.rs`, `setup` and `run`; `aside.rs`); the alert is not sounded.
+//!   Nothing of the window that stands aside calls on the pointer or makes an event.
 
 use std::sync::OnceLock;
 
@@ -46,7 +49,8 @@ pub enum Run {
     /// The system's calls are made where the start allows them.
     Real,
     /// The application plays the session to itself: no call on the cursor, no monitor of
-    /// events, no change of power, no full screen, no keyboard taken, no real event taken.
+    /// events, no change of power (but that its activity holds off the machine's idle sleep,
+    /// `aside::stay_awake`), no full screen, no keyboard taken, no real event taken.
     Rehearsal,
 }
 

@@ -590,3 +590,147 @@ mod choosing_by_touch {
         assert!(choice.slid);
     }
 }
+
+#[path = "../src/corner.rs"]
+mod corner;
+
+/// A rehearsal's window that stands aside (harness/F.1/SESSION.md, "A rehearsal's window stands
+/// aside"): the corner rule, the fitted size and `seen`, with unit F.6's cases in this harness's
+/// sizes (1,100 by 720, the least window's 960 by 600, and R's 1,000 by 640), and this machine's
+/// screen of 1,440 by 900 points.
+mod the_window_that_stands_aside {
+    use super::corner::{BOUND, CORNER, Rect, corner, fitted, over, part, placed, seen};
+
+    fn rect(left: f64, top: f64, width: f64, height: f64) -> Rect {
+        Rect { left, top, width, height }
+    }
+
+    /// This machine's one screen: 1,440 by 900 points, its working area the whole of it.
+    const MAIN: Rect = Rect { left: 0.0, top: 0.0, width: 1_440.0, height: 900.0 };
+    /// The same screen with a Dock of 64 on the left, and with a menu bar of 24 and a Dock of 70 below.
+    const DOCK_LEFT: Rect = Rect { left: 64.0, top: 0.0, width: 1_376.0, height: 900.0 };
+    const DOCK_BELOW: Rect = Rect { left: 0.0, top: 24.0, width: 1_440.0, height: 806.0 };
+    const NORMAL: (f64, f64) = (1_100.0, 720.0);
+    const LEAST: (f64, f64) = (960.0, 600.0);
+    const R: (f64, f64) = (1_000.0, 640.0);
+
+    #[test]
+    fn the_corner_is_24_and_the_bound_26() {
+        assert_eq!(CORNER, 24.0);
+        assert_eq!(BOUND, 26.0);
+    }
+
+    #[test]
+    fn the_page_keeps_the_size_it_had_under_a_title_bar_fitted_to_the_working_area() {
+        // This machine: a title bar of 32 leaves 868 of the 900, more than 720, so the page keeps
+        // 1,100 by 720.
+        assert_eq!(fitted(NORMAL, MAIN, (0.0, 32.0)), NORMAL);
+        // Unit F.6's window of 1,440 by 900 had 1,440 by 868.
+        assert_eq!(fitted((1_440.0, 900.0), MAIN, (0.0, 32.0)), (1_440.0, 868.0));
+        // A Dock below still leaves room for 720.
+        assert_eq!(fitted(NORMAL, DOCK_BELOW, (0.0, 32.0)), NORMAL);
+        // A small working area cuts both sides.
+        assert_eq!(fitted(NORMAL, rect(0.0, 25.0, 1_024.0, 743.0), (0.0, 32.0)), (1_024.0, 711.0));
+    }
+
+    #[test]
+    fn on_this_screen_each_size_puts_its_upper_right_corner_at_the_lower_left_and_a_square_of_24_is_seen() {
+        assert_eq!(corner(MAIN, NORMAL), (-1_076.0, 876.0));
+        assert_eq!(corner(MAIN, LEAST), (-936.0, 876.0));
+        assert_eq!(corner(MAIN, R), (-976.0, 876.0));
+        for size in [NORMAL, LEAST, R] {
+            let frame = placed(MAIN, size);
+            assert_eq!((frame.width, frame.height), size);
+            assert_eq!(seen(frame, MAIN, &[]), (24.0, 24.0), "{size:?}");
+            assert!(!over(seen(frame, MAIN, &[])));
+        }
+    }
+
+    #[test]
+    fn a_size_set_with_its_left_edge_kept_leaves_nothing_on_the_screen_or_shows_more_than_the_corner() {
+        // The least window set as a session sets it, keeping the left edge of the window aside: its
+        // right edge is then 116 points off the screen, and the page would have no frames.
+        assert_eq!(seen(rect(-1_076.0, 876.0, 960.0, 600.0), MAIN, &[]), (0.0, 0.0));
+        // Back to 1,100 from the least window's place: 164 points of its width.
+        assert_eq!(seen(rect(-936.0, 876.0, 1_100.0, 720.0), MAIN, &[]), (164.0, 24.0));
+        assert!(over(seen(rect(-936.0, 876.0, 1_100.0, 720.0), MAIN, &[])));
+    }
+
+    #[test]
+    fn a_dock_on_the_left_moves_the_corner_right_and_the_strip_behind_it_is_not_seen() {
+        for size in [NORMAL, LEAST, R] {
+            let frame = placed(DOCK_LEFT, size);
+            assert_eq!((frame.left + frame.width, frame.top), (88.0, 876.0));
+            // On the whole screen 88 points of its width lie; on the working area, the corner alone.
+            assert_eq!(part(frame, MAIN), (88.0, 24.0));
+            assert_eq!(seen(frame, DOCK_LEFT, &[]), (24.0, 24.0));
+        }
+    }
+
+    #[test]
+    fn a_dock_below_puts_the_corner_above_it_and_the_strip_behind_it_is_not_seen() {
+        let frame = placed(DOCK_BELOW, NORMAL);
+        assert_eq!((frame.left, frame.top), (-1_076.0, 806.0));
+        assert_eq!(part(frame, MAIN), (24.0, 94.0));
+        assert_eq!(seen(frame, DOCK_BELOW, &[]), (24.0, 24.0));
+        for size in [LEAST, R] {
+            assert_eq!(seen(placed(DOCK_BELOW, size), DOCK_BELOW, &[]), (24.0, 24.0));
+        }
+    }
+
+    #[test]
+    fn a_part_that_lies_on_the_dock_alone_is_not_seen() {
+        let frame = rect(-1_076.0, 830.0, 1_100.0, 720.0);
+        assert_eq!(part(frame, MAIN), (24.0, 70.0));
+        assert_eq!(seen(frame, DOCK_BELOW, &[]), (0.0, 0.0));
+    }
+
+    #[test]
+    fn a_screen_to_the_left_or_below_on_which_the_rest_of_the_window_lies_is_over_the_bound() {
+        let frame = placed(MAIN, NORMAL);
+        let left = rect(-1_920.0, 0.0, 1_920.0, 1_080.0);
+        assert_eq!(part(frame, left), (1_076.0, 204.0));
+        assert_eq!(seen(frame, MAIN, &[left]), (1_076.0, 204.0));
+        assert!(over(seen(frame, MAIN, &[left])));
+        let below = rect(0.0, 900.0, 1_440.0, 900.0);
+        assert_eq!(seen(frame, MAIN, &[below]), (24.0, 696.0));
+        assert!(over(seen(frame, MAIN, &[below])));
+    }
+
+    #[test]
+    fn a_screen_to_the_right_leaves_the_corner_as_it_is() {
+        let frame = placed(MAIN, NORMAL);
+        let right = rect(1_440.0, 0.0, 1_920.0, 1_080.0);
+        assert_eq!(part(frame, right), (0.0, 0.0));
+        assert_eq!(seen(frame, MAIN, &[right]), (24.0, 24.0));
+    }
+
+    #[test]
+    fn a_frame_brought_back_onto_the_main_screen_is_over_the_bound() {
+        assert_eq!(seen(rect(0.0, 0.0, 1_100.0, 720.0), MAIN, &[]), (1_100.0, 720.0));
+        assert!(over(seen(rect(0.0, 0.0, 1_100.0, 720.0), MAIN, &[])));
+        assert!(over(seen(rect(0.0, 24.0, 1_100.0, 720.0), DOCK_BELOW, &[])));
+        // Pulled right, or pushed up, beyond the room for rounding; and within it.
+        assert!(over(seen(rect(-1_040.0, 876.0, 1_100.0, 720.0), MAIN, &[])));
+        assert!(over(seen(rect(-1_076.0, 850.0, 1_100.0, 720.0), MAIN, &[])));
+        assert!(!over(seen(rect(-1_074.0, 874.0, 1_100.0, 720.0), MAIN, &[])));
+        assert!(over(seen(rect(-1_073.5, 876.0, 1_100.0, 720.0), MAIN, &[])));
+    }
+
+    #[test]
+    fn a_thin_strip_over_the_bound_on_one_screen_is_seen_before_a_larger_corner() {
+        let frame = placed(MAIN, NORMAL);
+        // A screen whose top edge meets the window's bottom 1 point deep, 30 points of it wide.
+        let strip = rect(-1_076.0, 1_595.0, 30.0, 500.0);
+        assert_eq!(part(frame, strip), (30.0, 1.0));
+        assert_eq!(seen(frame, MAIN, &[strip]), (30.0, 1.0));
+        assert!(over(seen(frame, MAIN, &[strip])));
+    }
+
+    #[test]
+    fn a_frame_on_no_screen_sees_nothing() {
+        assert_eq!(seen(rect(-2_000.0, 1_000.0, 1_100.0, 720.0), MAIN, &[]), (0.0, 0.0));
+        // Level with the screen's corner, touching it at a point alone.
+        assert_eq!(seen(rect(-1_100.0, 900.0, 1_100.0, 720.0), MAIN, &[]), (0.0, 0.0));
+    }
+}

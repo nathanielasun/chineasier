@@ -25,7 +25,7 @@ use tauri::{LogicalPosition, LogicalSize, Manager as _, RunEvent, WebviewUrl, We
 use crate::clock::{now_ms, wall_ms};
 use crate::cursor::{self, Permit};
 use crate::places::{Choosing, Layout, Place};
-use crate::{core, fields, keys, log, mode, paths, run, stream, view};
+use crate::{aside, core, fields, keys, log, mode, paths, run, stream, view};
 
 const WINDOW: &str = "f1";
 /// The window's size at the start, and the least window of file 07 (`window_min`).
@@ -53,6 +53,12 @@ fn paths_default() -> &'static str {
 
 fn window() -> Option<tauri::WebviewWindow> {
     APP.get().and_then(|app| app.get_webview_window(WINDOW))
+}
+
+/// The size a rehearsal sets for a kind of window: `normal` is the fitted size of its window that
+/// stands aside (`aside.rs`; SESSION.md, "The fitted size"), and `least` the size asked.
+fn rehearsal_size(kind: &str, size: (f64, f64)) -> (f64, f64) {
+    if kind == "normal" { aside::fitted().unwrap_or(NORMAL) } else { size }
 }
 
 /// Sends the window to full screen or back. A rehearsal asks for no full screen (`run.rs`): the
@@ -89,7 +95,15 @@ fn left_full_screen() {
     };
     let pending = PENDING_SIZE.lock().ok().and_then(|mut pending| pending.take());
     if let Some(((width, height), kind)) = pending {
-        let result = window.set_size(LogicalSize::new(width, height));
+        // A rehearsal's window stands aside: the size is set with the place that keeps the corner,
+        // in one change of the frame, and `normal` is the fitted size (`aside.rs`). A window that
+        // cannot be kept aside is refused there, and the rehearsal ends.
+        let result = if run::rehearsal() {
+            aside::set_size(&window, rehearsal_size(&kind, (width, height)));
+            Ok(())
+        } else {
+            window.set_size(LogicalSize::new(width, height))
+        };
         log::put("diag", fields! {"name" => "window_size_set", "window" => kind.clone(), "after" => "full_screen_left", "ok" => i32::from(result.is_ok())});
         stream::send(json!({"type": "window_set", "kind": kind}));
     }
@@ -419,6 +433,14 @@ fn set_window(kind: String) -> Result<(), String> {
             }
             full_screen(&window, false)
         }
+        // A rehearsal's window stands aside: the size is set with the place that keeps the corner,
+        // in one change of the frame, and `normal` is the fitted size (`aside.rs`). A window that
+        // cannot be kept aside is refused there, and the rehearsal ends.
+        Some(size) if run::rehearsal() => {
+            aside::set_size(&window, rehearsal_size(&kind, size));
+            stream::send(json!({"type": "window_set", "kind": kind}));
+            Ok(())
+        }
         Some(size) => window.set_size(LogicalSize::new(size.0, size.1)).map(|()| {
             stream::send(json!({"type": "window_set", "kind": kind}));
         }),
@@ -516,12 +538,19 @@ fn reading_at_centre(tag: String) {
 }
 
 /// One armed key: `M` moves the window, `R` changes its size, `F` sends it to full screen and
-/// back, `S` puts the machine to sleep. Main thread.
+/// back, `S` puts the machine to sleep. In a rehearsal, M and R are [`rehearsal_key`]'s. Main
+/// thread.
 pub fn armed_key(name: &str) {
     let Some(window) = window() else {
         return;
     };
     let (part, _) = log::part();
+    // A rehearsal's window stands aside (`aside.rs`): its move is played, and its size is set with
+    // the place that keeps the corner ([`rehearsal_key`]). F and S are the same in both.
+    if run::rehearsal() && matches!(name, "M" | "R") {
+        rehearsal_key(&window, part, name);
+        return;
+    }
     let kind = match name {
         "M" => {
             let scale = window.scale_factor().unwrap_or(1.0);
@@ -545,7 +574,8 @@ pub fn armed_key(name: &str) {
         "S" => {
             log::put("event", fields! {"name" => "sleep_asked"});
             log::flush();
-            // A rehearsal changes no power (`run.rs`): `pmset` is not run, and the notices of
+            // A rehearsal changes no power (`run.rs`), but that its activity holds off the
+            // machine's idle sleep (`aside::stay_awake`): `pmset` is not run, and the notices of
             // sleep and waking that the machine would give are played (`rehearsal.rs`).
             if run::rehearsal() {
                 log::put("diag", fields! {"name" => "pmset_not_run", "why" => "a rehearsal"});
@@ -562,6 +592,38 @@ pub fn armed_key(name: &str) {
     };
     log::set_part(part, kind);
     log::put("event", fields! {"name" => "window_changed", "change" => kind});
+    stream::send(json!({"type": "window", "kind": kind}));
+    reading_at_centre(kind.to_string());
+}
+
+/// The keys M and R in a rehearsal, whose window stands aside (SESSION.md, "The harness's own
+/// changes of the window keep the corner"). Main thread.
+///
+/// - **M is played.** No window is moved, and no `window_aside` line is written: the tag is set to
+///   `move`, the `window_changed` line is written with `played` 1, and then what the window's
+///   `Moved` notice calls is called (`mode::repark`), so that the pointer is parked again, with its
+///   `reparked` line, where the pad is held, after that line and under that tag.
+/// - **R** sets 1,000 by 640 where the inner width is over 1,050, and the fitted size otherwise: the
+///   tag is set to `resize` and the `window_changed` line written first, and then the size is set
+///   with the place that keeps the corner (`aside::set_size`), so that the `reparked` lines of the
+///   change, which the window's notices call, stand after that line, under that tag.
+///
+/// Then, as for every armed key, the message `window`, the settling and the `pointer` line.
+fn rehearsal_key(window: &tauri::WebviewWindow, part: i64, name: &str) {
+    let kind = if name == "M" { "move" } else { "resize" };
+    if name == "M" {
+        log::set_part(part, kind);
+        log::put("event", fields! {"name" => "window_changed", "change" => kind, "played" => 1});
+        mode::repark("moved");
+    } else {
+        let fitted = aside::fitted().unwrap_or(NORMAL);
+        let scale = window.scale_factor().unwrap_or(1.0);
+        let size = window.inner_size().map(|s| s.to_logical::<f64>(scale)).unwrap_or(LogicalSize::new(fitted.0, fitted.1));
+        let next = if size.width > 1050.0 { (1000.0, 640.0) } else { fitted };
+        log::set_part(part, kind);
+        log::put("event", fields! {"name" => "window_changed", "change" => kind});
+        aside::set_size(window, next);
+    }
     stream::send(json!({"type": "window", "kind": kind}));
     reading_at_centre(kind.to_string());
 }
@@ -679,22 +741,35 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let _ = APP.set(app.handle().clone());
     mode::set_app(app.handle().clone());
     let rehearsal = run::rehearsal();
-    // A rehearsal's application is never the active one, as in the self-check: no icon in the
-    // Dock, not activated at its launch (`activate_ignoring_other_apps`, in `run` below).
-    if rehearsal {
-        app.set_activation_policy(tauri::ActivationPolicy::Accessory);
-    }
-    let builder = WebviewWindowBuilder::new(app, WINDOW, WebviewUrl::App("index.html".into()))
-        .title("f1-harness")
-        .inner_size(NORMAL.0, NORMAL.1)
-        .min_inner_size(LEAST.0, LEAST.1)
-        .center();
-    // A rehearsal's window never takes the keyboard: it is not focused when made and can never
-    // become the key window. It is shown, ordered to the front without being made key: WebKit
-    // slows the timers and frames of a page whose window is not shown, and a rehearsal tried with
-    // the window hidden overran part 6, whose countdown of thirty short steps took over thirty
-    // seconds.
-    let window = if rehearsal { builder.focused(false).focusable(false) } else { builder }.build()?;
+    // A rehearsal's application is never the active one, as in the self-check: an accessory, with
+    // no icon in the Dock, and not activated at its launch (both in `run` below, before the launch:
+    // set here, after it, the policy left the application a moment of the ordinary one, with its
+    // icon in the Dock, at each start).
+    let builder = WebviewWindowBuilder::new(app, WINDOW, WebviewUrl::App("index.html".into())).title("f1-harness");
+    // A rehearsal's window stands aside (`aside.rs`; SESSION.md, "A rehearsal's window stands
+    // aside"): built with the fitted size at the place of the corner rule, with no title bar,
+    // unresizable, with no shadow, hidden, not focused and not focusable, so that it never takes the
+    // keyboard, and never centred; and the page's own part of a rehearsal runs before the page's
+    // scripts. It is placed at the end of the setup. Where the screens cannot be read, it is refused
+    // before it is made, and the rehearsal ends. A session's window is as it was.
+    let builder = if rehearsal {
+        let Some(frame) = aside::asked(NORMAL) else {
+            return Ok(());
+        };
+        builder
+            .inner_size(frame.width, frame.height)
+            .position(frame.left, frame.top)
+            .decorations(false)
+            .resizable(false)
+            .shadow(false)
+            .visible(false)
+            .focused(false)
+            .focusable(false)
+            .initialization_script(aside::PAGE)
+    } else {
+        builder.inner_size(NORMAL.0, NORMAL.1).min_inner_size(LEAST.0, LEAST.1).center()
+    };
+    let window = builder.build()?;
     let mtm = MainThreadMarker::new().ok_or("setup is not on the main thread")?;
     let pointer = window.ns_window()?;
     // SAFETY: tao gives the NSWindow of the window it made, alive while the window is.
@@ -719,6 +794,15 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     // Kept for the life of the process.
     std::mem::forget(monitor);
     std::mem::forget(observers);
+    // A rehearsal's window is placed aside last (`aside::place`): made transparent, ordered in
+    // without being made key, and shown only where its frame, read back, shows no more than the
+    // corner. It must be ordered in: WebKit slows the timers and frames of a page whose window is
+    // not shown, and a rehearsal tried with the window hidden overran part 6. A window that floats
+    // with its corner on the screen is never wholly covered, which a titled window at the centre
+    // was whenever the owner worked in front of it.
+    if rehearsal {
+        aside::place(&window);
+    }
     Ok(())
 }
 
@@ -815,7 +899,12 @@ pub fn run(name: &str, parts: Option<Vec<i64>>, context: tauri::Context<tauri::W
         }
     });
 
-    let built = tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    // A rehearsal's application has no menu, not even the default one, so that where a click on
+    // its window's corner makes it the active application, Command-Q and its like have nothing to
+    // act on (SESSION.md, "A rehearsal's window stands aside"). A session keeps the default.
+    let builder = if rehearsal { builder.enable_macos_default_menu(false) } else { builder };
+    let built = builder
         .activate_ignoring_other_apps(!rehearsal)
         .invoke_handler(tauri::generate_handler![
             hello, way_out_shown, leave_write_mode, set_part, put, answer, now, gestures, ask_touch,
@@ -823,37 +912,57 @@ pub fn run(name: &str, parts: Option<Vec<i64>>, context: tauri::Context<tauri::W
             readings_stop, alert, set_window, reader, kill, kill_disarm, trial_not_back, trial_passed, device,
             asks, asking, frame_reading, brush_full, brush_redrawn
         ])
-        .on_window_event(|_window, event| match event {
-            // A rehearsal's window never takes the keyboard and so never gains or loses focus by
-            // the system's doing; should a notice come all the same, it is not taken, since a
-            // rehearsal's notices of focus are played (`rehearsal.rs`).
-            WindowEvent::Focused(_) if run::rehearsal() => {
-                log::put("diag", fields! {"name" => "native_focus_not_taken", "why" => "a rehearsal"});
+        .on_window_event(|window, event| {
+            match event {
+                // A rehearsal's window never takes the keyboard and so never gains or loses focus
+                // by the system's doing; should a notice come all the same, it is not taken, since
+                // a rehearsal's notices of focus are played (`rehearsal.rs`).
+                WindowEvent::Focused(_) if run::rehearsal() => {
+                    log::put("diag", fields! {"name" => "native_focus_not_taken", "why" => "a rehearsal"});
+                }
+                WindowEvent::Focused(on) => focus(*on),
+                WindowEvent::Moved(_) => mode::repark("moved"),
+                WindowEvent::Resized(_) => mode::repark("resized"),
+                WindowEvent::CloseRequested { .. } => mode::leave("closed", true),
+                _ => {}
             }
-            WindowEvent::Focused(on) => focus(*on),
-            WindowEvent::Moved(_) => mode::repark("moved"),
-            WindowEvent::Resized(_) => mode::repark("resized"),
-            WindowEvent::CloseRequested { .. } => mode::leave("closed", true),
-            _ => {}
+            // A rehearsal's window that stands aside is looked at besides, after a move, a change
+            // of size or of scale, in case something else than the harness made it (`aside.rs`).
+            if run::rehearsal() {
+                aside::window_event(window, event);
+            }
         })
         .setup(setup)
         .build(context);
     match built {
-        Ok(app) => app.run(|_, event| {
-            if let RunEvent::Exit = event {
-                mode::leave("exit", true);
-                crate::reader::switch(false);
-                crate::rehearsal::at_exit();
-                log::put("diag", fields! {"name" => "exit"});
-                crate::watcher::bye();
-                log::flush();
-                // The last line of standard output: the session folder's full path, alone (N10 of
-                // round seven), so that whoever started the harness can copy the folder out.
-                let mut out = std::io::stdout().lock();
-                let _ = writeln!(out, "{}", paths::as_built(&session_dir()).display());
-                let _ = out.flush();
-            }
-        }),
+        Ok(mut app) => {
+            // A rehearsal's application is an accessory from its launch: no icon in the Dock at
+            // any moment (tao applies the policy as the application finishes launching, and the
+            // ordinary one where none was set before). And it holds an activity of the process for
+            // its length, so that the system does not slow an application that is not in front
+            // (`aside::stay_awake`); kept until the process ends, since `run` does not return.
+            let _awake = if rehearsal {
+                app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+                Some(aside::stay_awake())
+            } else {
+                None
+            };
+            app.run(|_, event| {
+                if let RunEvent::Exit = event {
+                    mode::leave("exit", true);
+                    crate::reader::switch(false);
+                    crate::rehearsal::at_exit();
+                    log::put("diag", fields! {"name" => "exit"});
+                    crate::watcher::bye();
+                    log::flush();
+                    // The last line of standard output: the session folder's full path, alone (N10 of
+                    // round seven), so that whoever started the harness can copy the folder out.
+                    let mut out = std::io::stdout().lock();
+                    let _ = writeln!(out, "{}", paths::as_built(&session_dir()).display());
+                    let _ = out.flush();
+                }
+            });
+        }
         Err(error) => {
             eprintln!("f1-harness: the application could not be built ({error})");
             crate::watcher::bye();
