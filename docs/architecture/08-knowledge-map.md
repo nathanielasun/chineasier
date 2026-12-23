@@ -1919,23 +1919,23 @@ because `build` stops without it, and so is the hook of step 2 below, which is w
    - A tile whose value is `inferred` is a white plate with a band of the scale's colour.
      A tile with no value in the view is a plate of Guide: a pattern in the writing view
      is.
-   - A tile that is the blue plate is a plate of Azurite with its characters in Blank, in
-     full from the middle of `read_px`, whatever its state and whether it is met or not.
-     One that is inferred, or on the frontier, shows no band and no edge while it is the
-     blue plate, and a word of two characters shows no square behind a character. Its own
-     colours are back when the selection moves or is let go. One on a shown route keeps
-     its number and its ring, and has the line in the ring's place while it is under the
-     finger (4.6).
+   - A selected tile, other than one just tried that still waits (4.11), is the blue
+     plate: a plate of Azurite with its characters in Blank, in full from the middle of
+     `read_px`, whatever its state and whether it is met or not. One that is inferred, or
+     on the frontier, shows no band and no edge while it is the blue plate, and a word of
+     two characters shows no square behind a character. Its own colours are back when the
+     selection moves or is let go. One on a shown route keeps its number and its ring,
+     and has the line in the ring's place while it is under the finger (4.6).
    - Every character on the sheet has one height. A word of four characters has a plate
      4.4 units long, and its characters are as high as a one-character word's.
    - A pattern that uses two short words shows them in one line with the three dots of a
      gap between them, inside its two corner marks.
-   - Each strength is what 4.7 gives for the `p` of the frame: nothing below the lower end
-     of its range, full above the upper end, and a half at the middle, but for the
-     characters, corner marks and dots of a selected tile, which are in full at the middle
-     of `read_px` (4.6). In no frame is a region's mark on the stage with a character,
-     but for the mark of a region that is under the finger or selected: its strength and
-     the characters' make 1 together in every frame (4.8).
+   - Each strength is what 4.7 gives for the `p` of the frame: nothing below the lower
+     end of its range, full above the upper end, and a half at the middle, but for the
+     characters, corner marks and dots of a tile that is the blue plate, which are in
+     full at the middle of `read_px` (4.6). In no frame is a region's mark on the stage
+     with a character, but for the mark of a region that is under the finger or selected:
+     its strength and the characters' make 1 together in every frame (4.8).
    - With the sheet slid across the stage at one distance, no strength changes from frame
      to frame, and every tile whose block touches the stage is drawn in every frame.
    - Over a pinch from the furthest view to the nearest in steps of one per cent, no
