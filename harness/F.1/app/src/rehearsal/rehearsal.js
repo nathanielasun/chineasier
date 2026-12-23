@@ -4,8 +4,9 @@
 // to the web view of a rehearsal alone (`session.rs`, `setup`), as a script that runs as the page
 // starts, after the application's own scripts and before any script of the page. It lies here,
 // beside the player, and not in the page's folder (`app/page/`), since the build takes every file of
-// that folder into every binary and names every script there in the header served with every page.
-// A session by hand has none of it, and nor has the self-check.
+// that folder into the application's executable (`f1-harness`), which a session by hand, the
+// self-check and a rehearsal all run, and names every script there in the header served with every
+// page. A session by hand has none of it, and nor has the self-check.
 //
 // Every line it writes goes to the application at once, through the command `put` that the page's
 // other lines take, as a `diag` line, waiting for no frame and no timer, so that it stands in the
