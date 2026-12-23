@@ -74,7 +74,7 @@ home is the architecture file that states it.
 | `builds` | The commands of its own file that it builds, each by its name in section 3 of that file. Every command that a section 3 defines is built by one unit. Where a later step adds to what a command does or returns, the command stays with the unit that first built it: the later unit is built on that one, and does not list the command again. |
 | `calls` | The commands of other files that it calls, by file, each by its name in section 3 of that file |
 | `writes` | The folders it may change. Two units that run at once never share one. Until the scaffold has made the tree these are folders of the README's layout, which are too wide to keep two units of a stage apart, and the lead narrows them once it has. Two folders are not of that layout: the harness folder of a unit that is checked by hand (section 4), and the whole tree, written `./`, which is the scaffold's alone. |
-| `needs` | The units it is built on directly, each of which must be joined before it can start. Every unit of stages 1 to 9 is built on `00.a` and `00.b`, and none lists them. |
+| `needs` | The units it is built on directly, each of which must be joined before it can start (a finished feasibility test counts as joined, section 4). Every unit of stages 1 to 9 is built on `00.a` and `00.b`, and none lists them. |
 | `waits` | The later units that it cannot be finished without: those whose commands it calls, and those that a statement of its step cannot be tried without (section 4) |
 | `class` | Who builds it: `routine`, or `hard`, where the text leaves the approach open or a mistake would be costly to find later. After that come the marks that apply: `by hand`, where a check needs the owner's hands, ears or voice, and `long job`, where a check waits on hours of work by the machine. Section 4 says what becomes of a unit with a mark. |
 | `open` | A point that the text leaves to whoever builds the unit, in whole sentences. The brief settles it. |
@@ -169,6 +169,16 @@ writes such a file too, in a folder of the gate's own that the scaffold makes: n
 writes there. The gate reads the file as the result of the check. Until the file is there
 the gate reports the check as **owed**, and fails nothing for it.
 
+**A feasibility test that is finished.** A feasibility test is finished when the owner's
+checks of it are over and its results are written into the text. Its acceptance tests
+then leave the tree, and the gate runs nothing of it. Its list of statements moves into
+its harness's folder, as `harness/<unit>/statements.md`. The files of its results stay
+where they were written, each naming the commit it was made on. Its line leaves
+`acceptance/joined.tsv`, and it counts as joined for the units that need it. Its harness
+stays in the tree as a reference until the units that build its matter again are joined,
+and is removed then: for `F.1` the writing pad's capture (stage 4), for `F.6` the map
+(stage 5). The owner's decision.
+
 **A unit that waits.** A step can ask for more than can be tried when its unit is built.
 `learner rescore` of file 02 belongs to stage 2 and runs every scorer again, and the
 scorers are built at stages 4, 6, 7 and 9. The work list names such later units under
@@ -183,9 +193,10 @@ that command's signature in place with an empty body, from section 3 of its file
 commit of its own on the stage's branch. The signature is the beginning of the later
 unit's interface, and that unit's test writer finds it there.
 
-**Joined, and done.** A unit is **joined** when its Join phase has passed, and later units
-can then be built on it. It is **done** when it is joined and nothing of its own is owed.
-A stage's pull request lists what is still owed.
+**Joined, and done.** A unit is **joined** when its Join phase has passed, and later
+units can then be built on it. A feasibility test that is finished counts as joined
+(above). It is **done** when it is joined and nothing of its own is owed. A stage's pull
+request lists what is still owed.
 
 **A failure after the join.** The gate can fail for a unit that is already joined: when a
 later unit is joined, when the slow part is run, or when the sweep at the end of a stage
@@ -248,15 +259,15 @@ say, and no reader's opinion stands in for it.
 
 - **The tools of each language**: the formatter, the linter and the type checker for Rust,
   for Svelte and TypeScript, and for Python.
-- **The tests**: each unit's own, the acceptance tests of every unit joined so far, and
-  the replays that the architecture asks for, such as a record of attempts that must give
-  the same state twice.
-- **Coverage of the checks**: every statement in a unit's list has a test of its number,
-  or an entry "by hand" that names the file its result is written to. A result that is not
-  there yet is reported as owed, and so is a test that waits for a unit not yet joined
-  (section 4). A script compares the list with the tests. Where the list was taken from a
-  build step, it also compares each statement's opening words with the step, so that a
-  statement changed in the text is noticed.
+- **The tests**: each unit's own, the acceptance tests of every unit joined so far (a
+  finished feasibility test has none, section 4), and the replays that the architecture
+  asks for, such as a record of attempts that must give the same state twice.
+- **Coverage of the checks**: every statement in a unit's list under `acceptance/` has a
+  test of its number, or an entry "by hand" that names the file its result is written
+  to. A result that is not there yet is reported as owed, and so is a test that waits
+  for a unit not yet joined (section 4). A script compares the list with the tests.
+  Where the list was taken from a build step, it also compares each statement's opening
+  words with the step, so that a statement changed in the text is noticed.
 - **The keeping of the tests**: a unit's acceptance tests are as the test writer committed
   them.
 - **The seams**: every command that a joined unit builds, by the work list, exists in the
@@ -272,14 +283,14 @@ say, and no reader's opinion stands in for it.
   effort are those the table gives its role, and none of its tools starts an agent.
 
 The gate has a quick part and a slow part. The quick part runs in every phase of a unit,
-and where this outline says that the gate passes, it means that part. The slow part holds
-what takes minutes or hours: the long replays and every long job, such as the proof of the
-speech scorer and the map at full size. The lead starts it outside any agent's turn:
-before a stage's pull request is opened, and earlier where a unit that waits needs its
-result. It writes its results to files, as a check by hand does, and until a result is
-there the quick part reports the check as owed. A result counts only for the tree it was
-made on, as `acceptance/README.md` has it under "Owed", so the lead commits the results
-after everything else of the stage. A run that fails for want of memory or time is the
+and where this outline says that the gate passes, it means that part. The slow part
+holds what takes minutes or hours: the long replays and every long job, such as the
+proof of the speech scorer. The lead starts it outside any agent's turn: before a
+stage's pull request is opened, and earlier where a unit that waits needs its result. It
+writes its results to files, as a check by hand does, and until a result is there the
+quick part reports the check as owed. A result counts only for the tree it was made on,
+as `acceptance/README.md` has it under "Owed", so the lead commits the results after
+everything else of the stage. A run that fails for want of memory or time is the
 machine's failure, and is not counted as a round of repair.
 
 The gate is begun before the first unit, with the checks of the documents, of the work

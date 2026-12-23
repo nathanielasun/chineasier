@@ -5,7 +5,8 @@ Each unit of the build has a folder here, under the name the work list gives it:
 folder holds the unit's numbered list of statements and one test or more for each.
 `docs/orchestration/README.md`, called the outline here, says why the tests are kept
 apart from the code and who writes them (its section 4). This file is the home of how
-they are written down, so that the gate can read them.
+they are written down, so that the gate can read them. A feasibility test that is
+finished has no folder here (the outline's section 4).
 
 Only a test writer writes in a unit's folder, and only the lead writes `joined.tsv`. No
 builder writes anywhere under `acceptance/`.
@@ -119,7 +120,8 @@ part is asked for as well. Otherwise it is reported as owed.
 name, a tab, and the git tree of its folder here as it was joined
 (`git rev-parse HEAD:acceptance/02.14`). The lead adds the line as it joins the unit, and
 writes it again when a proof adds a test to a joined unit's folder. A unit is joined, for
-the gate, exactly when it has a line.
+the gate, exactly when it has a line. A feasibility test that is finished has none, and
+counts as joined for the units that need it (the outline's section 4).
 
 ## A result
 
