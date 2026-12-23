@@ -740,11 +740,10 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let _ = APP.set(app.handle().clone());
     mode::set_app(app.handle().clone());
     let rehearsal = run::rehearsal();
-    // A rehearsal's application is never the active one, as in the self-check: no icon in the
-    // Dock, not activated at its launch (`activate_ignoring_other_apps`, in `run` below).
-    if rehearsal {
-        app.set_activation_policy(tauri::ActivationPolicy::Accessory);
-    }
+    // A rehearsal's application is never the active one, as in the self-check: an accessory, with
+    // no icon in the Dock, and not activated at its launch (both in `run` below, before the launch:
+    // set here, after it, the policy left the application a moment of the ordinary one, with its
+    // icon in the Dock, at each start).
     let builder = WebviewWindowBuilder::new(app, WINDOW, WebviewUrl::App("index.html".into())).title("f1-harness");
     // A rehearsal's window stands aside (`aside.rs`; SESSION.md, "A rehearsal's window stands
     // aside"): built with the fitted size at the place of the corner rule, with no title bar,
@@ -897,7 +896,12 @@ pub fn run(name: &str, parts: Option<Vec<i64>>, context: tauri::Context<tauri::W
         }
     });
 
-    let built = tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    // A rehearsal's application has no menu, not even the default one, so that where a click on
+    // its window's corner makes it the active application, Command-Q and its like have nothing to
+    // act on (SESSION.md, "A rehearsal's window stands aside"). A session keeps the default.
+    let builder = if rehearsal { builder.enable_macos_default_menu(false) } else { builder };
+    let built = builder
         .activate_ignoring_other_apps(!rehearsal)
         .invoke_handler(tauri::generate_handler![
             hello, way_out_shown, leave_write_mode, set_part, put, answer, now, gestures, ask_touch,
@@ -928,21 +932,34 @@ pub fn run(name: &str, parts: Option<Vec<i64>>, context: tauri::Context<tauri::W
         .setup(setup)
         .build(context);
     match built {
-        Ok(app) => app.run(|_, event| {
-            if let RunEvent::Exit = event {
-                mode::leave("exit", true);
-                crate::reader::switch(false);
-                crate::rehearsal::at_exit();
-                log::put("diag", fields! {"name" => "exit"});
-                crate::watcher::bye();
-                log::flush();
-                // The last line of standard output: the session folder's full path, alone (N10 of
-                // round seven), so that whoever started the harness can copy the folder out.
-                let mut out = std::io::stdout().lock();
-                let _ = writeln!(out, "{}", paths::as_built(&session_dir()).display());
-                let _ = out.flush();
-            }
-        }),
+        Ok(mut app) => {
+            // A rehearsal's application is an accessory from its launch: no icon in the Dock at
+            // any moment (tao applies the policy as the application finishes launching, and the
+            // ordinary one where none was set before). And it holds an activity of the process for
+            // its length, so that the system does not slow an application that is not in front
+            // (`aside::stay_awake`); kept until the process ends, since `run` does not return.
+            let _awake = if rehearsal {
+                app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+                Some(aside::stay_awake())
+            } else {
+                None
+            };
+            app.run(|_, event| {
+                if let RunEvent::Exit = event {
+                    mode::leave("exit", true);
+                    crate::reader::switch(false);
+                    crate::rehearsal::at_exit();
+                    log::put("diag", fields! {"name" => "exit"});
+                    crate::watcher::bye();
+                    log::flush();
+                    // The last line of standard output: the session folder's full path, alone (N10 of
+                    // round seven), so that whoever started the harness can copy the folder out.
+                    let mut out = std::io::stdout().lock();
+                    let _ = writeln!(out, "{}", paths::as_built(&session_dir()).display());
+                    let _ = out.flush();
+                }
+            });
+        }
         Err(error) => {
             eprintln!("f1-harness: the application could not be built ({error})");
             crate::watcher::bye();

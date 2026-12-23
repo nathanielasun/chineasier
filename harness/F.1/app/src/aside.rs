@@ -21,6 +21,8 @@
 //!   reads it back.
 //! - [`window_event`] and the screens' notice look at the window again after a change that the
 //!   harness did not make, and never move it back.
+//! - [`stay_awake`] holds an activity of the process against the slowing of an application that is
+//!   not in front.
 //!
 //! A window that shows more than the corner is refused: made transparent and hidden at once, and
 //! the rehearsal ends with status 5 (`rehearsal::WINDOW_REFUSED_STATUS`), as a late part ends.
@@ -35,11 +37,16 @@ use std::ptr::NonNull;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
 
+use objc2::rc::Retained;
+use objc2::runtime::{NSObjectProtocol, ProtocolObject};
 use objc2_app_kit::{
     NSApplicationDidChangeScreenParametersNotification, NSFloatingWindowLevel, NSScreen, NSWindow,
     NSWindowCollectionBehavior, NSWindowStyleMask,
 };
-use objc2_foundation::{MainThreadMarker, NSNotification, NSNotificationCenter, NSPoint, NSRect, NSSize};
+use objc2_foundation::{
+    MainThreadMarker, NSActivityOptions, NSNotification, NSNotificationCenter, NSPoint, NSProcessInfo, NSRect, NSSize,
+    ns_string,
+};
 use serde_json::{Map, Value};
 use tauri::{WebviewWindow, Window, WindowEvent};
 
@@ -422,3 +429,15 @@ fn watch_screens(window: &Window) {
     std::mem::forget(observer);
 }
 
+/// An activity of the process, user-initiated and latency-critical, held for the rehearsal's length
+/// by whoever keeps what this gives: the system would otherwise slow the timers of an application
+/// that is not in front and whose only part on the screen is a still corner. It keeps the machine
+/// from idle sleep while it is held, and leaves the display to dim and sleep, and the screen to lock,
+/// as the owner set them.
+#[must_use]
+pub fn stay_awake() -> Retained<ProtocolObject<dyn NSObjectProtocol>> {
+    NSProcessInfo::processInfo().beginActivityWithOptions_reason(
+        NSActivityOptions::UserInitiated | NSActivityOptions::LatencyCritical,
+        ns_string!("a rehearsal draws its frames while its window stands aside"),
+    )
+}

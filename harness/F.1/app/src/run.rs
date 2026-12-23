@@ -35,8 +35,9 @@
 //!   (`view.rs`); the private framework is never opened (`reader.rs`).
 //! - Power: `pmset` is not run (`session::armed_key`).
 //! - Besides: no full screen is asked for, the application is an accessory not activated at its
-//!   launch, and its window is never focused or key (`session.rs`, `setup`); the alert is not
-//!   sounded.
+//!   launch, with no menu, and its window is never focused or key and stands aside, with only its
+//!   corner on the screen (`session.rs`, `setup` and `run`; `aside.rs`); the alert is not sounded.
+//!   Nothing of the window that stands aside calls on the pointer or makes an event.
 
 use std::sync::OnceLock;
 
