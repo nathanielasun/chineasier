@@ -119,6 +119,58 @@ class Ignored(unittest.TestCase):
         with mock.patch.dict(os.environ, told):
             self.only_the_repository_s_rule_counts(folder, "core.excludesFile")
 
+    # A session's log, or a trace, beside a harness: the rules of `harness/.gitignore`.
+
+    def rule_of(self, path: str) -> str | None:
+        """The file whose rule tells git to ignore `path` in this tree, or None where git is
+        not told to. The user's own excludes file is left out; the clone's `info/exclude` is
+        read by git all the same, and is what is returned where its rule is the one."""
+        words = ["git", "-c", f"core.excludesFile={os.devnull}", "check-ignore", "--no-index", "-v", path]
+        done = run(words, cwd=ROOT)
+        self.assertIn(done.returncode, (0, 1), said(done))
+        if done.returncode == 1:
+            return None
+        source, _, pattern = done.stdout.split("\t")[0].split(":", 2)
+        return None if pattern.startswith("!") else source
+
+    def test_s049_a_log_or_a_trace_beside_a_harness_is_ignored_by_the_rules_of_harness(self) -> None:
+        for path in (
+            "harness/X.9/pad.jsonl",
+            "harness/X.9/log.jsonl",
+            "harness/X.9/app/session.log",
+            "harness/X.9/deep/log.ndjson",
+        ):
+            with self.subTest(path):
+                self.assertEqual("harness/.gitignore", self.rule_of(path), f"git is not told by it to ignore {path}")
+
+    # Passes with no rule at all: it holds what the rules may not reach.
+    def test_s049_the_rules_of_harness_reach_no_result_list_code_or_other_folder(self) -> None:
+        for path in (
+            "harness/X.9/s001.json",
+            "harness/X.9/statements.md",
+            "harness/X.9/app/main.js",
+            "acceptance/X.9/tool/trace.jsonl",
+            "pipeline/x.jsonl",
+        ):
+            with self.subTest(path):
+                source = self.rule_of(path)
+                self.assertFalse(
+                    source is not None and Path(source).name == ".gitignore",
+                    f"a rule of {source} tells git to ignore {path}",
+                )
+
+    def test_s049_a_trace_tracked_beside_a_harness_gets_its_line_and_a_result_none(self) -> None:
+        rules = ROOT / "harness" / ".gitignore"
+        self.assertTrue(rules.is_file(), "there is no `harness/.gitignore`")
+        folder = self.repository(
+            {"harness/.gitignore": rules.read_text(), "harness/X.9/s001.json": "{}\n"},
+            forced=("harness/X.9/pad.jsonl",),
+            untracked={},
+        )
+        found = self.lines(folder)
+        self.assertEqual({"harness/X.9/pad.jsonl"}, set(found), f"{found}")
+        self.assertEqual(1, len(found["harness/X.9/pad.jsonl"]), f"{found}")
+
 
 # ---------------------------------------------------------------------------------------
 # What 50 and 51 share

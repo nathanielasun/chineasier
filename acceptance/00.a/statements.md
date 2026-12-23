@@ -107,6 +107,12 @@
     file's, from the top of the tree, its line is 0, and its message says that git is told
     to ignore the file. A file under `data/` keeps the one line that the check of `data/`
     gives it, and gets no second one.
+    A session with a harness writes its log, and the trace of a hand in it, under `data/`.
+    So that neither is tracked beside a harness either, `harness/.gitignore` tells git to
+    ignore, anywhere under `harness/`, the files whose names end in `.log`, `.jsonl` or
+    `.ndjson`, and one that git tracks all the same fails like any other. The rules reach no
+    other folder, and name neither a harness's result (`sNNN.json`), nor its list of
+    statements, nor its code.
    - test
 50. **What a failing test printed is kept.** When a unit's tests fail in a runner, all that
     the runner printed, on standard output and on standard error, is written to
