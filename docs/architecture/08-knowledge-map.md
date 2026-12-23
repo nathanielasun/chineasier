@@ -1226,13 +1226,14 @@ common:
   past the furthest view or the nearest. Section 4.7 says which point of the sheet they
   keep in place.
 - **A key that moves the camera does it by a step**, but for the glide named below: the
-  frame after the press draws the sheet at its new distance or in its new place. The two
-  are not eased into each other: of the movements of the sheet, file 07 lets only that
-  glide go by itself (its section 4.20). A step has no fade either: it shows the same
-  part of the sheet, larger, smaller or moved along, so the eye keeps its place. A cut,
-  which shows another part of the sheet, has one (4.12). This holds of an arrow key that
-  slides the sheet, and of nearer and further with one exception: with a tile selected
-  whose middle is off the stage, they bring it to the centre by the glide of 4.7.
+  frame after the press draws the sheet at its new distance or in its new place. Nothing
+  is eased between the old view and the new: of the movements of the sheet, file 07 lets
+  only that glide go by itself (its section 4.20). A step has no fade either: it shows
+  the same part of the sheet, larger, smaller or moved along, so the eye keeps its place.
+  A cut, which shows another part of the sheet, has one (4.12). This holds of an arrow
+  key that slides the sheet, and of nearer and further with one exception: with a tile
+  selected whose middle is off the stage, they bring it to the centre by the glide of
+  4.7.
 - **Escape** closes one thing at a time, the topmost first: the key card, the candidate
   bar or the card that mentions the pinyin tool, the detail view, which first goes back
   one item (4.10), and a card on the sheet. Closing a card changes no selection. With
