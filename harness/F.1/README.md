@@ -122,8 +122,9 @@ reckoned; to see the lines the results would give, it was:
 
     python3 harness/F.1/reckon.py data/harness/F.1/rehearsal-1 data/harness/F.1/rehearsal-1-results
 
-It prints its nineteen lines and writes no file, since a rehearsal gives no result. Two of them
-say `fails` by design: the rehearsal shortens part 15's ten minutes, and its watcher reads no
+It prints its nineteen lines and writes no file, since a rehearsal gives no result. Three of them
+say `fails` by design: the rehearsal shortens part 15's ten minutes; it plays part 17's sleep,
+which lasts no time, while the rule asks for at least a second asleep; and its watcher reads no
 pointer after part 18's kills. To rehearse again from the beginning, give another name, as
 `--rehearse --session rehearsal-2`. A folder holds one kind of session: a rehearsal is refused
 in your session's folder, and your session in a rehearsal's. A folder keeps its parts too: a
