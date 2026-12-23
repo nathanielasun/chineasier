@@ -2512,6 +2512,9 @@ for connected speech.
       returns no follow-up. A word that file 06's rule cannot tell gives no part and no
       syllable parts, and one with a syllable judged wrong is wrong whatever its other
       syllables were.
+    - In a `sentence_say`, each word in `said` has the `guess_chance` that file 07 section
+      4.4 works out from that word's own syllables, and the attempt's own is the first
+      word's.
     - Replay of the record rebuilds the same state.
 12. **Cards.**
     - A touch on an everyday word firm for `read` opens nothing. On one not firm it opens

@@ -3150,6 +3150,7 @@ could not be asked is owed as unasked once it can be.
     character before its first written question. `build_begin` is called once for a
     question, and the second try's tiles and diagrams are the first's. For `gap_build` the
     phrase stands at the centre, and it is not asked of a character that cannot be built.
+    A `build` or `gap_build` attempt has the `guess_chance` that `build_begin` returned.
 19. **Settings and credits** (step 3; the speaking controls at step 6). Each control
     changes its preference through file 02, which records the change, or, for a setting of
     the installation, through `settings_set`. `speech.sounds` cannot be switched on while
