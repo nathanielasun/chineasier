@@ -1491,7 +1491,7 @@ fields sheet. The sounds sheet is small, and the same scene draws it.
 | Plates | A rounded rectangle for each tile: its place, its size, its colour, and the colour and width of its edge. The shader rounds the corners, from the size. | A view change, an answer, a change of the selection or a tried tile's turning blue (4.11) rewrites colours, and moves nothing |
 | Characters | A glyph for each slot that holds a character: its place, its glyph in the atlas, and two inks, the one it has on its plate and the one it has on its own square, so that the move from one to the other (4.6) rebuilds nothing | As the plates do |
 | Characters' own squares | A small rounded rectangle for each character of a word of two characters or more | As the plates do |
-| Stitches | A line for each stitch | One of its two words comes to be met, or to be unmet, which rewrites its strength (4.18) and moves nothing |
+| Stitches | A line for each stitch | Its two words come to be both met, or cease to be so, which rewrites its strength (4.18) and moves nothing |
 | Pattern signs | The corner marks and the dots of a gap, as lines and points with widths in px. They are not glyphs. | As the plates do |
 | What follows the finger, the selection and the route | A family's threads, bars and knots, the rings and numbers of a route, the line round the tile under the finger, and the regions' marks. They are few. | The tile under the finger, the selection or the route changes |
 
