@@ -2545,7 +2545,7 @@ Every value is a starting point.
 |---|---|---|---|
 | `stage_width` | 0.78 of the window's width | 4.1 | Design |
 | `window_min` | 960 by 600 points | 4.1 | Design: a ring cell still holds a picture |
-| `tile_dwell_ms` | 150 ms | 4.3 | Own guess. In hands-on test 1 a finger sliding across a word or a tile 5 to 7 mm wide stayed on it 66 to 98 ms at the median, and over 150 ms in a quarter to a third of crossings. Places of the ring's size were not measured |
+| `tile_dwell_ms` | 150 ms | 4.3 | Own guess. In hands-on test 1 a finger sliding across a word about 8 mm wide or a tile 5 to 7 mm wide stayed on it 66 to 98 ms at the median, and over 150 ms in a quarter to a third of crossings. Places of the ring's size were not measured |
 | Guess chance of a spoken syllable | 0.25 with a tone, 0.5 neutral | 4.4 | There are four tones. A neutral syllable is judged only as short or long. |
 | Starting pace, for each skill | The table in 4.4 | 4.4 | Own guesses, replaced from the first traces |
 | `field_near_max` | 0.75 | 4.5 | Own guess, on file 01's scale of closeness |
