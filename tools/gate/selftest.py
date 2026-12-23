@@ -643,6 +643,51 @@ def stepped(text: str) -> str | None:
     return units.steps_of(["02.14", "F.1"], {"02": file}).get("02.14")
 
 
+def kept_of(passes: bool) -> list[Failure]:
+    """What `run_tests` keeps of the faultless unit's `tool/` folder, whose one test passes or
+    does not: a failure for each line of the file kept that begins `AssertionError`, as the
+    traceback of a failing test ends, or one that says that no file was kept."""
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        (root / "acceptance/02.14/tool").mkdir(parents=True)
+        (root / "acceptance/02.14/tool/test_replay.py").write_text(tool_test(("test_s001_same_state", passes)))
+        units.run_tests(root, "02.14", "tool", [])
+        kept = root / progress.FOLDER / units.kept("02.14", "tool")
+        if not kept.is_file():
+            return [Failure("trial", "", 0, "no file was kept")]
+        return [Failure("trial", "", 0, line) for line in kept.read_text().splitlines() if line.startswith("AssertionError")]
+
+
+# A report of vitest's in which one test failed and one file of tests could not be run.
+VITEST_FAILED = json.dumps(
+    {
+        "testResults": [
+            {
+                "name": "/tree/acceptance/02.14/web/replay.test.ts",
+                "status": "failed",
+                "assertionResults": [
+                    {"title": "s001 same state", "status": "passed", "failureMessages": []},
+                    {"title": "s002 scorers", "status": "failed", "failureMessages": ["AssertionError: expected 1 to be 2"]},
+                ],
+            },
+            {"name": "/tree/acceptance/02.14/web/more.test.ts", "status": "failed", "message": "Failed to load", "assertionResults": []},
+        ]
+    }
+)
+
+
+def kept_unseen() -> list[Failure]:
+    """What `git status` says, a failure to each line, of a repository that has no
+    `.gitignore`, once the gate has kept a file under `target/gate/`."""
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        tracking(root)
+        progress.keep(root, "02.14-tool.log", "printed\n")
+        words = ["git", "status", "--porcelain", "--untracked-files=all"]
+        done = subprocess.run(words, cwd=root, env=toolchain.git_environment(), capture_output=True, text=True, check=True)
+        return [Failure("trial", "", 0, line) for line in done.stdout.splitlines()]
+
+
 BY_HAND_TWO = "   - by hand: the owner has to listen. Result: `harness/02.14/s002.json`\n"
 CHANGED = tool_test(("test_s001_same_state", True)) + "# Changed.\n"
 
@@ -2757,6 +2802,39 @@ CASES = [
             leaves="tools/gate/results/02.14/s002.json",
         ),
         ("statement 2 of `02.14` fails, by its result",),
+    ),
+    Case(
+        "tests: what a folder's runner printed is kept, the traceback of a failing test among it",
+        lambda: kept_of(False),
+        ("AssertionError: False is not true",),
+    ),
+    Case("tests: what a folder's runner printed is kept where its tests pass too", lambda: kept_of(True)),
+    Case(
+        "tests: the messages of vitest's failing tests, which it does not print, are kept",
+        lambda: [Failure("trial", "", 0, line) for line in units.vitest_messages(VITEST_FAILED).splitlines() if line],
+        (
+            "/tree/acceptance/02.14/web/replay.test.ts: s002 scorers",
+            "AssertionError: expected 1 to be 2",
+            "/tree/acceptance/02.14/web/more.test.ts",
+            "Failed to load",
+        ),
+    ),
+    Case("tests: what the gate keeps under `target/gate/` is no change to git", kept_unseen),
+    Case(
+        "tests: a failure of a folder's run names the file that keeps what its runner printed",
+        lambda: tried({"02.14/tool/test_replay.py": tool_test(("test_s001_same_state", False))}),
+        ("statement 1: `test_s001_same_state` fails; what the runner printed is in `target/gate/02.14-tool.log`",),
+    ),
+    Case(
+        "tests: a slow test that failed in this run names the file that keeps what its runner printed",
+        lambda: tried(
+            {
+                "02.14/statements.md": TWO + "   - test, slow\n",
+                "02.14/tool/test_replay.py": tool_test(("test_s001_same_state", True), ("test_s002_scorers", False)),
+            },
+            slow=True,
+        ),
+        ("statement 2 of `02.14` fails, by its result; what the runner printed is in `target/gate/02.14-tool.log`",),
     ),
     Case(
         "tests: the slow part runs a slow test and leaves its result, which holds",

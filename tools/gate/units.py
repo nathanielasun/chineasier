@@ -31,20 +31,26 @@ or without, and among a package's own tests it is left to pass. In the trial of 
 interface, a test of pytest that skipped never counts as one that failed on empty code: it did
 not run, and that fails the trial unless the test is owed. The tests of a package's own are read
 by `toolchain.py`.
+
+All that a folder's runner printed in a run is kept under `target/gate/` (`kept`), with the
+message of each failing test where the runner gives it only in its report, and each failure that
+the run gives names that file, so that whoever reads a failure need not run the tests again.
 """
 
 from __future__ import annotations
 
 import json
 import re
+import shlex
 import subprocess
 import sys
 import tempfile
 import xml.etree.ElementTree as ElementTree
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
+import progress
 import tool_tests
 import toolchain
 import worklist
@@ -429,6 +435,8 @@ def run_tests(root: Path, unit: str, runner: str, left_out: list[int]) -> Outcom
             )
         except FileNotFoundError as error:
             raise NoVerdict(f"`{words[0]}` is not installed, and the tests need it") from error
+        messages = vitest_messages(report.read_text()) if runner == "web" and report.is_file() else ""
+        progress.keep(root, kept(unit, runner), printed(words, done, messages))
         last = (done.stderr.strip() or done.stdout.strip() or "it printed nothing").splitlines()[-1]
         if runner == "tool":
             return read_tool(done.stdout, last)
@@ -439,6 +447,40 @@ def run_tests(root: Path, unit: str, runner: str, left_out: list[int]) -> Outcom
         else:
             found, error = (read_vitest if runner == "web" else read_junit)(report.read_text())
         return found, error or failing_status(f"{ACCEPTANCE}/{unit}/{runner}", done.returncode, last)
+
+
+def kept(unit: str, runner: str) -> str:
+    """The file under `progress.FOLDER` that keeps all that a folder's runner printed in the
+    last run, as `00.b-rust.log`. Each failure of that run names it."""
+    return f"{unit}-{runner}.log"
+
+
+def printed(words: list[str], done: subprocess.CompletedProcess[str], messages: str) -> str:
+    """What is kept of one run of a folder's tests: the command, its status, all that it
+    printed on standard output and on standard error, and `messages`, those of the failing
+    tests where the runner gives them only in its report, as vitest's does."""
+    text = f"{shlex.join(words)}\nended with status {done.returncode}\n\n"
+    text += f"--- standard output ---\n{done.stdout}\n--- standard error ---\n{done.stderr}\n"
+    if messages:
+        text += f"--- the messages of the failing tests, from the runner's report ---\n{messages}\n"
+    return text
+
+
+def vitest_messages(text: str) -> str:
+    """The message of each failing test in vitest's report, and of each file of tests that
+    could not be run, which vitest's reporter of JSON leaves out of what it prints."""
+    told: list[str] = []
+    try:
+        for file in json.loads(text)["testResults"]:
+            for test in file.get("assertionResults") or []:
+                if test.get("status") == "failed":
+                    said = "\n".join(str(message) for message in test.get("failureMessages") or [])
+                    told.append(f"{file.get('name', '')}: {test.get('title', '')}\n{said}")
+            if file.get("status") == "failed" and file.get("message"):
+                told.append(f"{file.get('name', '')}\n{file['message']}")
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return "the report that vitest left could not be read"
+    return "\n\n".join(told)
 
 
 def failing_status(folder: str, status: int, last: str) -> str | None:
@@ -717,6 +759,14 @@ def check_unit(
             message = f"statement {statement.number} of `{unit}` fails, by its result"
             report.failures.append(Failure(CHECK, where, 0, message))
 
+    def name_printed(since: int, logs: list[str]) -> None:
+        """Each failure from the index `since` on names the files that keep what the runners
+        of this run printed."""
+        if logs:
+            whose = "the runner" if len(logs) == 1 else "the runners"
+            told = f"; what {whose} printed is in {' and '.join(f'`{log}`' for log in logs)}"
+            report.failures[since:] = [replace(line, message=line.message + told) for line in report.failures[since:]]
+
     left_out: list[int] = []
     for statement in statements:
         missing = [other for other in statement.waits if other not in joined]
@@ -738,6 +788,7 @@ def check_unit(
     passed: dict[int, bool] = {}
     failed: set[int] = set()  # The statements with a test that failed.
     needed: dict[int, set[str]] = {}  # For each statement, the files that are not there.
+    logs: dict[int, list[str]] = {}  # For each statement, the files of what its runners printed.
     for runner in RUNNERS:
         mine = [test for test in tests if test.runner == runner and test.number in by_number]
         mine = [test for test in mine if test.number not in left_out]
@@ -746,7 +797,12 @@ def check_unit(
         numbers = {test.number for test in mine}
         among = ", the slow ones among them" if any(s.slow and s.number in numbers for s in statements) else ""
         tell(f"the acceptance tests of {unit} under {runner}/{among}")
+        since = len(report.failures)
+        log = f"{progress.FOLDER}/{kept(unit, runner)}"
         outcomes, error = run(root, unit, runner, sorted(left_out))
+        for number in numbers:
+            assert number is not None
+            logs.setdefault(number, []).append(log)
         read = [test for test in mine if test.name in outcomes]
         if error is not None and not read:
             message = f"the tests under `{runner}/` could not be run: {error}"
@@ -755,6 +811,7 @@ def check_unit(
                 assert test.number is not None
                 passed[test.number] = False
                 failed.add(test.number)
+            name_printed(since, [log])
             continue
         # A runner that ran the tests and still says that something failed, by its status or
         # its error, fails the folder, unless a test of a statement failed and says why: a doc
@@ -810,6 +867,7 @@ def check_unit(
                     fail(statement, f"`{test.name}` is marked as passing on empty code, and fails there")
             elif not good and not (slow and statement.slow):
                 fail(statement, f"`{test.name}` fails")
+        name_printed(since, [log])
 
     for number, paths in sorted(needed.items()):
         if number not in failed:
@@ -831,7 +889,9 @@ def check_unit(
                     "numbers": {},
                 }
                 where.write_text(json.dumps(result, indent=2) + "\n")
+                since = len(report.failures)
                 result_of(statement, slow_result(unit, statement), "its test is slow")
+                name_printed(since, logs.get(statement.number, []))
     return report
 
 

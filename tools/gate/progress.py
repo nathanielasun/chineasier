@@ -8,16 +8,24 @@ terminal sees nothing until the end and may take the gate for stuck.
 Nothing of this goes to standard output, and where standard error is no terminal nothing
 of it is written at all. So what a script, an agent or `--json` reads, on either stream,
 is byte for byte what it would be without this file.
+
+`keep` writes a file under `FOLDER`, where the gate leaves what it writes for whoever reads a
+run: what each runner of a unit's tests printed (`units.py`).
 """
 
 from __future__ import annotations
 
 import time
 from collections.abc import Callable
+from pathlib import Path
 from typing import TextIO
 
 # Each line begins as the gate's other lines on standard error do.
 PREFIX = "gate: "
+# The folder, from the top of the tree, where the gate leaves what it writes for whoever reads
+# a run. A file of the folder's own tells git to ignore all of it, that file too, so that a run
+# is no change in git's eyes, also in a tree whose `.gitignore` does not name `target/`.
+FOLDER = "target/gate"
 
 
 class Progress:
@@ -58,6 +66,15 @@ class Progress:
         if self.on and self.stream is not None:
             self.stream.write(PREFIX + text + "\n")
             self.stream.flush()
+
+
+def keep(root: Path, name: str, text: str) -> None:
+    """Writes `text` to the file `name` under `FOLDER` of the tree at `root`, in place of what
+    was there, with the file that tells git to ignore the folder."""
+    folder = root / FOLDER
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / ".gitignore").write_text("*\n")
+    (folder / name).write_text(text, encoding="utf-8", errors="replace")
 
 
 def at_terminal(stream: TextIO | None) -> bool:
