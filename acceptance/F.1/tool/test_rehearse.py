@@ -157,7 +157,9 @@ class Rehearsal(unittest.TestCase):
             after_signal = status < 0
             retries = 0
             if status >= 0:
-                break  # 0 is the end; a positive status that is not 0 is a part that did not come to its end
+                # 0 is the end; a positive status that is not 0 is a late part (4), a window that could not be kept aside (5),
+                # or a start that could not be made or could not go on.
+                break
         self.assertEqual(statuses[-1], 0, f"the last start did not end with 0 (a status below 0 is a signal)\n{said}")
 
         session = tree() / "data" / "harness" / "F.1" / name
