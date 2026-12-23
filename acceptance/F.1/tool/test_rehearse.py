@@ -33,7 +33,9 @@ whole rehearsal, that the move of part 16 was played. They hold the sizes too: e
 fitted size of its start's placing, at least one is 960 by 600, and in the whole rehearsal the one after the key R has the size
 that R's rule gives. A page that was hidden does not fail a test by itself; but where the log
 holds a `page_hidden` line, every failure of each of the three tests that make a rehearsal says so first, since such a failure
-alone does not say that the harness is at fault.
+alone does not say that the harness is at fault. Where the log holds a `window_aside` line that says `moved` or `refused`, or
+one with nothing seen (`seen_width` or `seen_height` 0 or null), every such failure names those lines before anything else, since
+they say its cause.
 
 The output of a start goes to files, not to pipes: the watcher is a process of its own that outlives a
 killed application, and would hold a pipe open.
@@ -67,20 +69,26 @@ R_FROM_OVER = 1050
 SIZE_TOLERANCE = 0.5  # points, on each of a `window_aside` line's `width` and `height`
 
 
-def hidden_sentence(log_file: Path | None) -> str:
-    """What a failure says first where the rehearsal's page was hidden: how often, and in which part first. Empty where the
-    log holds no `page_hidden` line, or there is no log to read. A line that cannot be read is passed over here: the test that
-    reads the log says so itself."""
+def diag_lines(log_file: Path | None, name: str) -> list[tuple[int, dict]]:
+    """The log's `diag` lines of one name, each with its line number counted from 1. None where there is no log to read. A
+    line that cannot be read is passed over here: the test that reads the log says so itself."""
     if log_file is None or not log_file.is_file():
-        return ""
-    hidden = []
-    for text in log_file.read_text(errors="replace").splitlines():
+        return []
+    found = []
+    for number, text in enumerate(log_file.read_text(errors="replace").splitlines(), 1):
         try:
             line = json.loads(text)
         except ValueError:
             continue
-        if isinstance(line, dict) and line.get("kind") == "diag" and line.get("name") == "page_hidden":
-            hidden.append(line)
+        if isinstance(line, dict) and line.get("kind") == "diag" and line.get("name") == name:
+            found.append((number, line))
+    return found
+
+
+def hidden_sentence(log_file: Path | None) -> str:
+    """What a failure says where the rehearsal's page was hidden: how often, and in which part first. Empty where the log
+    holds no `page_hidden` line, or there is no log to read."""
+    hidden = [line for _, line in diag_lines(log_file, "page_hidden")]
     if not hidden:
         return ""
     return (
@@ -90,9 +98,28 @@ def hidden_sentence(log_file: Path | None) -> str:
     )
 
 
+def window_sentence(log_file: Path | None) -> str:
+    """What a failure says where a `window_aside` line of the log says that the window was moved or refused, or that nothing of
+    it was seen: how many such lines there are, and the first three of them. Empty where there is none."""
+    told = [
+        (number, line)
+        for number, line in diag_lines(log_file, "window_aside")
+        if line.get("placed") in ("moved", "refused") or any(line.get(side) in (0, None) for side in ("seen_width", "seen_height"))
+    ]
+    if not told:
+        return ""
+    printed = "".join(
+        f"\nline {number} of the log: {json.dumps(line, sort_keys=True, ensure_ascii=False)[:600]}" for number, line in told[:3]
+    )
+    return (
+        f"THE REHEARSAL'S WINDOW: {len(told)} `window_aside` line(s) say that it was moved or refused, or that nothing of it was "
+        f"seen; the first {len(told[:3])}:{printed}"
+    )
+
+
 def hidden_said_first(test):
-    """Puts `hidden_sentence` at the head of every failure of a test that makes a rehearsal; the test names the log it reads
-    in `self.rehearsal_log`."""
+    """Puts `window_sentence` and then `hidden_sentence`, each where it is not empty, at the head of every failure of a test
+    that makes a rehearsal; the test names the log it reads in `self.rehearsal_log`."""
 
     @functools.wraps(test)
     def run(self: unittest.TestCase) -> None:
@@ -100,9 +127,9 @@ def hidden_said_first(test):
         try:
             test(self)
         except self.failureException as error:
-            head = hidden_sentence(self.rehearsal_log)
+            head = [say for say in (window_sentence(self.rehearsal_log), hidden_sentence(self.rehearsal_log)) if say]
             if head:
-                error.args = (f"{head}\n{error}",)
+                error.args = ("\n".join([*head, str(error)]),)
             raise
 
     return run
