@@ -37,7 +37,8 @@ has shown how much one builder holds.
 
 ### `F.1` The trackpad
 
-- reads: README: "Feasibility tests"; 03: 4.1, 7; 04: 7; 07: 4.4, 7; 08: 7; 09: 7
+- reads: README: "Feasibility tests"; 03: 3.1, 4.1, 4.6, 7; 04: 7; 07: 4.3, 4.4, 7; 08: 7;
+  09: 7
 - writes: `harness/F.1/`
 - needs: `00.a`
 - class: hard, by hand
@@ -104,8 +105,8 @@ has shown how much one builder holds.
 
 ### `F.6` The map at full size
 
-- reads: README: "Feasibility tests"; 07: 4.1, 4.20, 4.22; 08: 3.2, 4.1, 4.2, 4.3, 4.4,
-  4.6, 4.7, 4.8, 4.15, 4.16, 4.18, 5, 7, 8
+- reads: README: "Feasibility tests"; 03: 3.1, 4.1, 7; 07: 4.1, 4.3, 4.20, 4.22, 4.23;
+  08: 2.1, 3.2, 4.1, 4.2, 4.3, 4.4, 4.6, 4.7, 4.8, 4.15, 4.16, 4.18, 5, 6, 7, 8
 - writes: `harness/F.6/`
 - needs: `00.a`
 - class: hard, by hand
