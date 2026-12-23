@@ -2133,9 +2133,11 @@ because `build` stops without it, and so is the hook of step 2 below, which is w
      are lit, and where no pointer is in use the line is round it. Its plate is not
      Azurite: its colour is the new value, and with motion on it is seen to move. With
      reduced motion it changes at once. At the next touch, at the first finger of a pinch
-     or at the next key, the plate is Azurite with its characters in Blank, and not
-     before, with motion on or reduced. A run left with Escape comes back to the map in
-     the same way.
+     or at the next key, the wait ends: the plate, where the tile is still selected, is
+     Azurite with its characters in Blank, and not before, with motion on or reduced.
+     Where that key is Escape with nothing open, or an arrow key that moves the
+     selection, the tile is no longer selected and keeps its own colours. A run left with
+     Escape comes back to the map in the same way.
    - On a node that is not ready the card shows the later mark, no run starts, and the
      map still holds the pad.
 8. **Destinations.** Setting one rings the tiles of its route and numbers them in the
