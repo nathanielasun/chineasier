@@ -5,8 +5,8 @@
 chineasier teaches Mandarin from zero through sound, pictures and characters, organised as a
 knowledge graph rather than a word list. The interface is in English. Everyday words have no
 English gloss. This document fixes the overall architecture and
-splits the work into nine modules. Before any code is written, each module gets its own
-planning pass that produces an architecture file in this folder.
+splits the work into nine modules. Each module has an architecture file of its own in this
+folder.
 
 ## Decisions settled
 
