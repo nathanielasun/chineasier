@@ -1157,8 +1157,9 @@ awake nor unlocked. It is left out only where `Cargo.lock` would have to change 
   where the inner width is over 1,050 and the fitted size otherwise. The page gets the real new size, and the lines and messages
   of a size (`window`, `window_size_set`, `window_set`) are written and sent as before. After each such change the frame is read
   back and `seen` reckoned: where it is over the bound the window is refused, and otherwise a `window_aside` line with `placed`
-  `kept` is written, whether or not the size differs from the one before. A change to full screen is played, changes no window and
-  writes no such line.
+  `kept` is written, whether or not the size differs from the one before. Where the screens cannot be read before a change of size,
+  or the window or the screens after it, the window is refused. A change to full screen is played, changes no window and writes no
+  such line.
 - **`R` in order:** the tag is set to `resize` and the `window_changed` line is written; then the frame is changed, so that a
   `reparked` line of this change stands after that line, under the tag `resize`; then the message `window`, the settling and the
   `pointer` line, as before.
