@@ -16,3 +16,5 @@
 # (harness/F.6/face.py): the face cut from its collection, its licence, covered.txt and
 # face.txt. No copy of the face goes into git.
 /page/face/
+# A results path given relative to this folder lands in data/ here, which git keeps out too.
+/data/

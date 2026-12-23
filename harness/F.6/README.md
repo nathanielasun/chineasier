@@ -5,6 +5,11 @@
 > stays as the record of what was sat and for the scripted run that the build's tests make, and
 > nothing more is asked of you. The text below is kept as it was written for the sittings.
 
+The plans that the harness's form (`SESSION.md`) and its files name were the lead's working
+papers for each round and are kept outside the repository. The form and the list of statements
+(`acceptance/F.6/statements.md`) hold every rule that was taken from them, so a citation of a
+plan says where a reason was written down and gives no rule to look up.
+
 This is a small application that is not part of the program. It finds out whether the map
 that file 08 of the architecture designs can be drawn and used on this laptop as the file
 assumes. It draws made-up sheets of the map as design C2 has them: the tiles with their
@@ -139,6 +144,17 @@ licence, and two small notes that say what it holds. The application takes its p
 itself when it is built, so both copies come before the build.
 
     mkdir -p harness/F.6/app/page/face && cp data/faces/ar-pl-ukai/prepared/* harness/F.6/app/page/face/
+
+Where the face came from: the collection `ukai.ttc` comes from the source archive
+`fonts-arphic-ukai_0.2.20080216.2.orig.tar.bz2` of the Debian distribution (its pool, under
+`main/f/fonts-arphic-ukai`), whose sha256 is
+`b4968d73519f4f8747e85548fb85d21b665da1bf1ba900a7c499976e6a8ae3d2`, the figure in the
+distribution's own `.dsc`. `ukai.ttc` is 17,151,049 bytes with sha256
+`cfc758e69386a21bade8cb3b373fda20d7f2fac6e8904ced2ded98588b63e274`. The face cut from it by
+`harness/F.6/face.py`, `ukai-cn.ttf`, has sha256
+`5216e3941c68e7ed6bcff1da01b940441d1857b46fe7365d0a6aad943215910a`. Its licence is the Arphic
+Public License, whose text (`ARPHICPL.TXT`) lies beside the face. It was fetched once, by the
+owner's yes, is kept out of git, and is read and never run.
 
 Build the application. It uses the network for nothing: every crate it needs is the
 release the program itself uses, already on this machine. It builds three programs: the
