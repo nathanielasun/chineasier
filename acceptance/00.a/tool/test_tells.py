@@ -346,21 +346,9 @@ class Printed(Runs):
 # ---------------------------------------------------------------------------------------
 
 TIMES = "target/gate/times.json"
-CHECKS = {
-    "documents",
-    "work list",
-    "roles",
-    "rust",
-    "web",
-    "pipeline",
-    "speech",
-    "seams",
-    "licences",
-    "kept out",
-    "network",
-    "english",
-}
-LANGUAGES = ("rust", "web", "pipeline", "speech")
+# Some of the checks, those whose times the tests below read. A run holds others too, and
+# a check that the gate gains later is one more.
+NAMED = {"documents", "licences", "rust", "web", "pipeline", "speech"}
 
 # The four languages have a command each that only sleeps, so that each has a time of its own.
 # The self-test and the check of licences sleep as well.
@@ -408,7 +396,7 @@ class Times(Runs):
 
     def assert_shape(self, times: dict) -> None:
         self.assertEqual({"self-test", "checks", "tests"}, set(times), f"{times}")
-        self.assertEqual(CHECKS, set(times["checks"]), f"{times}")
+        self.assertLessEqual(NAMED, set(times["checks"]), f"{times}")
         self.assertEqual({"F.9"}, set(times["tests"]), f"{times}")
         self.assertEqual({"tool", "speech"}, set(times["tests"]["F.9"]), f"{times}")
         every = [times["self-test"], *times["checks"].values(), *times["tests"]["F.9"].values()]

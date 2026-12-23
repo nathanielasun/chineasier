@@ -128,9 +128,9 @@
 51. **The gate says how long each part took.** A run that gives a verdict, status 0 or 1,
     writes `target/gate/times.json`, in place of an earlier one: an object with
     `"self-test"`, the seconds of the gate's own trials; `"checks"`, the seconds of each
-    of `documents`, `work list`, `roles`, `rust`, `web`, `pipeline`, `speech`, `seams`,
-    `licences`, `kept out`, `network` and `english`, the four languages each for its own
-    commands, though they are run at once; and `"tests"`, for each unit that had a folder
+    check that ran, by its name, as `documents` or `licences`, and as `rust`, `web`,
+    `pipeline` and `speech`, the four languages each for its own commands, though they are
+    run at once; and `"tests"`, for each unit that had a folder
     of tests run, an object with the seconds of each runner that ran, as
     `{"00.b": {"rust": 41.2}}`. Seconds are numbers. With the flag `--times` the same is
     printed on standard error, at a terminal or not, one line to each:
