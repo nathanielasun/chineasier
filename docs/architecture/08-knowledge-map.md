@@ -859,8 +859,8 @@ hands-on test 6, twice, over a ring of Azurite inside the plate's edge.
   program would teach next. Where no loop is on offer, no tile is on the frontier.
 - **After an attempt** the plate's colour moves from the colour it had to the colour it
   has, as file 00 section 12 requires. With reduced motion it changes at once. The tile
-  comes back selected, and the blue plate would hide the move, so until the learner's
-  next touch or key the tile is drawn in its own colours (4.11).
+  comes back selected, and 4.11 says how it is drawn then, so that the blue plate does
+  not hide the move.
 
 **The view** decides which value colours a tile: `reading`, `writing`, `oral` or
 `combined`, which are the views of `learner_confidence_map`. The band beneath the stage
@@ -1030,9 +1030,8 @@ furthest and a nearest view and an opening of its own (4.5).
 and it can be in both at once or in neither. The tile **under the finger** is the one that
 the line of Azurite of 4.6 is round, and a touch puts the line there. The **selected**
 tile is the one that a press chose, or that an arrow key, search or the return from an
-attempt did (below), and it is drawn as the blue plate (4.6), which a tile just back from
-an attempt becomes at the next touch or key (4.11). A **press** is the trackpad pushed
-down to its click with the finger on it.
+attempt did (below), and it is drawn as the blue plate (4.6). A **press** is the trackpad
+pushed down to its click with the finger on it.
 
 1. Touch anywhere. The line is round the tile under the finger.
 2. Slide. The line follows the finger.
