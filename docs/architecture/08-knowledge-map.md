@@ -1988,11 +1988,14 @@ because `build` stops without it, and so is the hook of step 2 below, which is w
      pointer a click selects the tile under the cursor, however lately the cursor came
      onto it.
    - Sixty tiles are named one at a time on the sheet as built, at the middle of
-     `read_px`, which is the smallest size at which a tile comes under the finger, and
-     the owner finds each by a slide and selects it by a press. At least fifty-seven of
-     the sixty tiles selected are the named ones, and the median time from the naming of
-     a tile to the press is under 3 s. The check is made by hand: it tries what hands-on
-     test 6 left untried of a press (section 7).
+     `read_px`, which is the smallest size at which a tile comes under the finger. A
+     tile is named as hands-on test 6 named one, by a ring round it and by its word in
+     the band beneath the stage. The ring is the one that 4.6 gives a tile on a route,
+     with no number, since the tile is on no route. The owner finds each by a slide and
+     selects it by a press, and the first press after a tile is named is its choice. At
+     least fifty-seven of the sixty choices select the named tile, and the median time
+     from the naming of a tile to its choice, right or wrong, is under 3 s. The check
+     is made by hand: it tries what hands-on test 6 left untried of a press (section 7).
    - A press by a touch that began on paper and has reached no tile leaves nothing
      selected. A press by a touch that went from a tile onto paper selects that tile,
      which the line is still round. A lift, a slide and a second finger let no selection
