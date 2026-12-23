@@ -174,13 +174,13 @@ class Runs(Trees):
 
 class Printed(Runs):
     def test_s050_what_the_runner_of_tool_printed_is_kept_with_the_failure_s_message(self) -> None:
-        body = 'for n in range(3000):\n    print("zz-line", n)\nos.write(1, b"zz-written-straight\\n")\n' + FAILS
+        body = 'for n in range(3000):\n    print("zz-line", n)\nos.write(1, b"zz-written-straight\\n")\nos.write(2, b"zz-written-to-error\\n")\n' + FAILS
         made = self.tree(["test"], {"tool/test_made.py": a_tool_test(body)})
         _, lines = self.run_gate(made)
         log = "target/gate/F.9-tool.log"
         self.assert_named(lines, log)
         text = self.printed(made[0], log)
-        for wanted in (*PRINTED, "zz-written-straight", "zz-line 0\n", "zz-line 2999\n"):
+        for wanted in (*PRINTED, "zz-written-straight", "zz-written-to-error", "zz-line 0\n", "zz-line 2999\n"):
             self.assertIn(wanted, text, "the file does not hold all that the runner printed")
 
     def test_s050_each_unit_s_runner_has_its_own_file_and_one_of_pytest_is_kept(self) -> None:
