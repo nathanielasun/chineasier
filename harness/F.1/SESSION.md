@@ -6,6 +6,9 @@ this form. The brief's statements say what is measured and by which rule; this f
 how it is written down and what the result files are called. Where it fixes a point that
 the brief leaves open, the point is named as such.
 
+The brief that this form cites for reasons was the lead's working paper for this unit. It is not
+in the repository.
+
 ## The command
 
     python3 harness/F.1/reckon.py <session folder> <results folder>
@@ -1068,7 +1071,9 @@ chooses it and says which.
 - **A rehearsal is run with the display awake and the screen unlocked (N17).** A page that is not shown gets no frames from the web view
   and has its timers slowed, so that a rehearsal made with the screen locked or the display off shows nothing of part 19's painting and
   can run past a part's time. The statement's slow tests (20 and 22) are run so, and a result of a rehearsal made otherwise is not
-  taken for theirs.
+  taken for theirs. The rehearsal opens a titled window of 1,100 by 720 points at the centre of the screen, brought to the front
+  without taking the keys, and a page that another window covers gets no frames, so a part can run past its time. The window is
+  left uncovered for the length of a rehearsal, and the slow tests of statements 20 and 22, which make rehearsals, are run so.
 - **Time is short.** The waits that are long for the owner are shortened by one table of
   durations that the page and the application share, so that all of a rehearsal, with its
   kills and restarts, takes under four minutes. The reckoning does not know of that table.
