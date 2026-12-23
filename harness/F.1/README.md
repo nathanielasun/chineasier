@@ -6,7 +6,8 @@
 > those results stand as they were reckoned and cannot be reckoned again. `s023.json` is the
 > result of the fourth sitting, on commit `3dc636b`: it has replaced the third's, which the last
 > paragraph of this sheet still speaks of as standing until then. The text below is kept as it was
-> written for the sittings.
+> written for the sittings, except where the section on a rehearsal says what a rehearsal shows
+> on the screen today.
 
 This folder holds a small application that lets you check, with your own hand on the
 trackpad, whether the program can read the trackpad as a writing surface. While you work
@@ -96,7 +97,7 @@ see, does not touch the pointer, and ends by itself within a few seconds:
 It prints what it found: the window, the view that reads the trackpad, the trackpad's
 devices and their sizes, and the line `self-check: done`.
 
-## A rehearsal, if you want to see the session go through first
+## A rehearsal: the harness plays the session to itself
 
 The harness can play the whole session to itself, without your hand and without touching the
 pointer: every part, in the session's order, with made-up touches, keys and answers. It is how
@@ -105,13 +106,15 @@ folder of the repository:
 
     harness/F.1/app/target/debug/f1-harness --rehearse
 
-A window opens and runs through the parts by itself, in about two minutes in all. It never
-takes the keyboard and never becomes the application in front, so you can go on working; once,
-in part 16, it moves and changes its size by itself. Nothing in it holds the pad, hides the
-pointer or puts the machine to sleep. As in your session, part 18 ends the harness on purpose,
-twice: each time the window vanishes, run the same command again, and the rehearsal goes on
-where it stood, answering the watcher's question by itself. After the third start it ends by
-itself.
+There is no window to watch. For about two minutes, all that the rehearsal shows is a square of
+24 points at the lower left of the screen: the corner of its window, which floats above the
+windows you work in while the rest of it lies off the screen. Where the Dock is shown, a strip of
+the window also lies in the Dock's band. The square takes no key, and you can leave it alone and
+go on working; a click on it can make the harness the application in front, until you click
+elsewhere. Nothing in the rehearsal holds the pad, hides the pointer or puts the machine to sleep.
+As in your session, part 18 ends the harness on purpose, twice: each time the square goes, run
+the same command again, and the rehearsal goes on where it stood, answering the watcher's
+question by itself. After the third start it ends by itself, and the square goes.
 
 Its record is in `data/harness/F.1/rehearsal-1/`, apart from your session's. The lead runs the
 reckoning now. The command stays here as the record of how the first two sittings were
