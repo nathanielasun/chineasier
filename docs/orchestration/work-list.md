@@ -956,7 +956,7 @@ has shown how much one builder holds.
   `pad_leave`, `pad_stream`, `pad_knock`
 - writes: `app/`, `src-tauri/`, `harness/08.4/`
 - needs: `F.1`, `02.14`, `03.1`, `07.1`, `08.3`
-- waits: `08.5`, `08.6`, `04.11`
+- waits: `08.5`, `08.6`, `08.7`, `08.8`, `08.10`, `04.11`
 - class: hard, by hand
 
 ### `08.5` The look
