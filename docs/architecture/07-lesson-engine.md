@@ -2410,19 +2410,19 @@ controls of 4.2, the microphone and its six reasons, the mark of a sound, the ea
 hand, the empty mark, the later mark and the wave of a sound part. The map adds seven of
 its own, in the same hand (file 08 section 4.8). No emoji and no icons from a kit.
 
-**Motion.** These move by themselves, and nothing else does: a stroke being written by the
-program; a square's colour shifting; the earlier forms of a character giving way to each
-other; a picture or a correction fading in or out, over `fade_ms`; the ring that marks an
-open microphone or a wait (4.15); a full character narrowing into its squeezed form or a
-built character coming together (4.16); and, on the map, a family of threads coming in or
-going out and one view of the sheet giving way to another at a cut, each over `fade_ms`
-(file 08 sections 4.18 and 4.12), and the sheet gliding to a selected tile that is off
-the stage while the learner changes the distance (file 08 section 4.7). Nothing bounces,
-and nothing else slides across the stage. With reduced motion, set in the system or by
-`lesson.motion`, strokes appear whole and one at a time, a colour changes at once, the
-earlier forms are stepped through with "go on", a ring or a character is drawn in its end
-state, and on the map a family comes and goes at once and the sheet is put in its place
-in one step. The glide is the owner's decision.
+**Motion.** These move by themselves, and nothing else does: a stroke being written by
+the program; a square's colour shifting; the earlier forms of a character giving way to
+each other; a picture or a correction fading in or out, over `fade_ms`; the ring that
+marks an open microphone or a wait (4.15); a full character narrowing into its squeezed
+form or a built character coming together (4.16); and, on the map, a family of threads
+coming in or going out and one view of the sheet giving way to another at a cut, each
+over `fade_ms` (file 08 sections 4.18 and 4.12), and the sheet gliding to a selected tile
+whose middle is off the stage while the learner changes the distance (file 08 section
+4.7). Nothing bounces, and nothing else slides across the stage. With reduced motion, set
+in the system or by `lesson.motion`, strokes appear whole and one at a time, a colour
+changes at once, the earlier forms are stepped through with "go on", a ring or a
+character is drawn in its end state, and on the map a family comes and goes at once and
+the sheet is put in its place in one step. The glide is the owner's decision.
 
 **Principles.**
 
