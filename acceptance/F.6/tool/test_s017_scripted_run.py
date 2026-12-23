@@ -7,6 +7,10 @@ file with the network unused, and every command of these tests runs under `F6_CU
 `f6_support.environment_without_network` sets for every run of every test. Then:
 
 - the pure tests of the pad (`cargo test --locked --offline --test logic`) pass: they link no call on the pointer;
+- the binary's own unit tests (`cargo test --locked --offline --bin f6-harness`) pass: they hold, among other things, the
+  words and the starts that the binary takes and refuses;
+- a start with `F6_HIDE_IN` set that is not `--scripted`, here `--sheets-out DIR`, which opens no window, ends with status
+  2, says why on standard error and makes no folder;
 - `f6-harness --scripted --into DIR` ends with status 0, never 87, within the scripted limit, lengthened by what the log's
   `again` lines allow; its last line is a
   folder under DIR whose `session.log` has `round=all`, a `panel` line for each panel of the four rounds, frames in
@@ -66,6 +70,7 @@ import f6_blue as B
 import f6_taps as T
 from f6_scripted import (
     SEAM_LEG,
+    SEAM_MS,
     allowed_seconds,
     hidden_problems,
     last_tries,
@@ -79,6 +84,8 @@ from f6_scripted import (
 )
 from f6_support import (
     EXECUTABLES,
+    HIDE_IN,
+    MINUTE,
     PIXI,
     SCRIPTED_LIMIT,
     TRAP,
@@ -189,6 +196,32 @@ class Logic(unittest.TestCase):
         done = seventeen().logic()
         self.assertEqual(0, done.returncode, said(done))
         self.assertRegex(done.stdout, r"test result: ok\. [1-9]\d* passed; 0 failed")
+
+    def test_s017_the_unit_tests_of_the_binary_pass(self) -> None:
+        # Satisfied by the code as it stands.
+        # Wrong if: one of them fails, or none runs, or the one that holds the refusal of `F6_HIDE_IN` outside a scripted
+        # run, a sitting among them, is gone.
+        done = seventeen().binary_tests()
+        self.assertEqual(0, done.returncode, said(done))
+        self.assertRegex(done.stdout, r"test result: ok\. [1-9]\d* passed; 0 failed")
+        self.assertRegex(done.stdout, r"the_made_hidden_page_is_a_scripted_runs_alone_and_in_its_one_form \.\.\. ok")
+
+
+class SeamRefused(unittest.TestCase):
+    def test_s017_the_word_of_the_made_hidden_page_is_refused_by_a_start_that_is_not_scripted_and_no_folder_is_made(self) -> None:
+        # Satisfied by the code as it stands.
+        # Wrong if: a start that is not `--scripted` takes the word: it ends with another status, says nothing of the word,
+        # or does what it was started for. `--sheets-out` is the one such start that a test may make, since it opens no
+        # window; no test starts `--sitting`.
+        exe = seventeen().executables()["f6-harness"]
+        folder = scratch("f6-seam-refused-") / "sheets"
+        env = {**seventeen().env, HIDE_IN: f"{SEAM_LEG}:{SEAM_MS}"}
+        self.assertEqual("1", env.get(TRAP))
+        done = run([exe, "--sheets-out", str(folder)], cwd=folder.parent, env=env, timeout=MINUTE)
+        self.assertEqual(2, done.returncode, said(done))
+        self.assertIn(HIDE_IN, done.stderr, said(done))
+        self.assertIn("--scripted", done.stderr, said(done))
+        self.assertFalse(folder.exists(), "the refused start made the folder")
 
 
 class ScriptedRun(unittest.TestCase):

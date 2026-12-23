@@ -1,9 +1,9 @@
-"""What statements 17 and 20 share: the copy of the tree, the build, the pure tests and the one scripted run, each made
-once, on first use, and the reading of the harness's source and of the run's log.
+"""What statements 17 and 20 share: the copy of the tree, the build, the pure tests, the binary's own unit tests and
+the one scripted run, each made once, on first use, and the reading of the harness's source and of the run's log.
 
-Standard library alone. A failure of a step is kept and told to every test that asks for it. Nothing here starts
-anything but `f6-harness --scripted --into DIR`, under `F6_CURSOR_TRAP=1` (`f6_support.environment_without_network`
-sets it for every run of every test).
+Standard library alone. A failure of a step is kept and told to every test that asks for it. Of the harness's
+executables nothing here starts anything but `f6-harness --scripted --into DIR`. Every command runs under
+`F6_CURSOR_TRAP=1` (`f6_support.environment_without_network` sets it for every run of every test).
 """
 
 from __future__ import annotations
@@ -100,6 +100,22 @@ class Seventeen:
             )
 
         return self.once("logic", make)
+
+    def binary_tests(self):  # noqa: ANN201
+        """The unit tests of the binary `f6-harness` (`src/main.rs` and the modules it declares), which `--test logic`
+        does not compile."""
+
+        def make():  # noqa: ANN202
+            self.executables()
+            manifest = app_manifest(self.tree())
+            return run(
+                ["cargo", "test", "--locked", "--offline", "--bin", "f6-harness", "--manifest-path", str(manifest)],
+                cwd=self.tree(),
+                env=self.env,
+                timeout=45 * MINUTE,
+            )
+
+        return self.once("binary_tests", make)
 
     def scripted(self) -> Ran:
         def make() -> Ran:
