@@ -3,10 +3,11 @@
 Passes on empty code: an empty folder holds no log either. The conditions about the harness's
 own `.gitignore` and the build apply once there is an application to build.
 
-One static rule of the tree stands here too: the page's folder holds nothing but what a page loads, since the application's
-build takes all of it into every binary (SESSION.md, "A rehearsal's window stands aside"). Only the two pages in `PAGES` are
-exempt, each by its path from the folder: every other file there, an HTML file included, must be named by a `src` or an `href`
-of one of the two.
+One static rule of the tree stands here too: the page's folder holds nothing but what a page loads, since every file of that
+folder goes into the application's executable (`f1-harness`), which a session by hand, the self-check and a rehearsal all run,
+and every script there into the header served with every page (SESSION.md, "A rehearsal's window stands aside"). Only the two
+pages in `PAGES` are exempt, each by its path from the folder: every other file there, an HTML file included, must be named by
+a `src` or an `href` of one of the two.
 """
 
 from __future__ import annotations
@@ -127,9 +128,9 @@ class Traces(unittest.TestCase):
             unloaded, [],
             f"no `src` or `href` of {' or '.join(PAGES)} names these files of harness/F.1/app/page/: {', '.join(unloaded)}. "
             "Only those two pages need no such name; every other file, an HTML file included, does. "
-            "The application's build takes every file of that folder into every binary and names each script's hash in the "
-            "header served with every page, so that a file of a rehearsal's alone there reaches a session by hand and the "
-            "self-check.",
+            "Every file of that folder goes into the application's executable (`f1-harness`), which a session by hand, the "
+            "self-check and a rehearsal all run, and every script there into the header served with every page, so that a "
+            "file of a rehearsal's alone there reaches a session by hand and the self-check.",
         )
 
 

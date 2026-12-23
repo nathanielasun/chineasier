@@ -1209,9 +1209,9 @@ each `input` in each part of a start, the page writes one `stray` line, at once;
 before it set one.
 
 What a rehearsal's page does of these two paragraphs is given to the rehearsal's web view alone, and its script does not lie
-in the page's folder (`harness/F.1/app/page/`), since every file of that folder goes into every binary and every script there
-into the header served with every page; the pages of a session by hand and of the self-check, and what is served with them, are
-those of before.
+in the page's folder (`harness/F.1/app/page/`), since every file of that folder goes into the application's executable
+(`f1-harness`), which a session by hand, the self-check and a rehearsal all run, and every script there into the header served
+with every page; the pages of a session by hand and of the self-check, and what is served with them, are those of before.
 
 ### The lines of a rehearsal's window and page
 
