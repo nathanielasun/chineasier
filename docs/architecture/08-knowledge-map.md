@@ -672,8 +672,9 @@ list takes is on the README's list for the build.
     every met sound, and the frontier holds words and patterns alone.
   - A cell on a shown route, and the one under the finger, have round them the lines that
     4.6 draws round a plate. A selected cell is drawn as 4.6 draws a selected tile: where
-    that is the blue plate, the cell is Azurite, and its pitch shape and its spelling are
-    in Blank, each at the strength that its own range gives it (below).
+    4.6 has the blue plate, which is a plate of Azurite, the cell is Azurite, and its
+    pitch shape and its spelling are in Blank, each at the strength that its own range
+    gives it (below).
   - What 4.6 gives in units and in `p`, a cell takes with its side for the height of a
     plate, which is 1.4 units: for a cell, `p` is its side on the screen, in px, over 1.4.
 - **A small cell is plain.** The pitch shape comes in across `lod_char_px`, which is a
