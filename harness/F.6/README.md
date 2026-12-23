@@ -5,6 +5,11 @@
 > stays as the record of what was sat and for the scripted run that the build's tests make, and
 > nothing more is asked of you. The text below is kept as it was written for the sittings.
 
+The plans that the harness's form (`SESSION.md`) and its files name were the lead's working
+papers for each round and are kept outside the repository. The form and the list of statements
+(`acceptance/F.6/statements.md`) hold every rule that was taken from them, so a citation of a
+plan says where a reason was written down and gives no rule to look up.
+
 This is a small application that is not part of the program. It finds out whether the map
 that file 08 of the architecture designs can be drawn and used on this laptop as the file
 assumes. It draws made-up sheets of the map as design C2 has them: the tiles with their
