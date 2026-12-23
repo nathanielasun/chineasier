@@ -7,7 +7,10 @@ how it is written down and what the result files are called. Where it fixes a po
 the brief leaves open, the point is named as such.
 
 The brief that this form cites for reasons was the lead's working paper for this unit. It is not
-in the repository.
+in the repository. Where this form does not give in full the rule by which a statement holds,
+the rule is the one that `reckon.py` applies for that statement. Its source is the function of
+`reckon.py` named after the statement's number (`s001` to `s018`, and `s023`), with the
+functions that it calls.
 
 ## The command
 
