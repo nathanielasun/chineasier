@@ -2123,8 +2123,8 @@ because `build` stops without it, and so is the hook of step 2 below, which is w
      each a square in its own colour. In the view of 你, once it is met, the square of 亻,
      which is never asked on its own, is hollow.
    - With 好 selected and its view open, a touch that lifts on 女 shows 女 in the view's
-     place, with no press. "Go on" then calls `map_try` for 女, and not for 好. In another
-     run, where 女 is unmet, the destination key calls `learner_set_destination` for 女,
+     place, with no press. "Go on" then calls `map_try` for 女, and not for 好. Tried
+     again where 女 is unmet, the destination key calls `learner_set_destination` for 女,
      and not for 好. Where the view is closed with neither key pressed, 好 is still the
      selected tile.
 7. **Trying.**
