@@ -2,6 +2,9 @@
 
 Passes on empty code: an empty folder holds no log either. The conditions about the harness's
 own `.gitignore` and the build apply once there is an application to build.
+
+One static rule of the tree stands here too: the page's folder holds nothing but what a page loads, since the application's
+build takes all of it into every binary (SESSION.md, "A rehearsal's window stands aside").
 """
 
 from __future__ import annotations
@@ -9,6 +12,7 @@ from __future__ import annotations
 import json
 import re
 import unittest
+from html.parser import HTMLParser
 from pathlib import Path
 
 from f1 import COMMIT, HARNESS, ROOT, git
@@ -17,6 +21,7 @@ SOURCE = {".rs", ".toml", ".json", ".html", ".js", ".css", ".py", ".plist", ".co
 LOG_NAMES = re.compile(r"(?:^|/)(?:log|answers|build)\.json$|\.(?:jsonl|ndjson|log|csv)$")
 ADDRESS = re.compile(r"\b(?:https?|wss?|ftp)://|\b\d{1,3}(?:\.\d{1,3}){3}\b")
 MAX = 2_000_000
+PAGES = ("index.html", "selfcheck.html")  # the pages the harness serves, in the page's folder
 
 
 def tracked() -> list[str]:
@@ -36,6 +41,17 @@ def readable(path: str) -> str | None:
         return file.read_text()
     except UnicodeDecodeError:
         return None
+
+
+class Named(HTMLParser):
+    """Collects what a page's tags name by `src` or `href`. A tag inside a comment is no tag, so it names nothing."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.paths: set[str] = set()
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        self.paths.update(value.removeprefix("./") for key, value in attrs if key in ("src", "href") and value)
 
 
 class Traces(unittest.TestCase):
@@ -92,6 +108,26 @@ class Traces(unittest.TestCase):
             for number, line in enumerate(text.splitlines(), 1):
                 found = ADDRESS.search(line)
                 self.assertIsNone(found, f"{path}:{number} holds an address of a host: {found and found.group(0)}")
+
+    def test_s021_the_pages_folder_holds_nothing_but_what_a_page_loads(self) -> None:
+        folder = HARNESS / "app" / "page"
+        if not folder.is_dir():
+            return  # no page yet
+        named = Named()
+        for page in PAGES:
+            if (folder / page).is_file():
+                named.feed((folder / page).read_text())
+                named.close()
+                named.reset()
+        files = sorted(path.relative_to(folder).as_posix() for path in folder.rglob("*") if path.is_file())
+        unloaded = [path for path in files if not path.endswith(".html") and path not in named.paths]
+        self.assertEqual(
+            unloaded, [],
+            f"no `src` or `href` of {' or '.join(PAGES)} names these files of harness/F.1/app/page/: {', '.join(unloaded)}. "
+            "The application's build takes every file of that folder into every binary and names each script's hash in the "
+            "header served with every page, so that a file of a rehearsal's alone there reaches a session by hand and the "
+            "self-check.",
+        )
 
 
 if __name__ == "__main__":
