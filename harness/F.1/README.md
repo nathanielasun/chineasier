@@ -7,7 +7,9 @@
 > result of the fourth sitting, on commit `3dc636b`: it has replaced the third's, which the last
 > paragraph of this sheet still speaks of as standing until then. The text below is kept as it was
 > written for the sittings, except where the section on a rehearsal says what a rehearsal shows
-> on the screen today.
+> on the screen today. The tests and the gate's runs that the text speaks of are no longer
+> made: the tests stand at commit `53c0ef2` (the outline, `docs/orchestration/README.md`,
+> section 4).
 
 This folder holds a small application that lets you check, with your own hand on the
 trackpad, whether the program can read the trackpad as a writing surface. While you work

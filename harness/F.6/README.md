@@ -4,7 +4,8 @@
 > on the marks in blue. The results are the files named `sNNN.json` in this folder. The harness
 > stays as a reference until the map is built (the outline, `docs/orchestration/README.md`,
 > section 4), and nothing more is asked of you. The text below is kept as it was written for
-> the sittings.
+> the sittings. The tests and the gate's runs that it speaks of are no longer made: the
+> tests stand at commit `53c0ef2`.
 
 The plans that the harness's form (`SESSION.md`) and its files name were the lead's working
 papers for each round and are kept outside the repository. The form and the list of statements
