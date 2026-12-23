@@ -2,6 +2,7 @@
 //! their `main` functions. The brief of unit F.1 says what it measures, and
 //! `harness/F.1/SESSION.md` how a session is written down. The program depends on none of it.
 
+pub mod aside;
 pub mod brush;
 pub mod capture;
 pub mod clock;
