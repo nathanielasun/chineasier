@@ -2506,6 +2506,7 @@ for connected speech.
     - A wrong one changes no `state` row. Each of those words that is not firm is at the
       front of the review stream with the purpose `passage`, and leaves it after its next
       first try.
+    - A `passage_pick` attempt has a `guess_chance` of 0.25.
     - A `sentence_say` on a sentence of three asked words gives one attempt and two parts
       with `whole` 1, each right word graded `good` with no observation of pace, and
       returns no follow-up. A word that file 06's rule cannot tell gives no part and no
