@@ -252,7 +252,8 @@ class Rehearsal(unittest.TestCase):
         """W2: `--rehearse --parts 5,3,12`: after the trial the parts named, in the sheet's order, and a part not named
         writes no line; `build.json` has `parts`; the reckoning gives a verdict for the statements whose parts are all
         in the session and `none` for the rest. One more start of a rehearsal, with no part 18 in it and so no kill:
-        the unit's tests make at most six rehearsal starts in all, five of statement 22's and this one."""
+        the unit's tests make at most seven rehearsal starts in all, five of statement 22's whole rehearsal, this one
+        and one of statement 20's (of part 19), a start that found the lock held and was made again not counted."""
         built()  # fails here if the build fails
         flags = ["--rehearse", "--parts", "5,3,12", "--session", f"rehearsal-parts-test-{os.getpid()}"]
         plan = start("--plan", *flags, trap=True)

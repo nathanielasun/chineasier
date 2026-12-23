@@ -27,6 +27,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from f1 import ROOT
 
@@ -35,7 +36,9 @@ APPLICATION = "f1-harness"
 MINUTE = 60
 
 _copy: Path | None = None
+_copies: list[Path] = []
 _executable: Path | None = None
+_failure: Exception | None = None
 
 
 def environment(trap: bool) -> dict[str, str]:
@@ -54,25 +57,41 @@ def git(*words: str, cwd: Path = ROOT) -> subprocess.CompletedProcess[str]:
     )
 
 
-def remove_copy() -> None:
+def remove_copies() -> None:
     global _copy
-    if _copy is not None:
-        git("worktree", "remove", "--force", str(_copy))
-        shutil.rmtree(_copy.parent, ignore_errors=True)
+    for copy in _copies:
+        git("worktree", "remove", "--force", str(copy))
+        shutil.rmtree(copy.parent, ignore_errors=True)
+    if _copies:
         git("worktree", "prune")
-        _copy = None
+    _copies.clear()
+    _copy = None
 
 
-atexit.register(remove_copy)
+atexit.register(remove_copies)
 
 
 def built() -> Path:
-    """The application's executable, built once in a copy of the committed tree."""
-    global _copy, _executable
+    """The application's executable, built once in a copy of the committed tree. A failure of that one
+    build is kept, and every later call raises it again without another copy or another build."""
+    global _executable, _failure
     if _executable is not None:
         return _executable
+    if _failure is not None:
+        raise _failure
+    try:
+        _executable = build_in_a_copy()
+    except Exception as error:
+        _failure = error
+        raise
+    return _executable
+
+
+def build_in_a_copy() -> Path:
+    global _copy
     holder = Path(tempfile.mkdtemp(prefix="chineasier-f1-build-"))
     _copy = holder / "tree"
+    _copies.append(_copy)
     done = git("worktree", "add", "--detach", str(_copy), "HEAD")
     assert done.returncode == 0, "no copy of the tree: " + done.stderr
     manifest = _copy / "harness" / "F.1" / "app" / "Cargo.toml"
@@ -96,7 +115,6 @@ def built() -> Path:
                 found.append(Path(message["executable"]))
     assert len(found) == 1, f"the build made {len(found)} executables named {APPLICATION}, not one"
     assert found[0].is_file(), f"{found[0]} is not there"
-    _executable = found[0]
     return found[0]
 
 
@@ -143,6 +161,49 @@ def self_checked() -> subprocess.CompletedProcess[str]:
 
 def said(done: subprocess.CompletedProcess[str]) -> str:
     return f"status {done.returncode}\nstdout:\n{done.stdout[-2000:]}\nstderr:\n{done.stderr[-2000:]}"
+
+
+class Helper(unittest.TestCase):
+    """The helper `built()` alone. The copy's making and the build's command are stand-ins: no worktree,
+    no cargo and no start of the harness."""
+
+    def test_s020_a_build_that_fails_is_tried_once_and_its_copy_is_removed(self) -> None:
+        this = sys.modules[__name__]
+        added: list[Path] = []
+        removed: list[Path] = []
+        builds: list[list[str]] = []
+
+        def stand_in_git(*words: str, cwd: Path = ROOT) -> subprocess.CompletedProcess[str]:
+            if words[:2] == ("worktree", "add"):
+                copy = Path(words[-2])
+                added.append(copy)
+                app = copy / "harness" / "F.1" / "app"
+                app.mkdir(parents=True)
+                (app / "Cargo.toml").write_text("[workspace]\n")
+                (app / "Cargo.lock").write_text("")
+            elif words[:2] == ("worktree", "remove"):
+                removed.append(Path(words[-1]))
+            return subprocess.CompletedProcess(words, 0, "", "")
+
+        def stand_in_build(command: list[str], **_: object) -> subprocess.CompletedProcess[str]:
+            builds.append(command)
+            return subprocess.CompletedProcess(command, 101, "", "the stand-in build fails")
+
+        # What the other tests of this file have built, or failed to build, is put back afterwards.
+        with mock.patch.multiple(this, _copy=None, _copies=[], _executable=None, _failure=None, git=stand_in_git), \
+                mock.patch.object(subprocess, "run", stand_in_build):
+            self.addCleanup(lambda: [shutil.rmtree(copy.parent, ignore_errors=True) for copy in added])
+            with self.assertRaises(AssertionError) as first:
+                built()
+            with self.assertRaises(AssertionError) as second:
+                built()
+            self.assertIs(second.exception, first.exception, "the second call did not raise the first failure")
+            self.assertIn("the stand-in build fails", str(second.exception))
+            self.assertEqual((len(added), len(builds)), (1, 1), "copies made and builds run")
+            self.assertTrue(added[0].parent.is_dir())
+            remove_copies()  # the function of the exit hook
+            self.assertEqual(removed, added)
+            self.assertFalse(added[0].parent.exists(), "the copy's folder is still there")
 
 
 class Build(unittest.TestCase):

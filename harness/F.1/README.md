@@ -1,5 +1,13 @@
 # Feasibility test 1: the trackpad
 
+> **The sittings of this test are over.** Four were sat, and the results are the files named
+> `sNNN.json` in this folder. Statements 1 to 18 were decided by the first two sittings, on
+> commits `f819e81` and `fe41af3`. Their logs are no longer on the machine they were sat on, so
+> those results stand as they were reckoned and cannot be reckoned again. `s023.json` is the
+> result of the fourth sitting, on commit `3dc636b`: it has replaced the third's, which the last
+> paragraph of this sheet still speaks of as standing until then. The text below is kept as it was
+> written for the sittings.
+
 This folder holds a small application that lets you check, with your own hand on the
 trackpad, whether the program can read the trackpad as a writing surface. While you work
 in it, the pointer is frozen in the middle of its window and hidden, and the trackpad is
@@ -50,7 +58,12 @@ says that it does not; none of it was tried on this machine.
    Apple's page goes on with the pointer; that the **arrow keys** choose f1-harness in its
    list and that **Return** then forces it to quit comes only from other pages, and whether
    it asks you to confirm, and by which key, is not known.
-6. In the terminal, from the top folder of the repository, run the short command that
+6. In a terminal where `F1_CURSOR_TRAP` is `1` (the trap, a variable that the build's checks set
+   so that nothing they start can touch the pointer), the command of this step ends with status 87
+   and gives nothing back, since in this harness the trap ends every process at its one function on
+   the pointer, this command among them. So unset the variable first, with
+   `unset F1_CURSOR_TRAP`.
+   In the terminal, from the top folder of the repository, run the short command that
    attaches and shows the pointer and ends:
 
        harness/F.1/app/target/debug/f1-restore
@@ -378,6 +391,10 @@ an answer missing. A `none` writes no file. The results are the files
 itself is in `data/harness/F.1/session-1/`. Git ignores both folders: the record holds the
 traces of your hand and stays on this machine. Tell the lead that the session is done; the
 lead reads the results and decides what goes into the repository.
+
+The results folder given to the reckoning is never `harness/F.1/` itself, which holds the results
+of several sittings and from which the reckoning, before it writes, would remove every result of
+statements 1 to 18 and 23; the lead copies a result over from the folder of a reckoning.
 
 ## If something is not as described
 
