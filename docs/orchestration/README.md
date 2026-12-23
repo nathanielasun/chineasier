@@ -91,8 +91,8 @@ branch, so that the stage's pull request shows the change.
 |---|---|---|---|
 | Lead | The session's own model, which the owner chooses | Cuts the work into units and writes each brief. Writes the script that starts the agents for a unit or for a batch of them (section 5). Decides what no test can settle, joins units, corrects the text where the code shows it wrong, and puts to the owner what is the owner's. | Everything |
 | Reviewer | Mythos 5.2, high effort | The primary review of every unit: reads its tests and then its code against the sections it implements, and reports faults. For a unit that is stuck it finds the cause (section 7). It writes no code of the program. | The brief, the unit's tests with their list, the diff of its code, and the gate's result. Never the builder's own account of the work. |
-| Builder | Sonnet 5.5 at medium effort for a routine unit. Opus 5.5 at xhigh effort for a hard one, by the owner's decision. | Writes the code of one unit, in a working copy of its own, until the gate passes. | The brief, and the unit's interface and tests |
-| Test writer | Sonnet 5.5, medium effort | Writes a unit's interface and turns its acceptance checks into tests, before its code exists. Later it turns a reviewer's finding into a test. | The brief, at a time when the unit has no code. For a finding: the finding and the code. |
+| Builder | Sonnet 5.6 at medium effort for a routine unit. Opus 5.5 at xhigh effort for a hard one, by the owner's decision. | Writes the code of one unit, in a working copy of its own, until the gate passes. | The brief, and the unit's interface and tests |
+| Test writer | Sonnet 5.6, medium effort | Writes a unit's interface and turns its acceptance checks into tests, before its code exists. Later it turns a reviewer's finding into a test. | The brief, at a time when the unit has no code. For a finding: the finding and the code. |
 | Gate runner | Haiku 5.5, low effort | Runs the gate, or a unit's tests alone, in a unit's working copy and returns what failed, as data. It judges nothing and changes nothing. | The working copy and the command |
 | Scout | Haiku 5.5, medium effort | Looks one thing up and returns it with its source: a library's documentation, a licence, a file format, a call of the operating system, or the place in the architecture where a rule lives. It changes nothing. | One question |
 
@@ -114,13 +114,20 @@ instructions. The files are in `.claude/agents/`. There is one for each role tha
 fills, and two for the builder, whose model and effort differ by the unit's class. The
 lead has none, since it is the session itself.
 
-The efforts of the reviewer and of the routine builder follow the maker's advice for those
-models: high for Mythos 5.2, above which the gains are uneven, and medium for Sonnet 5.5 on
-coding work with tools. For Opus 5.5 the maker advises starting at medium and raising the
-effort where a gain is measured. The owner has set xhigh for a hard unit, and the pilot
-measures what that costs (section 13). The gate runner works at low effort, since it runs
-a command and hands on what was printed. The scout works at medium, since it must tell
-what its source says from what it would have guessed.
+The efforts of the reviewer and of the routine builder follow the maker's advice: high for
+Mythos 5.2, above which the gains are uneven, and medium for Sonnet 5.5 on coding work
+with tools. For Opus 5.5 the maker advises starting at medium and raising the effort where
+a gain is measured. The owner has set xhigh for a hard unit, and the pilot measures what
+that costs (section 13). Sonnet 5.5 and Opus 5.5 held the builders' and the test writer's
+roles until Sonnet 5.6 and Opus 5.6 came, on 21 December 2026. The new models took those
+roles at the same efforts, by the owner's decision and not by any advice read for them.
+On 22 December 2026 the owner held Opus 5.6 back from every role, for faults of alignment
+it was found to have, and gave the hard builder's role back to Opus 5.5 for the time
+being. That role's file names its model in full, as the reviewer's does, since the short
+name means the newest model of the family.
+The gate runner works at low effort, since it runs a command and hands on what was
+printed. The scout works at medium, since it must tell what its source says from what it
+would have guessed.
 
 The structure is flat. Only the lead starts agents, by hand or through a script, and no
 agent starts another.
@@ -397,16 +404,16 @@ git and the gate before it trusts either.
 
 ## 12. What it costs
 
-List prices for a million tokens on 3 November 2026, in US dollars. Mythos 5.2 came after
-that day, and its price was read on 19 December 2026: it is the price of Fable 5.2, which
-held the reviewer's role until then. A subscription meters use in its own way, and in the
-same order.
+List prices for a million tokens, in US dollars, as the maker's page of prices gave them
+on 22 December 2026. Each model that came during the build costs what the one it replaced
+did: Mythos 5.2 what Fable 5.2 did, Opus 5.6 what Opus 5.5 did, and Sonnet 5.6 what
+Sonnet 5.5 did. A subscription meters use in its own way, and in the same order.
 
 | Model | Read | Written | Role here |
 |---|---|---|---|
 | Mythos 5.2 | 8.00 | 40.00 | Reviewer, and the lead where the session runs on it |
-| Opus 5.5 | 4.00 | 20.00 | Builder of a hard unit |
-| Sonnet 5.5 | 2.00 | 10.00 | Builder of a routine unit, and test writer |
+| Opus 5.5 | 4.00 | 20.00 | Builder of a hard unit. Opus 5.6 held the role on 21 and 22 December 2026, at the same price. |
+| Sonnet 5.6 | 2.00 | 10.00 | Builder of a routine unit, and test writer |
 | Haiku 5.5 | 0.10 | 0.50 | Scout and gate runner |
 
 What a unit will cost is not known, and no figure is given here for it. Four things keep
@@ -460,13 +467,13 @@ request.
 
 ## 14. Decided by the owner
 
-Ten choices in this outline were the owner's to make, and each was put as a numbered
+Twelve choices in this outline were the owner's to make, and each was put as a numbered
 question. The decision is written into the place named in the last column, which is its
 home, and this table only points there.
 
 | Question | Asked | Decided |
 |---|---|---|
-| 59 | Who builds a hard unit | Opus 5.5 at xhigh effort builds it, and the reviewer reviews it (section 3). |
+| 59 | Who builds a hard unit | Opus at xhigh effort builds it, and the reviewer reviews it: Opus 5.5 when this was decided, Opus 5.6 from question 139, and Opus 5.5 again from question 150 (section 3). |
 | 60 | How often the owner reviews and merges | One pull request for each stage, and a large stage in parts (section 10) |
 | 61 | What the lead may run without asking again | Within a stage that the owner has opened: runs of at most ten agents for one unit, for no more units at once than section 8 allows, inside the token target given with the stage (section 10) |
 | 62 | What of the owner's recordings an agent may read | No recording of the voice goes to a hosted model, and none goes into git. A trace of handwriting may be read (`AGENTS.md`, with the standing rules). |
@@ -476,3 +483,5 @@ home, and this table only points there.
 | 66 | Whether a trace of the owner's handwriting may be committed | No trace of anyone's handwriting goes into git: the repository is the same whoever uses the program, and a hand is formed by practising in it (`AGENTS.md`, with the standing rules). |
 | 67 | Where the five feasibility tests that need units of a stage are reviewed | Each in the pull request of the stage it is built on, by the order the owner gave for every review: built, committed to its branch, tried by the owner on this machine, and then the pull request approved or rejected with reasons (sections 10 and 13). |
 | 109 | Which model reviews every unit | Mythos 5.2 at high effort, in the place of Fable 5.2, which reviewed the scaffold and the first rounds of the feasibility tests (section 3) |
+| 139 | Which roles Opus 5.6 and Sonnet 5.6 take | The roles and efforts stay as they were, on the new models: Opus 5.6 where Opus 5.5 was and Sonnet 5.6 where Sonnet 5.5 was. Haiku 5.5 and Mythos 5.2 keep theirs (section 3). |
+| 150 | Who builds a hard unit once Opus 5.6 is held back | Opus 5.5 at xhigh effort, for the time being, with Mythos 5.2 reviewing as before. No agent runs on Opus 5.6: the owner found it to have faults of alignment. Sonnet 5.6 keeps its roles (section 3). |
