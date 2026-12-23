@@ -6,6 +6,7 @@ pub mod brush;
 pub mod capture;
 pub mod clock;
 pub mod core;
+pub mod corner;
 pub mod cursor;
 pub mod durations;
 pub mod force;
