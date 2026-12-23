@@ -396,38 +396,3 @@ to exists, that every command is named in the file that owns it and is called wi
 arguments that file gives it, and that every row of a table has the cells of its header.
 These are the scripted checks that the merge waits for ("Status", above). One command
 runs them, `python3 tools/gate`, and it prints nothing when they hold.
-
-## How each module will be verified
-
-- **Graph:** every tier-1 word resolves to its characters, a reading, its sounds, a clip
-  or its sound's frames, and either a meaning with a picture or a pattern that teaches
-  it; every character resolves to checked strokes and to its parts and one-off pieces. A
-  report lists every gap and why.
-- **Learner model:** replaying a recorded attempt log reproduces the same confidences and
-  frontier.
-- **Writing pad:** saved traces of correct and deliberately wrong characters score as expected.
-- **Audio:** check each clip against file 05's approval rules. Lesson clips require a
-  hearing. Bank clips can pass the screens and both automatic checks without one (file
-  09 section 4.16). Flagged clips return to review.
-- **Pronunciation:** test the unfiltered hold-out and paired reference recordings
-  against their positive and negative limits, once for each of the two proofs. Verify that
-  unsupported utterances stay in practice, isolated assessment can run on its own,
-  and an interrupted speech install leaves a complete generation or unavailable
-  assessment. Check the learner's deliberate pitch gestures and the can't-tell rate.
-- **Lessons:** a committed turn of 女 and 好 survives reopening. With the same present
-  evidence and capabilities, the next turn matches uninterrupted execution.
-  Completed turns survive a late rescore. Test an opening screen with only fallback
-  review, review of a two-phrase pattern until proof, and an interrupted last
-  spelling presentation. Verify the stored answer key for choices and the declared
-  guess chance for each exercise, including the projected accepted speech readings.
-- **Map:** adding words to a build changes no row of the placement registries; the colour
-  of sampled tiles matches the learner model in each view; a look is recorded once and
-  the word is then passed over by the search for the edge; setting a destination rings
-  its route.
-- **Fields and texts:** a made-up term that fails each test of acceptance is refused by
-  name; a term's English stands in each place where file 09 section 4.6 puts it, the
-  opening screen shows none, and no everyday word shows any; no passage is given that
-  holds a word the learner has not met, but for the one term an introducing passage
-  teaches, and none with a question already used; a right answer on a passage credits only
-  the words of the sentences it rests on, and a wrong one changes no memory; a text
-  damaged by rule is refused by the checks or by a proved reviewer.
