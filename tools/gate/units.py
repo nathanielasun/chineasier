@@ -45,6 +45,7 @@ import shlex
 import subprocess
 import sys
 import tempfile
+import time
 import xml.etree.ElementTree as ElementTree
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
@@ -130,10 +131,11 @@ class Test:
 
 @dataclass
 class Report:
-    """What does not hold, and what is owed."""
+    """What does not hold, and what is owed, and the seconds that each unit's each runner took."""
 
     failures: list[Failure] = field(default_factory=list)
     owed: list[Failure] = field(default_factory=list)
+    seconds: dict[str, dict[str, float]] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -799,7 +801,9 @@ def check_unit(
         tell(f"the acceptance tests of {unit} under {runner}/{among}")
         since = len(report.failures)
         log = f"{progress.FOLDER}/{kept(unit, runner)}"
+        started = time.monotonic()
         outcomes, error = run(root, unit, runner, sorted(left_out))
+        report.seconds.setdefault(unit, {})[runner] = round(time.monotonic() - started, 3)
         for number in numbers:
             assert number is not None
             logs.setdefault(number, []).append(log)
@@ -956,6 +960,7 @@ def check_units(
         )
         report.failures += one.failures
         report.owed += one.owed
+        report.seconds.update(one.seconds)
     return report
 
 

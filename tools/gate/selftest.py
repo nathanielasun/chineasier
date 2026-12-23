@@ -746,6 +746,20 @@ def watched(
     return [Failure("trial", "", 0, f"wrote {line!r}") for line in screen.getvalue().splitlines(keepends=True)]
 
 
+def timed() -> list[Failure]:
+    """What `times.json` holds, and the lines that `--times` prints, a failure to each, for a
+    run whose self-test took 0.62 seconds and its documents 0.04, by a clock made for the
+    trial, whose rust took 61.26 and whose unit `00.b` had its tests under `rust/` run for 41.2."""
+    readings = iter((10.0, 10.62, 20.0, 20.04))
+    times = progress.Times(clock=lambda: next(readings))
+    times.take(progress.SELF_TEST, lambda: [])
+    times.take("documents", lambda root: [], Path("."))
+    times.parts.update({"rust": 61.26})
+    times.tests = {"00.b": {"rust": 41.2}}
+    held = [Failure("trial", "", 0, f"holds {json.dumps(times.as_json())}")]
+    return held + [Failure("trial", "", 0, f"wrote {line!r}") for line in times.lines()]
+
+
 # ---------------------------------------------------------------------------------------
 # The tools of each language, the licences, what is kept out of git, and the network
 # ---------------------------------------------------------------------------------------
@@ -4780,6 +4794,17 @@ CASES = [
     Case(
         "terminal: a command that does no work, as `--checks`, ends with nothing more",
         lambda: watched(True, 0, begun=False),
+    ),
+    Case(
+        "times: the seconds of each part, as the file holds them and `--times` prints them",
+        timed,
+        (
+            'holds {"self-test": 0.62, "checks": {"documents": 0.04, "rust": 61.26}, "tests": {"00.b": {"rust": 41.2}}}',
+            "wrote 'gate: time: self-test: 0.6'",
+            "wrote 'gate: time: documents: 0.0'",
+            "wrote 'gate: time: rust: 61.3'",
+            "wrote 'gate: time: 00.b rust: 41.2'",
+        ),
     ),
     Case(
         "terminal: each folder of tests is told with its unit's name as it is run",
