@@ -1206,6 +1206,11 @@ The rehearsal's own keys and touches enter below the page, in the application, a
 each `input` in each part of a start, the page writes one `stray` line, at once; the part is the one that the page last set, 0
 before it set one.
 
+What a rehearsal's page does of these two paragraphs is given to the rehearsal's web view alone, and its script does not lie
+in the page's folder (`harness/F.1/app/page/`), since every file of that folder goes into every binary and every script there
+into the header served with every page; the pages of a session by hand and of the self-check, and what is served with them, are
+those of before.
+
 ### The lines of a rehearsal's window and page
 
 Each is a line of the kind `diag` with the `name` given here, and has the common fields of every line. The reckoning reads none of
