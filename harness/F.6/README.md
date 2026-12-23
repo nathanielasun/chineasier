@@ -2,8 +2,9 @@
 
 > **The sittings of this test are over.** Round 5d, the last, was sat on 22 December 2026,
 > on the marks in blue. The results are the files named `sNNN.json` in this folder. The harness
-> stays as the record of what was sat and for the scripted run that its tests made, and
-> nothing more is asked of you. The text below is kept as it was written for the sittings.
+> stays as a reference until the map is built (the outline, `docs/orchestration/README.md`,
+> section 4), and nothing more is asked of you. The text below is kept as it was written for
+> the sittings.
 
 The plans that the harness's form (`SESSION.md`) and its files name were the lead's working
 papers for each round and are kept outside the repository. The form and the list of statements
