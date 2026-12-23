@@ -467,7 +467,8 @@ Designed in full in [08-knowledge-map.md](08-knowledge-map.md). In outline:
 - **Distance.** Whatever comes or goes with distance fades across a range of sizes, and
   nothing changes while the sheet only slides. A sheet opens on words that can be read. A
   change of distance keeps a selected tile where it stands on the stage, and brings one
-  that is off the stage to its centre.
+  that is off the stage to its centre. With none selected, and the tile under the finger
+  on the stage, it keeps that tile where it stands.
 - **The hand.** No pointer: one finger moves a blue line from tile to tile, a press of
   the trackpad selects the tile the line is round, and two fingers slide and pinch the
   sheet. A setting gives the map, and only the map, an ordinary pointer. The trackpad
