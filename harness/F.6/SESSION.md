@@ -20,6 +20,12 @@ round of the session that holds the lines it reads (the first line of every sess
 of round 5c or 5d changes one of an earlier round's, the older paragraph says so in a sentence of its own, and "Round 5c's
 lines" and "Round 5d's lines" hold the rest.
 
+The plans and their log forms that this form names (`round-five-plan.md`, `round-five-c-plan.md`, `round-five-d-plan.md`,
+`round-five-d-log-form.md` and the plan of round 5b among them), and the choices and decisions cited as L, O, D and "risk",
+were the lead's working papers for each round and are kept outside the repository. This form and the list of statements
+(`acceptance/F.6/statements.md`) hold every rule that was taken from them. A citation of one says where a reason was
+written down and gives no rule to look up.
+
 ## A session and its lines
 
 A session is a folder that holds `session.log`: text in UTF-8, one line for each
@@ -129,7 +135,7 @@ mipmaps, and levels 1 and 2 read back are within 4 levels of the means of level 
 squares of 2 and 4. `instanced`: one instanced batch of 60,000 rounded plates drew with a
 shader of our own, with no error, and a pixel at the centre of a plate read back has its
 colour. `range`: a run of instances was drawn from an offset, and only that run was drawn;
-`how` names the first means that worked, in the plan's order (section 5): `texture` where
+`how` names the first means that worked, in the plan's order (section 5), `texture` tried first and then `attrib`: `texture` where
 the shader read the instances from a texture at `gl_InstanceID` plus the run's first,
 `attrib` where the attributes' offsets were set for the draw, and `none` where neither
 worked. `cull`: the whole batch drawn with the shader putting what lies off the stage
@@ -176,14 +182,14 @@ sheet's size, `read_high` the upper end of `read_px`, and `p` the size it opens 
 height=<units> unmet=<0 to 1> p_from=<p> p_to=<p> secs=<s> [rest_ms=<ms>]`.** Begins a leg. `hand` is 1
 for a leg of the owner's fingers. `read_low` and `read_high` are the ends of `read_px` in
 force, `height` the character's height and `unmet` the value of `unmet_ink`. `p_from` and
-`p_to` are the leg's least and greatest `p`, as planned. `secs` is the leg's length: 0 for
+`p_to` are the leg's least and greatest `p`, as planned (the table under "The legs" gives them). `secs` is the leg's length: 0 for
 a leg that runs by its frames or its reads (`pinch-steps`, `shader-check`), and the longest
 allowed for `owner-read`, 600. The names are the plan's (section 3):
 `owner-read`, `far-60k`, `pinch-60k`, `most-13k`, `most-60k`, `most-wide`, `owner-far`,
 `owner-most`, `slide-far`, `slide-read`, `slide-near`, `pinch-steps`, `owner-steady`,
 `owner-marks`, `shader-check` and `wake`. Round 5b's names are `events-60k`, `family-near`,
 `family-far`, `family-max`, `pad-far`, `pad-most`, `owner-named`, `owner-named-12` and
-`owner-family`, each with the sheet, `hand`, `p` and `secs` of the plan's section 3; in each
+`owner-family`, each with the sheet, `hand`, `p` and `secs` of the plan's section 3, which the table under "The legs" gives; in each
 `read_low`, `read_high`, `height` and `unmet` are the constants 5.25, 7, 0.8 and 0.3.
 `owner-named` and `owner-named-12` have `secs=0`, since they end by count. The line of `owner-family`
 gains `rest_ms`, the value of `family_rest_ms` in force as the leg begins. The `leg` line of an owner's
@@ -488,7 +494,7 @@ in says which.
 - **A tile is named by its node** as the sheet gives it, which holds no space; `none` stands for no tile.
 
 **`leg`.** 5a's form, with the names above, each with its sheet, `hand`, `p_from`, `p_to` and `secs` as the
-plan's section 3 gives them. Each leg of round 5c runs on the constants 5.25, 7, 0.8 and 0.3. The named legs and
+plan's section 3 gives them, which the table under "The legs" sets out. Each leg of round 5c runs on the constants 5.25, 7, 0.8 and 0.3. The named legs and
 `taps-kinds` have `secs=0`, since they end by count; `taps-free` has `secs=24`, the longest it can run (two
 seconds, five gaps of at most four, and two seconds), and `taps-held` has `secs=40`, the page's own bound (the
 plan said 40 for both; a note of its second reading asked for the one it can reach, and nothing reads `secs`). The
@@ -647,13 +653,15 @@ none of its three answers). A `refused` line may stand wherever the owner presse
 `reply`, `shader-check`, `look` or `events-60k` is written in 5c.
 
 A scripted run (`round=all`) holds 5a's lines and 5b's as before (with `owner-family`'s `set` lines now 120, 90, 120
-and 150), then the lines of 5c in the order above, with the short legs of the plan's section 9: no `pad on=1` line,
+and 150), then the lines of 5c in the order above, with the short legs of the plan's section 9, as the table under "The legs" has them: no `pad on=1` line,
 no `answer` line, `played` lines, `panel` lines, every `tap` line with `made=0` and `why=no_pad`, `press` lines of
 the Space presses it plays, and the `marker-check` lines above; no `taps-off` line. The `trackpad` line is written
 once, among the start lines after the `sheet` lines. The `kept` line stands at the start of 5b's parts and again at
 the start of 5c's. In the scripted run `named-rings-1` and `named-rings-2` name two tiles each, one `ring=thin` and
 one `ring=heavy`; `taps-free` and `taps-held` hold three `tap` lines with `cause=probe` and a played touch kept still
-(so that `touches` is 1) and a `press` after each; `taps-kinds` plays one round of three blocks; `owner-taps` plays
+(so that `touches` is 1) and a `press` after each; `taps-kinds` plays one round of three blocks (a block is one kind's single taps and then its quick run of taps 25 ms apart:
+by hand, six blocks, kinds 1, 2 and 3 and then the three again, each of three single taps 800 ms apart and a run of twelve; in a
+scripted run, one single tap and a run of three); `owner-taps` plays
 the path below; `named-taps` names two heavy tiles with the taps of form 1 asked for and counted. The panel of
 `keep_stop_taps` is shown where a tap at a stop was asked for, whether or not it was made, so that a scripted run
 passes it.
@@ -728,7 +736,7 @@ rule of the forms of 5a, 5b and 5c stands for every line that this section does 
 
 **`taps`.** 5c's line. At the start of every leg of 5d it is written once, as `form=3 slow_ms=100 gap_ms=60 stops=0 main=alignment soft=levelChange at=0 by=start`, and never with `by=key`: no key of 5d changes the taps.
 
-**`target … ring=<thin, heavy or none> mark=<plate, ring or none> tempt=<none, edge or touching> from=<node or none> plate=<filled, guide, unmet, inferred or frontier> value=<number or none>`.** 5c's line, with five fields more at the end. `n` runs from 1 to 12 in `marks` and `click-tempt`, from 1 to 20 in `click-mid-1`, `click-mid-2` and `click-full`, and from 1 to 6 in `click-12` and `click-48`. A scripted run has the counts of the plan's section 6.
+**`target … ring=<thin, heavy or none> mark=<plate, ring or none> tempt=<none, edge or touching> from=<node or none> plate=<filled, guide, unmet, inferred or frontier> value=<number or none>`.** 5c's line, with five fields more at the end. `n` runs from 1 to 12 in `marks` and `click-tempt`, from 1 to 20 in `click-mid-1`, `click-mid-2` and `click-full`, and from 1 to 6 in `click-12` and `click-48`. A scripted run has the counts of the plan's section 6: two targets in each of those legs but `click-12` and `click-48`, which have one.
 
 - `ring` is `heavy` in every `click-*` leg, and `none` in `marks`, where the target has no ring.
 - `mark` is the mark drawn on a target of `marks` (`plate` or `ring`), and `none` in the other legs.
@@ -845,7 +853,7 @@ In `marks` each target carries its own mark on its `target` line, the pick is no
 **`click n=<n> leg=<name or none> edge=down at=<ms or none> down_at=<core ms> how=<press, tap or unknown> fingers=<n> pressure_ms=<ms or none> early=<0 or 1> before=<node or none> at_press=<node or none> raw=<node or none> earlier=<node or none> young=<0, 1 or none> path_mm=<mm or none> depth_mm=<mm or none> since_ms=<ms or none> cam=<0, 1 or none> rule=<at_press or back300> back300=<node or none> back150=<node or none> back100=<node or none> longest=<node or none> lift_n=<n or none> picked=<node or none> effect=<select, move, keep, clear or none> why=<none, fingers, no_record, no_touch or leg> p=<p or none>`.** One for each click down that reaches the page, written as the page takes the channel's `click` message. A click while no leg of 5d runs writes `leg=none` and `why=leg`, and changes nothing. A down with no leg running of any round writes `at=none` and `p=none`, since no leg's clock and no leg's size is in hand to give them; where a leg of 5d runs, `at` and `p` are numbers. Nothing is reckoned for it: every field from `at_press` to `longest` is `none` but `rule`, and `lift_n` is `none`. The fields:
 
 - `at` is the leg's time, and `down_at` the message's `at`, called T below.
-- `how`, `fingers` and `pressure_ms` are the message's (the plan's section 3). `how` is `press` where a `pressure` line of `pad.jsonl` stands at or before the down and no more than 50 ms before it; `tap` where none does and no touch that does not rest is live; and `unknown` otherwise. `pressure_ms` is `none` where no pressure line has come in the session. In the last sitting, round 5d's, every one of the 52 downs with `how=unknown` was a press whose pressure line was received after its click, though stamped before it. The harness's own naming is left as it is, since no sitting follows.
+- `how`, `fingers` and `pressure_ms` are the message's (the plan's section 3): `fingers` counts the touches down that do not rest, and `pressure_ms` is the down's time less that of the last `pressure` line before it. `how` is `press` where a `pressure` line of `pad.jsonl` stands at or before the down and no more than 50 ms before it; `tap` where none does and no touch that does not rest is live; and `unknown` otherwise. `pressure_ms` is `none` where no pressure line has come in the session. In the last sitting, round 5d's, every one of the 52 downs with `how=unknown` was a press whose pressure line was received after its click, though stamped before it. The harness's own naming is left as it is, since no sitting follows.
 - `early` is 1 where `down_at` is less than `early_touch_ms` after the `shown_at` of the target in hand. `early_touch_ms` is 300 ms, the durations table's (`src/pad/durations.rs`), which the page has from `pad_hello`. It is 0 in `free`, where `leg=none`, and where no target is in hand, which is from a choice's click until the next target is shown and after a leg's last choice (the `choice` line, below). No `early-touch` line is written in round 5d's legs.
 - `before` is the tile picked before the click.
 - **For a press** (`how=press` or `unknown`) while the page holds a touch in hand whose record holds a sample, the fields are of that touch, reckoned at T as the plan's section 2 gives them:
@@ -1060,7 +1068,7 @@ A click on a moving finger is untested, since no press of 5c came without a paus
 
 In this section too, "section N", "L..", "O..", "D.." and "risk N" name sections and choices of the plan `round-five-d-plan.md`.
 
-The log's form of 5d is `round-five-d-log-form.md`, and the rules of the 5c plan's section 3 stand. Every leg of 5d runs on `KEPT`, with the taps of `TAPS_D`. Each `leg` line of 5d carries `form=3 slow_ms=100 gap_ms=60 stops=0`, and each leg begins with a `taps … by=start` line. The sheet stands still in every leg but `free`, so those legs' frames count `events` 0. In `pad.jsonl`, `setPadPart` gives each leg the number of its part in section 5: 1 for `marks`, 2 for the six `click-*` legs and 3 for `free`, with 0 for the start and its trial, 4 for the questions and 5 for the end (the form, "`pad.jsonl`, and the channel").
+The log's form of 5d is `round-five-d-log-form.md`, and the rules of the 5c plan's section 3 stand: a leg is written as in 5a and 5b (its `leg` line, a `frame` line for each frame after the first, a `cover` line for every thirtieth frame, and the lines it occasions, up to the next `leg` line or `done`); in a leg where the sheet stands still the page applies no `scroll`, `magnify`, `=` or `-`; where it moves, in `free` as in 5c's `owner-taps`, the stage's centre is held on the disc of the sheet's reach; and a second finger only cancels the touch in hand, by the pen's rule. Every leg of 5d runs on `KEPT`, with the taps of `TAPS_D`. Each `leg` line of 5d carries `form=3 slow_ms=100 gap_ms=60 stops=0`, and each leg begins with a `taps … by=start` line. The sheet stands still in every leg but `free`, so those legs' frames count `events` 0. In `pad.jsonl`, `setPadPart` gives each leg the number of its part in section 5: 1 for `marks`, 2 for the six `click-*` legs and 3 for `free`, with 0 for the start and its trial, 4 for the questions and 5 for the end (the form, "`pad.jsonl`, and the channel").
 
 | Leg | Sheet | Size `p` | Path | By hand | Scripted | Statements |
 |---|---|---|---|---|---|---|
@@ -1143,12 +1151,51 @@ run again whole, from a new `leg` line of the same name, and the reckoning takes
 a number's name a hyphen is written as an underscore: `far-60k` is `far_60k`, `slide-read` is
 `slide_read`, `owner-named-12` is `owner_named_12`, `named-rings-1` is `named_rings_1`, `click-mid-1` is `click_mid_1`.
 
+**The legs of rounds 5a, 5b and 5c.** Their sheet, `hand`, `p` and `secs`, which the plans set; round 5d's are in the table
+under "The legs of round 5d, their targets and their lines". The furthest view of a sheet is the smaller of its whole size
+on the stage and two thirds of the lower end of `read_px`; `p_near` is 48 px to a unit; `read_px` is the one the owner set in
+a session of 5a, and 5.25 to 7 in 5b and 5c, but for `most-wide`, which is on 6 to 8. A `p` given as "A to B" is `p_from` to
+`p_to`, and one figure is both. The last column is what a scripted run makes of the leg: its `secs`, or for a leg that ends
+by count, the count.
+
+| Leg | Sheet | `hand` | `p` | `secs` | Scripted |
+|---|---|---|---|---|---|
+| `shader-check` | `mid` | 0 | 20 to 48 | 0 (by its reads) | 0 |
+| `owner-read` | `day`, then `day` or `mid` by the key Q | 1 | the least furthest view of `day` and `mid` that the reading can reach (`read_px`'s lower end at its least, 3) to 48 | 600 at most | 600 at most, ended by a played Return |
+| `far-60k` | `full` | 0 | the furthest view | 20 | 3 |
+| `pinch-60k` | `full` | 0 | the furthest view to 48 | 20 | 3 |
+| `most-13k`, `most-60k` | `mid`, `full` | 0 | 1.01 times the lower end of `read_px` | 20 | 3 |
+| `most-wide` | `mid` | 0 | 7 | 20 | 3 |
+| `owner-far` | `full` | 1 | the furthest view to the lower end of `read_px` | 30 | not run |
+| `owner-most` | `full` | 1 | `read_px`, opening at 1.01 times its lower end | 30 | not run |
+| `slide-far`, `slide-read`, `slide-near` | `mid` | 0 | the middle of `marks_px` (from two thirds of the lower end of `read_px` to that end), of `read_px`, and of `squares_px` (28 to 40) | 20 | 3 |
+| `pinch-steps` | `mid` | 0 | the furthest view to 48 | 0 (by its frames) | 0 |
+| `owner-steady` | `mid` | 1 | the furthest view to 48 | 60 | not run |
+| `owner-marks` | `mid` | 1 | the furthest view to the lower end of `read_px` | 30 | not run |
+| `wake` | `mid` | 0 | where the camera stands after waking | 10 | not run |
+| `events-60k` | `full` | 0 | the furthest view to 48 | 20 | 3 |
+| `family-near` | `full` | 0 | 12 | 0 (five lightings) | two lightings |
+| `family-far` | `full` | 0 | the furthest view | 0 (five lightings) | two lightings |
+| `family-max` | `full` | 0 | `p_from` 12, `p_to` the furthest view | 0 (two lightings at each) | one lighting at each |
+| `family-long` | `full` | 0 | the furthest view | 0 (thirty lightings) | three lightings |
+| `pad-far` | `full` | 1 | the furthest view to 5.25 | 30 | 3 |
+| `pad-most` | `full` | 1 | 5.25 to 7, opening at 5.303 | 30 | 3 |
+| `owner-named` | `mid` | 1 | 6.125 | 0 (twenty targets) | four targets |
+| `owner-named-12` | `mid` | 1 | 12 | 0 (twenty targets) | not run |
+| `owner-family` | `mid` | 1 | 6.125 to 48, opening at 12 | 90 | 5 |
+| `named-rings-1`, `named-rings-2` | `mid` | 1 | 6.125 | 0 (twenty targets) | two targets |
+| `taps-free` | `mid` | 1 | 12 | 24 | 24 (three taps) |
+| `taps-held` | `mid` | 1 | 12 | 40 | 40 (three taps) |
+| `taps-kinds` | `mid` | 1 | 12 | 0 (six blocks) | three blocks |
+| `owner-taps` | `full`, and `mid` after C | 1 | 6.125 to 48, opening at 6.125 (12 in a scripted run) | 180 at most | 30 at most |
+| `named-taps` | `mid` | 1 | 6.125 | 0 (twenty targets) | two targets |
+
 ## The order of a session
 
 A session of `round=5a` is as the 5a sitting wrote it (the `look` line before the two questions of the
 reading part, the sleep part last but `done`). A session of `round=5b` holds, in this order: `session`,
 `build`, `power`, `display`, `precision`, `stage`, `face`, the three `sheet` lines, the `trial` lines,
-`atlas`, `kept`, the two `index` lines; with the owner's yes to the plan's question O5, a `look` line and
+`atlas`, `kept`, the two `index` lines; with a yes to the plan's question O5, a `look` line and
 the answer `readable_kept`; the second `look` (the sheet `day`) and the answer `marks_far_clear`; the
 legs `events-60k`, `family-near`, `family-far` and `family-max`; the `pad` lines of the trial and the
 answers `trial_vanished` and `trial_back` (and with O2 a second `pad` pair and `escape_back`); the leg
@@ -1159,14 +1206,17 @@ owner's is preceded by a `pad on=1 cause=key at=none` line and followed by a `pa
 line. A leg cut short is followed by its `pad on=0` line with a number for `at`, and then, where the
 owner runs it again, by a `pad on=1 cause=key at=none` line and the whole leg once more. A `refused` line
 may stand wherever the owner pressed T where no panel asked for it. No `reply` line and no `shader-check`
-leg is written in 5b.
+leg is written in 5b. The lead decided O1, O2 and O5 each yes, and they were built as parts of the sitting, so every sitting of 5b writes what they add: by O5 the
+first `look` line (the sheet `mid` at 7 px to a unit, to ask whether the characters drawn at the kept height can still be read),
+by O2 a second short hold that the owner ends by Escape, and by O1 the leg `owner-named-12`, twenty more named tiles at 12 px
+to a unit.
 
 A session of `round=5c` and a scripted run of `round=all` are in "The order of a session of round 5c", above; a session of
 `round=5d` and the 5d part of a scripted run of `round=all` are in "The order of a session of round 5d", below.
 
 A scripted run (`round=both`, as round 5b's code wrote it) holds 5a's lines as now, with the `session` line saying `round=both`
 and `scripted=1`; then 5b's lines in the order above from the `kept` line on, in their short forms: the
-legs of the plan's section 8, the `look` lines with no answer, `played` lines, a `refused` line after the
+legs of the plan's section 8 (every leg of 5b but `owner-named-12`, made as the last column of the table under "The legs" says), the `look` lines with no answer, `played` lines, a `refused` line after the
 played T, `panel` lines, no `pad on=1`, no `answer`; then `done`. The start lines (`session` to `atlas`)
 are written once.
 
@@ -1366,8 +1416,9 @@ other statements do not read the `power` line.
 
 **A scripted session** (`scripted=1`, a run of `round=both` or `round=all`; `all` is the four rounds) gives no result file at all and has no
 owner's part: it runs no owner's leg but `owner-read`, which it plays by presses that write the `set`
-lines and the `open` lines (plan section 9), and it writes no answer and does not sleep; of round 5b
-it runs the short legs of the plan's section 8. The command prints the numbers of
+lines and the `open` lines (plan section 9: each of the three values of the reading one step up and back, Q twice, R once,
+then Return), and it writes no answer and does not sleep; of round 5b
+it runs the short legs of the plan's section 8, which the table under "The legs" gives. The command prints the numbers of
 every statement as far as the lines present give them, one line for each number, `sNNN <name>
 <value>`, as `s001 far_60k_median_ms 16.0`, whatever the `power` line says and whether or not
 the statement is lacking some other part: where a number is worked out over several legs or
