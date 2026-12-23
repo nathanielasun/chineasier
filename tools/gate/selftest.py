@@ -1034,6 +1034,22 @@ def ignored_and_tracked(ignores: dict[str, str], *paths: str) -> list[Failure]:
         return kept_out.check(Path(folder))
 
 
+def ignored_outside() -> list[Failure]:
+    """The check of what is kept out, in a repository that tracks three files, each named by
+    one rule: `run.log` by its `.gitignore`, `notes.txt` by its `.git/info/exclude`, and
+    `todo.txt` by the ignore file that its configuration names as `core.excludesFile`."""
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        (root / ".gitignore").write_text("*.log\n")
+        tracking(root, "run.log", "notes.txt", "todo.txt")
+        (root / ".git" / "info").mkdir(exist_ok=True)
+        (root / ".git" / "info" / "exclude").write_text("notes.txt\n")
+        (root / ".git" / "the-users-ignore").write_text("todo.txt\n")
+        words = ["git", "config", "core.excludesFile", str(root / ".git" / "the-users-ignore")]
+        subprocess.run(words, cwd=root, env=toolchain.git_environment(), check=True)
+        return kept_out.check(root)
+
+
 # Run in a process of its own: the check of what is kept out on the repository that the first
 # argument names, with the gate's files found in the folder of the second, printed as JSON.
 KEPT_OUT_ELSEWHERE = (
@@ -4002,7 +4018,7 @@ CASES = [
             "kept.log",
             "notes/x.csv",
         ),
-        ("app/run.log:0: kept out: git tracks this file, and an ignore rule", "app/x/build/out.bin:0: kept out:"),
+        ("app/run.log:0: kept out: git tracks this file, and a rule of the repository's", "app/x/build/out.bin:0: kept out:"),
     ),
     Case(
         "kept out: a file under `data/` that `.gitignore` names fails once",
@@ -4010,8 +4026,13 @@ CASES = [
         ("data/x.csv:0: kept out: git tracks a file under `data/`",),
     ),
     Case(
-        "kept out: no file that git tracks is named by an ignore rule",
+        "kept out: no file that git tracks is named by a rule of a `.gitignore`",
         lambda: ignored_and_tracked({".gitignore": "*.log\n!kept.log\n"}, "kept.log", "notes/x.csv"),
+    ),
+    Case(
+        "kept out: a rule of `.git/info/exclude` or of the user's ignore file is no rule of the repository",
+        ignored_outside,
+        ("run.log:0: kept out:",),
     ),
     Case(
         "kept out: git's variables of place point at another repository, which tracks nothing under `data/`",
