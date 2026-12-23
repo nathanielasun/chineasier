@@ -386,8 +386,9 @@ characters, `w` and `h` its block's width and height in units (`h` is always 2),
 same in millimetres of the trackpad, whose 127 by 77 mm the stage stands for (`w x p x 127 / stage
 width` and `h x p x 77 / stage height`), and `shown_at` the application's clock, asked after the frame
 that shows the tile was presented.
-Round 5c adds one field at the end, `ring=<thin or heavy>`: `thin` where the tile is ringed as file 08
-section 4.6 rings a route's tile (0.11 units outside the plate, `clamp(0.045 p, 1.5, 3)` px wide) and `heavy`
+Round 5c adds one field at the end, `ring=<thin or heavy>`: `thin` where the tile's ring is
+0.11 units outside the plate and `clamp(0.045 p, 1.5, 3)` px wide, which was file 08 section 4.6's ring for a route's tile
+when round 5c was sat (file 08 section 7 gives it so), and `heavy`
 where it is ringed 0.11 units outside the plate and 3 px wide at every size; the `n` of a round 5c leg runs from 1
 to 20 in each named leg, every target of `named-taps` is `heavy`, and a `target` line without `ring` (round 5b's)
 is read as `thin`.
