@@ -191,12 +191,13 @@ class Checks(unittest.TestCase):
             self.assertEqual(1, status)
             mine = [f for f in after if f["check"] == check]
             self.assertTrue(mine, f"no line of check {check!r} for the fault")
-            self.assertTrue([f for f in mine if f["path"] in files], f"no line is on the file of the fault: {mine}")
+            on_file = [f for f in mine if f["path"] in files]
+            self.assertTrue(on_file, f"no line is on the file of the fault: {mine}")
             if check == "rust":
-                # The fault is in a file that the crate compiles, so the line is a tool's own,
-                # and not the one that says that no target compiles a file.
-                tools = [f for f in mine if "compiles this file" not in f["message"]]
-                self.assertTrue(tools, f"only the line about a file that no target compiles: {mine}")
+                # The fault is in a file that the crate compiles, so one line is both on that
+                # file and a tool's own, and not the one that says that no target compiles it.
+                tools = [f for f in on_file if "compiles this file" not in f["message"]]
+                self.assertTrue(tools, f"no tool's own line is on the file of the fault: {mine}")
         finally:
             reset(folder)
 
