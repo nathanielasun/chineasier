@@ -55,8 +55,11 @@ use crate::{fields, log, rehearsal};
 
 /// The page's own part of a rehearsal (SESSION.md, "The page says when it is not seen" and "The page
 /// stops the input of the person at the machine"): given to a rehearsal's web view alone, as a
-/// script that runs before any script of the page (`session.rs`, `setup`).
-pub const PAGE: &str = include_str!("../page/rehearsal.js");
+/// script that runs before any script of the page (`session.rs`, `setup`). Its file lies beside the
+/// player, `src/rehearsal/rehearsal.js`, and not in the page's folder: the build takes every file of
+/// that folder into every binary and names every script there in the header served with every page,
+/// so that a session by hand and the self-check would carry it.
+pub const PAGE: &str = include_str!("rehearsal/rehearsal.js");
 
 /// The collection behaviour: on every Space, stationary, out of the cycle of windows, over
 /// full-screen applications. Each flag comes from another of the header's groups, of which at most
