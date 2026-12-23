@@ -1045,7 +1045,8 @@ the session's folder (`data/harness/F.1/NAME/` of the tree the harness was built
 its `build.json` (with `"rehearsal": true`), the watcher, the window and the page, the trial
 and every part in the session's order, and the log, as the owner's session does them; what a
 hand, the keyboard or the system would give is played by the application to itself. It makes
-no call on the cursor, no key or pointer event, no change of power and no full screen. A rehearsal
+no call on the cursor, no key or pointer event, no change of power (but that its activity holds off the machine's idle sleep,
+"A rehearsal's window stands aside", below) and no full screen. A rehearsal
 without `--session` has a name that is not `session-1`, which is the owner's; the builder
 chooses it and says which.
 
@@ -1144,8 +1145,9 @@ Where the window or the screens cannot be read during the placing, the window is
 become the key window, whatever is clicked. The application has no icon in the Dock at any moment of a rehearsal, and no menu of
 its own (no default menu either), so that Command-Q and its like have nothing to act on where a click on the corner makes the
 application the active one. For the length of the rehearsal the application holds an activity of the process, user-initiated and
-latency-critical, so that the system does not slow an application that is not in front; the activity keeps the display neither
-awake nor unlocked. It is left out only where `Cargo.lock` would have to change for it.
+latency-critical, so that the system does not slow an application that is not in front. While it is held, for the rehearsal's
+length, the machine does not go to idle sleep; the display dims and sleeps and the screen locks as the owner set them: the
+activity keeps the display neither awake nor unlocked. It is left out only where `Cargo.lock` would have to change for it.
 
 **The harness's own changes of the window keep the corner.**
 
