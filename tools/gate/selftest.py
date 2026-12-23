@@ -964,6 +964,17 @@ def tracked_by_git(*paths: str) -> list[Failure]:
         return kept_out.check(Path(folder))
 
 
+def ignored_and_tracked(ignores: dict[str, str], *paths: str) -> list[Failure]:
+    """The check of what is kept out, in a repository with these files of ignore rules, by
+    their paths and texts, where these files are added by force."""
+    with tempfile.TemporaryDirectory() as folder:
+        for name, text in ignores.items():
+            (Path(folder) / name).parent.mkdir(parents=True, exist_ok=True)
+            (Path(folder) / name).write_text(text)
+        tracking(Path(folder), *paths)
+        return kept_out.check(Path(folder))
+
+
 # Run in a process of its own: the check of what is kept out on the repository that the first
 # argument names, with the gate's files found in the folder of the second, printed as JSON.
 KEPT_OUT_ELSEWHERE = (
@@ -3889,6 +3900,27 @@ CASES = [
     ),
     Case("kept out: a file under `data/` added by force", lambda: tracked_by_git("data/x.csv"), ("data/x.csv",)),
     Case("kept out: nothing under `data/`", lambda: tracked_by_git("datasets/x.csv")),
+    Case(
+        "kept out: files that a `.gitignore` names, at the top or in a folder, added by force",
+        lambda: ignored_and_tracked(
+            {".gitignore": "*.log\n!kept.log\n", "app/x/.gitignore": "build/\n"},
+            "app/run.log",
+            "app/x/build/out.bin",
+            "build/top.bin",
+            "kept.log",
+            "notes/x.csv",
+        ),
+        ("app/run.log:0: kept out: git tracks this file, and an ignore rule", "app/x/build/out.bin:0: kept out:"),
+    ),
+    Case(
+        "kept out: a file under `data/` that `.gitignore` names fails once",
+        lambda: ignored_and_tracked({".gitignore": "/data/\n"}, "data/x.csv"),
+        ("data/x.csv:0: kept out: git tracks a file under `data/`",),
+    ),
+    Case(
+        "kept out: no file that git tracks is named by an ignore rule",
+        lambda: ignored_and_tracked({".gitignore": "*.log\n!kept.log\n"}, "kept.log", "notes/x.csv"),
+    ),
     Case(
         "kept out: git's variables of place point at another repository, which tracks nothing under `data/`",
         lambda: kept_out_elsewhere(faulty=True),
