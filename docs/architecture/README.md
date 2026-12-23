@@ -91,13 +91,17 @@ speech package's code by starting its service, so the two versions never meet.
 
 The files:
 
-```
-00-contracts.md             shared names and formats every module relies on
-01-knowledge-graph.md       05-reference-audio.md        08-knowledge-map.md
-02-learner-model.md         06-pronunciation-scoring.md  09-fields-and-texts.md
-03-writing-pad.md           07-lesson-engine.md
-04-character-input.md
-```
+- [00-contracts.md](00-contracts.md): the shared names and formats that every module
+  relies on
+- [01-knowledge-graph.md](01-knowledge-graph.md)
+- [02-learner-model.md](02-learner-model.md)
+- [03-writing-pad.md](03-writing-pad.md)
+- [04-character-input.md](04-character-input.md)
+- [05-reference-audio.md](05-reference-audio.md)
+- [06-pronunciation-scoring.md](06-pronunciation-scoring.md)
+- [07-lesson-engine.md](07-lesson-engine.md)
+- [08-knowledge-map.md](08-knowledge-map.md)
+- [09-fields-and-texts.md](09-fields-and-texts.md)
 
 Template for every module file:
 
