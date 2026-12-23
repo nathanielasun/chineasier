@@ -574,7 +574,8 @@ pub fn armed_key(name: &str) {
         "S" => {
             log::put("event", fields! {"name" => "sleep_asked"});
             log::flush();
-            // A rehearsal changes no power (`run.rs`): `pmset` is not run, and the notices of
+            // A rehearsal changes no power (`run.rs`), but that its activity holds off the
+            // machine's idle sleep (`aside::stay_awake`): `pmset` is not run, and the notices of
             // sleep and waking that the machine would give are played (`rehearsal.rs`).
             if run::rehearsal() {
                 log::put("diag", fields! {"name" => "pmset_not_run", "why" => "a rehearsal"});
