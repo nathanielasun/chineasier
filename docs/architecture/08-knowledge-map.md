@@ -2139,7 +2139,9 @@ because `build` stops without it, and so is the hook of step 2 below, which is w
      selection, the tile is no longer selected and keeps its own colours. A run left with
      Escape comes back to the map in the same way.
    - On a node that is not ready the card shows the later mark, no run starts, and the
-     map still holds the pad.
+     map still holds the pad. Where the tile was selected by a press with no rest, a card
+     comes with the mark alone, and no look is recorded. It stays as the line leaves the
+     tile, and closes at Escape or when the selection changes (4.9).
 8. **Destinations.** Setting one rings the tiles of its route and numbers them in the
    order `learner_set_destination` returned. Dropping it removes the rings. A tile's ring
    is 3 px wide, with its inner edge 0.11 units outside the plate, at the furthest view,
