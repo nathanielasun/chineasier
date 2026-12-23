@@ -1916,12 +1916,13 @@ because `build` stops without it, and so is the hook of step 2 below, which is w
    - A tile whose value is `inferred` is a white plate with a band of the scale's colour.
      A tile with no value in the view is a plate of Guide: a pattern in the writing view
      is.
-   - A selected tile is a plate of Azurite with its characters in Blank, in full from the
-     middle of `read_px`, whatever its state and whether it is met or not. One that is
-     inferred, or on the frontier, shows no band and no edge while it is selected, and a
-     word of two characters shows no square behind a character. Its own colours are back
-     when the selection moves. One on a shown route keeps its number and its ring, and has
-     the line in the ring's place while it is under the finger (4.6).
+   - A tile that is the blue plate is a plate of Azurite with its characters in Blank, in
+     full from the middle of `read_px`, whatever its state and whether it is met or not.
+     One that is inferred, or on the frontier, shows no band and no edge while it is the
+     blue plate, and a word of two characters shows no square behind a character. Its own
+     colours are back when the selection moves or is let go. One on a shown route keeps
+     its number and its ring, and has the line in the ring's place while it is under the
+     finger (4.6).
    - Every character on the sheet has one height. A word of four characters has a plate
      4.4 units long, and its characters are as high as a one-character word's.
    - A pattern that uses two short words shows them in one line with the three dots of a
