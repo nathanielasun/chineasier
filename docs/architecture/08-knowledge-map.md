@@ -718,9 +718,7 @@ list takes is on the README's list for the build.
   sheet, and so do the line under the finger and selecting by a press, from every distance
   as said above. So do the keys for nearer and further, on the size of a quarter where
   4.8 has `p`. Search does not. A change of distance goes by a cell as 4.7 has it go by a
-  tile, by the middle of the cell: it keeps a selected cell where it stands, or brings it
-  to the centre of the stage, and with none selected it keeps the cell under the finger
-  where it stands.
+  tile, by the middle of the cell.
 
 **The measures of a cell** are shares of the side of a quarter, so they follow the
 distance, and the three in px are the least a width may be. They are the design's own
@@ -2064,9 +2062,9 @@ because `build` stops without it, and so is the hook of step 2 below, which is w
      motion the view is there in the frame after the press. Search and a destination set
      from the detail view are cuts, and no glide follows them (4.12, 4.14).
    - On the sounds sheet a selected cell is kept in place, or brought to the centre, as a
-     tile is, and with none selected the cell under the finger is kept in place. Further
-     out a region counts by the middle of its mark, selected or under the finger, and one
-     whose mark has gone counts as none.
+     tile is, and with none selected the cell under the finger is kept in place where its
+     middle is on the stage. Further out a region counts by the middle of its mark,
+     selected or under the finger, and one whose mark has gone counts as none.
    - With nothing selected, "go on", "hear", "show more" and the destination key do
      nothing, though a tile is under the finger and its card is open.
    - Escape closes the topmost of the key card, the bar, the detail view and a card,
