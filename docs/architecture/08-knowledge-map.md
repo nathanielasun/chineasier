@@ -257,7 +257,7 @@ M on the opening screen
                           does not hold → the detail view
    "go on" on an item   → map_try → file 07's run → { offer, ended } → map_enter
                           → the same five calls again → the tile's colour moves
-M or Escape
+M, or Escape with nothing open and nothing selected (4.8)
    map_leave → the opening screen
 ```
 
