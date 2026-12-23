@@ -748,8 +748,9 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     // A rehearsal's window stands aside (`aside.rs`; SESSION.md, "A rehearsal's window stands
     // aside"): built with the fitted size at the place of the corner rule, with no title bar,
     // unresizable, with no shadow, hidden, not focused and not focusable, so that it never takes the
-    // keyboard, and never centred. It is placed at the end of the setup. Where the screens cannot be
-    // read, it is refused before it is made, and the rehearsal ends. A session's window is as it was.
+    // keyboard, and never centred; and the page's own part of a rehearsal runs before the page's
+    // scripts. It is placed at the end of the setup. Where the screens cannot be read, it is refused
+    // before it is made, and the rehearsal ends. A session's window is as it was.
     let builder = if rehearsal {
         let Some(frame) = aside::asked(NORMAL) else {
             return Ok(());
@@ -763,6 +764,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
             .visible(false)
             .focused(false)
             .focusable(false)
+            .initialization_script(aside::PAGE)
     } else {
         builder.inner_size(NORMAL.0, NORMAL.1).min_inner_size(LEAST.0, LEAST.1).center()
     };

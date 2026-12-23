@@ -28,7 +28,7 @@
 //! the rehearsal ends with status 5 (`rehearsal::WINDOW_REFUSED_STATUS`), as a late part ends.
 //!
 //! Only a rehearsal reaches this module: every caller stands behind `run::rehearsal()`, in
-//! `session.rs`. Nothing
+//! `session.rs`, and the page's script [`PAGE`] is given to a rehearsal's web view alone. Nothing
 //! here calls on the pointer, and nothing makes or sends an event of any kind. Every call on AppKit
 //! is made on the main thread; where a caller is not on it, the window is refused or the look does
 //! nothing, as the form says.
@@ -52,6 +52,11 @@ use tauri::{WebviewWindow, Window, WindowEvent};
 
 use crate::corner::{self, Rect};
 use crate::{fields, log, rehearsal};
+
+/// The page's own part of a rehearsal (SESSION.md, "The page says when it is not seen" and "The page
+/// stops the input of the person at the machine"): given to a rehearsal's web view alone, as a
+/// script that runs before any script of the page (`session.rs`, `setup`).
+pub const PAGE: &str = include_str!("../page/rehearsal.js");
 
 /// The collection behaviour: on every Space, stationary, out of the cycle of windows, over
 /// full-screen applications. Each flag comes from another of the header's groups, of which at most
