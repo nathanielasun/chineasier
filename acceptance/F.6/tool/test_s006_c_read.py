@@ -15,6 +15,25 @@ from f6_sessions_b import STAMP_B, good_b
 from f6_sessions_c import STAMP_ALL, STAMP_C, good_c, held, owner_taps_lines, scripted_all, session_c
 
 
+def scripted_all_taps_free_run_again() -> dict[str, list[str]]:
+    """`scripted_all()` as a run writes it where the page was hidden once in `taps-free`: the first try, whose asks are
+    seq 1 to 3, then the `again` line, then the second try, whose asks are seq 4 to 6. The `seq` run on through the run,
+    so every later ask is moved on by 3. Every ask is answered by its `tap` line."""
+    parts = scripted_all()
+    withdrawn = list(parts["taps-free"])
+    for key in ("taps-free", "taps-held", "taps-kinds", "owner-taps"):
+        parts[key] = [re.sub(r" seq=(\d+)", lambda m: f" seq={int(m[1]) + 3}", x) for x in parts[key]]
+    parts["taps-free"] = [*withdrawn, "again leg=taps-free try=2 allow_ms=4000", *parts["taps-free"]]
+    return parts
+
+
+def without_tap(lines: list[str], seq: int) -> list[str]:
+    """The lines without the one `tap` line of that `seq`."""
+    out = [x for x in lines if not x.startswith(f"tap seq={seq} ")]
+    assert len(out) == len(lines) - 1, seq
+    return out
+
+
 class ReadLines(Reckoned):
     def test_s006_the_answers_of_5c_that_are_read_for_the_lead_are_printed_as_given(self) -> None:
         # Wrong if: `felt_free`, `rings_confused` or `tap_heard` is not printed, or is printed the wrong way round.
@@ -60,6 +79,26 @@ class ReadLines(Reckoned):
         gone = lambda lines: [x for x in lines if not (x.startswith("tap ") and re.search(r" seq=(20|21) ", x))]  # noqa: E731
         out = self.only_c(session_c(owner_taps=held(gone(owner_taps_lines()))))
         self.assertEqual("2", out.read["taps_unanswered"])
+
+    def test_s006_the_taps_of_a_withdrawn_try_that_were_answered_are_not_counted_as_unanswered(self) -> None:
+        # Wrong if: the `tap` lines are read after the withdrawn try is left out, so that its answered asks count.
+        out = self.go([(STAMP_ALL, scripted_all_taps_free_run_again())])
+        self.assertEqual("0", out.read["taps_unanswered"], out.stdout)
+
+    def test_s006_an_ask_of_the_last_try_that_no_tap_line_answers_is_counted_where_a_leg_was_run_again(self) -> None:
+        # Wrong if: 0 is printed for a log with a leg run again, whatever it holds. Seq 5 is the second ask of the last try.
+        parts = scripted_all_taps_free_run_again()
+        parts["taps-free"] = without_tap(parts["taps-free"], 5)
+        out = self.go([(STAMP_ALL, parts)])
+        self.assertEqual("1", out.read["taps_unanswered"], out.stdout)
+
+    def test_s006_an_ask_of_a_withdrawn_try_that_no_tap_line_answers_is_counted_too(self) -> None:
+        # Wrong if: the count is made on the last tries alone, the asks of the withdrawn try left out of it. Seq 2 is the
+        # second ask of the first try.
+        parts = scripted_all_taps_free_run_again()
+        parts["taps-free"] = without_tap(parts["taps-free"], 2)
+        out = self.go([(STAMP_ALL, parts)])
+        self.assertEqual("1", out.read["taps_unanswered"], out.stdout)
 
     def test_s006_the_four_settings_of_the_trackpad_line_are_printed_as_written_and_none_included(self) -> None:
         # Wrong if: `none` is printed as 0 or left out, or a setting is not printed under its own name.

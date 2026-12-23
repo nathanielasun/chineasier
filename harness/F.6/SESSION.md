@@ -1271,9 +1271,10 @@ field), with the leg's hyphens written as underscores. Round 5c adds `read lag_m
 5c that is present, and, where a session of 5c is given: `read felt_free <0 or 1>`, `read rings_confused <0 or 1>`
 and `read tap_heard <0 or 1>`, each where the session holds an answer of that name; `read taps_off <none, slow or
 not_felt>`, from the session's `taps-off` line; `read taps_unanswered <n>`, a lower bound, the count of `seq`
-numbers from 1 to the greatest named by any `pass`, `stop` or `tap` line that no `tap` line carries (the page's own
-set of asks not yet answered is not logged, so that a last ask of a probe or a kind that never came back is not
-seen); `read tap_call_us_max <µs>`, the greatest `call_us` among all the `tap` lines (0 where there is none); `read
+numbers from 1 to the greatest named by any `pass`, `stop` or `tap` line that no `tap` line carries (the count is made
+on the log as written, the lines of a withdrawn try included, since the `seq` run on through a leg run again; the
+page's own set of asks not yet answered is not logged, so that a last ask of a probe or a kind that never came back is
+not seen); `read tap_call_us_max <µs>`, the greatest `call_us` among all the `tap` lines (0 where there is none); `read
 stops_made <n>`, the count of `tap` lines with `cause=stop` and `made=1`; and `read trackpad_<key> <value>` for each
 of the four settings of the `trackpad` line (`force_suppressed`, `actuate_detents`, `actuation_strength`,
 `first_click_threshold`), the value as written, `none` included; and `read tap_first_call_us <µs or none>`, the
