@@ -1,5 +1,9 @@
 # The log of a session of the harness `F.6`, and the reckoning that reads it (rounds 5a, 5b, 5c and 5d)
 
+The acceptance tests that this file names, and their files, were taken out of the tree when the test was finished
+(`docs/orchestration/README.md`, section 4). They stand at commit `53c0ef2` under `acceptance/F.6/tool/`. What this file says of tests
+describes them as they stood at that commit.
+
 This file sets the form that the application writes and `reckon.py` reads, for the sheet of
 file 08 as drawn from round five. It is the builder's contract: the tests of statement 6
 (`acceptance/F.6/tool/test_s006_*.py`) write sessions in this form and read what the reckoning
@@ -25,9 +29,6 @@ The plans and their log forms that this form names (`round-five-plan.md`, `round
 were the lead's working papers for each round and are kept outside the repository. This form and the list of statements
 (`harness/F.6/statements.md`) hold every rule that was taken from them. A citation of one says where a reason was
 written down and gives no rule to look up.
-
-The acceptance tests that this file names, and their files, were taken out of the tree when the test was finished
-(`docs/orchestration/README.md`, section 4). They stand at commit `53c0ef2` under `acceptance/F.6/tool/`.
 
 ## A session and its lines
 
