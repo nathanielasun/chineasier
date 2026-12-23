@@ -138,7 +138,8 @@ export class Scene {
     this.markedWith = "ring";
     this.pickedWith = "ring";
     this.pickShown = true;
-    /** The named tile's ring, `thin` (section 4.6's) or `heavy` (round 5c's), which `showNamed` sets. */
+    /** The named tile's ring, which `showNamed` sets: `thin` (section 4.6's when rounds 5b and 5c were
+     *  built) or `heavy` (round 5c's). */
     this.namedRing = "thin";
     this.added = [];
     this.ring = null;
@@ -414,8 +415,9 @@ export class Scene {
   /**
    * Round 5b's lines round a tile, each one instance drawn from uniforms, so that a change of the
    * selection or of the named tile writes no buffer (the plan of round 5b, section 6): the ring of
-   * the named tile, as a route's tile is ringed (4.15 item 11), and the line round the selected
-   * tile (item 12), with file 08 section 4.6's distances and widths. Made once, as round 5b's
+   * the named tile, as a route's tile is ringed (4.15 item 11), with file 08 section 4.6's ring
+   * when rounds 5b and 5c were built, and the line round the selected tile, at the distance and
+   * width that section 4.6 now gives the line under the finger (item 12). Made once, as round 5b's
    * start builds the scene's index, and sent to the graphics chip with the scene's other batches.
    * Round 5c adds the heavier ring (the plan of round 5c, section 7): its inner edge 0.11 units
    * outside the plate, where the ring of 4.6 stands, and 3 px wide at every size.
