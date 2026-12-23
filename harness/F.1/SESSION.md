@@ -1175,8 +1175,8 @@ screens changed (`NSApplicationDidChangeScreenParametersNotification`): its fram
 reckoned. Where `seen` is over the bound, the window is refused. Otherwise, where the frame differs from the frame of the last
 `window_aside` line, a line with `placed` `moved` is written; otherwise nothing is written. The harness's own changes of the frame
 never give a `moved` line, whether the system's notice of one comes within the call that makes it or after. A look at which the
-window or the screens cannot be read does nothing. The harness never moves the window back after a change that it did not make, so
-that it never fights the system. A `seen` of 0 by 0 is not refused (a frame can come to lie in the Dock's band alone): a
+window or the screens cannot be read does nothing. Before the placing's line is written, and once the window is refused, a look
+does nothing. The harness never moves the window back after a change that it did not make, so that it never fights the system. A `seen` of 0 by 0 is not refused (a frame can come to lie in the Dock's band alone): a
 rehearsal whose page then stalls is ended by its part's clock, and the page's own lines say why.
 
 **A window refused** ends the rehearsal with **status 5**, the window could not be kept aside. The window is made transparent and
