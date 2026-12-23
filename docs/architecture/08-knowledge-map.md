@@ -671,9 +671,9 @@ list takes is on the README's list for the build.
   - The table's other two states do not arise on this sheet: its one view has a value for
     every met sound, and the frontier holds words and patterns alone.
   - A cell on a shown route, and the one under the finger, have round them the lines that
-    4.6 draws round a plate. A selected cell is drawn as 4.6 draws a selected tile: the
-    cell is Azurite, and its pitch shape and its spelling are in Blank, each at the
-    strength that its own range gives it (below).
+    4.6 draws round a plate. A selected cell is drawn as 4.6 draws a selected tile: where
+    that is the blue plate, the cell is Azurite, and its pitch shape and its spelling are
+    in Blank, each at the strength that its own range gives it (below).
   - What 4.6 gives in units and in `p`, a cell takes with its side for the height of a
     plate, which is 1.4 units: for a cell, `p` is its side on the screen, in px, over 1.4.
 - **A small cell is plain.** The pitch shape comes in across `lod_char_px`, which is a
@@ -908,8 +908,8 @@ furthest and a nearest view and an opening of its own (4.5).
   one exception: the mark of the region under the finger, and that of a selected region,
   stay to show which region each is, and go only as the characters come (4.8).
 - **Further out than `read_px`, a tile is its plate alone**, in the colour and with the
-  edge of its state, or in Azurite where it is selected (4.6). The white plates of the
-  unmet words show how far the sheet reaches, and the lanes show where one kind of
+  edge of its state, or in Azurite where it is the blue plate (4.6). The white plates of
+  the unmet words show how far the sheet reaches, and the lanes show where one kind of
   meaning ends and the next begins (4.3). No line is drawn between regions. At the
   furthest view of a sheet of 13,000 tiles a plate is under 3 px tall, and a tile on the
   frontier, or one whose value is inferred, can hardly be told there from an unmet one.
