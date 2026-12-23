@@ -474,9 +474,13 @@ class Session:
         self.context: dict[str, Decimal] | None = None
         #: Whether the session was the sleep part alone: `alone part=sleep`.
         self.alone = False
-        #: Every `tap` line of round 5c, in the order of the file, and every `pass` and `stop` line.
+        #: Every `tap` line of round 5c, in the order of the file.
         self.taps: list[dict[str, str]] = []
-        self.asks: list[dict[str, str]] = []
+        #: The `tap` lines, and the `pass` and `stop` lines, of the log as written, the lines of a withdrawn try included:
+        #: the `seq` run on through a leg run again, so that the asks that no `tap` line answers are counted on these.
+        written = [w for w in (x.split() for x in text.splitlines()) if w]
+        self.taps_written = [fields_of(w[1:]) for w in written if w[0] == "tap"]
+        self.asks_written = [fields_of(w[1:]) for w in written if w[0] in ("pass", "stop")]
         #: The `taps-off` lines: at most one in a session.
         self.taps_off: list[dict[str, str]] = []
         #: Round 5d's `click` lines (each edge) and `lift` lines, wherever they stand, in the order of the file, each kind
@@ -582,8 +586,6 @@ class Session:
                 if owner is not None:
                     owner.presses.append(found)
             elif keyword in ("pass", "stop", "taps"):
-                if keyword != "taps":
-                    self.asks.append(found)
                 if leg is not None:
                     {"pass": leg.passes, "stop": leg.stops, "taps": leg.forms}[keyword].append(found)
             elif keyword in ("show", "wrong"):
@@ -2132,9 +2134,9 @@ def for_the_lead_c(c: Session, b: Session | None) -> list[str]:
     """Round 5c's lines for the lead: the largest lag of each of its legs that is present, taken as its statements take
     it, after round 5b's (where the sessions of 5b and 5c are one, a scripted run of the three rounds, a name already
     printed is not printed again); its answers that no statement reads; the `taps-off` line's cause; the asks that no
-    `tap` line answers, a lower bound, since the page's own set of asks not answered is not logged; the longest call;
-    the stop taps made; the settings of the trackpad; and the length of the first call that made a tap, as the lines
-    stand in the log, or `none` where no tap was made."""
+    `tap` line answers, counted on the log as written, a lower bound, since the page's own set of asks not answered is
+    not logged; the longest call; the stop taps made; the settings of the trackpad; and the length of the first call that
+    made a tap, as the lines stand in the log, or `none` where no tap was made."""
     lines = []
     for name in LEGS_C:
         leg = c.read(name)
@@ -2144,8 +2146,9 @@ def for_the_lead_c(c: Session, b: Session | None) -> list[str]:
         if name in c.answers_written:
             lines.append(f"read {name} {c.answers_written[name]}")
     lines.append(f"read taps_off {c.taps_off[0].get('why', 'none') if c.taps_off else 'none'}")
-    seqs = [int(v) for v in numbers_in(c.taps + c.asks, "seq") if v == v.to_integral_value() and v >= 1]
-    answered = {int(v) for v in numbers_in(c.taps, "seq") if v == v.to_integral_value()}
+    named = numbers_in(c.taps_written + c.asks_written, "seq")
+    seqs = [int(v) for v in named if v == v.to_integral_value() and v >= 1]
+    answered = {int(v) for v in numbers_in(c.taps_written, "seq") if v == v.to_integral_value()}
     lines.append(f"read taps_unanswered {sum(1 for k in range(1, max(seqs, default=0) + 1) if k not in answered)}")
     lines.append(f"read tap_call_us_max {shown(plain(max(numbers_in(c.taps, 'call_us'), default=Decimal(0))))}")
     lines.append(f"read stops_made {sum(1 for x in c.taps if x.get('cause') == 'stop' and x.get('made') == '1')}")
