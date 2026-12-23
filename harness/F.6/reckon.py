@@ -1854,9 +1854,10 @@ CLICK_HALF_FAILED = (
 
 
 def statement_21(d: Session, c: Session | None) -> Reckoning:
-    """Round 5d's: a named tile is chosen by a click at the smallest size. Each of the legs `click-mid-1`, `click-mid-2`
-    and `click-full` is taken by its `leg` line alone (the last not cut short); where one is lacking, it is named alone
-    and nothing more is reckoned. The times of the sixty choices hold the rule; their right choices, every candidate, the
+    """Round 5d's: a click made for a named tile comes in under 3 s at the median, right or wrong, at the smallest size at
+    which a touch selects a tile. Each of the legs `click-mid-1`, `click-mid-2` and `click-full` is taken by its `leg`
+    line alone (the last not cut short); where one is lacking, it is named alone and nothing more is reckoned. The times
+    of the sixty choices hold the rule; their right choices, every candidate, the
     lift after each choice read from the `lift` lines, the choices that picked nothing by their `why`, the legs
     `click-tempt`, `click-12`, `click-48` and `marks`, the answers on the marks, the clicks of each kind and, where a
     session of round 5c is given, its heavier ring's choices by lift stand beside it. The rule holds where the median of the timed choices is under
