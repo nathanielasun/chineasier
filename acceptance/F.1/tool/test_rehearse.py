@@ -29,7 +29,9 @@ owner's windows cannot cover it. No start is added: the two tests of statement 2
 each start wrote the `window_aside` line of its placing, before any line of a part other than 0, that every `window_aside` line
 reads back a window that takes no key, floats on every Space and has no title bar, with a `seen` above 0 and not over the bound,
 that none says `moved` or `refused`, that there is one after a change of size, that no `stray` line is of a key, and, in the
-whole rehearsal, that the move of part 16 was played. A page that was hidden does not fail a test by itself; but where the log
+whole rehearsal, that the move of part 16 was played. They hold the sizes too: each `kept` line is 960 by 600, 1,000 by 640 or the
+fitted size of its start's placing, at least one is 960 by 600, and in the whole rehearsal the one after the key R has the size
+that R's rule gives. A page that was hidden does not fail a test by itself; but where the log
 holds a `page_hidden` line, every failure of each of the three tests that make a rehearsal says so first, since such a failure
 alone does not say that the harness is at fault.
 
@@ -59,6 +61,10 @@ MOST = 5  # starts in all, those that found the lock held after a planned kill n
 RETRIES = 10  # for each end by a signal
 RETRY_AFTER = 1  # second
 CORNER_BOUND = 26  # points: neither side of `seen` is over it (SESSION.md, "A rehearsal's window stands aside")
+LEAST_SIZE = (960, 600)  # the size that `set_window` with `least` asks for, in points (the same section)
+R_SIZE = (1000, 640)  # the size the key R sets from a window over R_FROM_OVER wide (the same section)
+R_FROM_OVER = 1050
+SIZE_TOLERANCE = 0.5  # points, on each of a `window_aside` line's `width` and `height`
 
 
 def hidden_sentence(log_file: Path | None) -> str:
@@ -273,11 +279,16 @@ class Rehearsal(unittest.TestCase):
         rehearsal's window and page"), read in the log of a rehearsal that the test already makes. Each start has one line of
         the placing, between its `start` line and the next, before the first line of a part other than 0; every `window_aside`
         line reads back the window as it is to be and a `seen` above 0 and not over the bound; none says `moved` or `refused`;
-        at least one follows a change of size; no `stray` line is of a key; and in a `whole` rehearsal the move of part 16 is
-        played, with the pointer parked again after it. A failure names the line of the log, counted from 1, and prints it."""
+        every `kept` line has one of the three sizes the form allows (960 by 600, 1,000 by 640, or the fitted size, which is the
+        size on the placing's line of the same start), and at least one is 960 by 600, since parts 11 and 12 ask for `least`
+        (the rehearsal of parts 5, 3 and 12 has part 12); no `stray` line is of a key; and in a `whole` rehearsal the move of
+        part 16 is played, with the pointer parked again after it, and the size after the key R is the one R's rule gives from
+        the size before it. A failure names the line of the log, counted from 1, and prints it."""
         of = lambda name: [(i, line) for i, line in enumerate(lines) if line.get("kind") == "diag" and line.get("name") == name]  # noqa: E731
         printed = lambda i: f"line {i + 1} of the log: {json.dumps(lines[i], sort_keys=True, ensure_ascii=False)[:600]}"  # noqa: E731
         number = lambda value: isinstance(value, (int, float)) and not isinstance(value, bool)  # noqa: E731
+        size = lambda i: (lines[i]["width"], lines[i]["height"])  # noqa: E731
+        near = lambda i, wanted: all(abs(got - want) <= SIZE_TOLERANCE for got, want in zip(size(i), wanted))  # noqa: E731
 
         asides = of("window_aside")
         self.assertTrue(asides, "the log has no `window_aside` line: no start wrote that its window stood aside\n" + said)
@@ -314,6 +325,14 @@ class Rehearsal(unittest.TestCase):
             )
             placing = placings[0]
             self.assertEqual(lines[placing].get("part"), 0, f"the line of the placing is not of part 0\n{printed(placing)}\n{said}")
+            fitted = size(placing)
+            for i, line in asides:
+                if start_at < i < end and line.get("placed") == "kept":
+                    self.assertTrue(
+                        any(near(i, wanted) for wanted in (LEAST_SIZE, R_SIZE, fitted)),
+                        f"the size of a `kept` line is none of {LEAST_SIZE}, {R_SIZE} and the fitted size {fitted} of this start's "
+                        f"placing\n{printed(i)}\n{printed(placing)}\n{said}",
+                    )
             earlier = [i for i, _ in asides if start_at < i < placing]
             self.assertFalse(earlier, f"a `window_aside` line stands before the placing's\n{printed(earlier[0] if earlier else 0)}\n{said}")
             other = next((i for i in range(start_at, end) if lines[i].get("part") not in (None, 0)), None)
@@ -323,9 +342,11 @@ class Rehearsal(unittest.TestCase):
                     f"a line of a part other than 0 stands before the line of the placing\n{printed(other)}\n{printed(placing)}\n{said}",
                 )
 
+        kept = [i for i, line in asides if line.get("placed") == "kept"]
         self.assertTrue(
-            any(line.get("placed") == "kept" for _, line in asides),
-            "no `window_aside` line with `placed` `kept`: the window was not read again after a change of its size\n" + said,
+            any(near(i, LEAST_SIZE) for i in kept),
+            f"no `window_aside` line with `placed` `kept` is {LEAST_SIZE[0]} by {LEAST_SIZE[1]}, though part 12 asks for the "
+            f"least window; the {len(kept)} `kept` lines:\n" + "".join(printed(i) + "\n" for i in kept) + said,
         )
         for i, line in of("stray"):
             self.assertNotEqual(
@@ -349,6 +370,26 @@ class Rehearsal(unittest.TestCase):
                     for j in range(i + 1, len(lines))
                 ),
                 f"no `reparked` line (`why` `moved`, tag `move`) follows the played move\n{printed(i)}\n{said}",
+            )
+        resizes = [i for i in range(len(lines)) if event(i, "window_changed") and lines[i].get("change") == "resize"]
+        self.assertTrue(resizes, "no `window_changed` line of the change of size of part 16\n" + said)
+        for i in resizes:
+            start_at = max(j for j in starts if j < i)
+            end = next((j for j in starts if j > i), len(lines))
+            before = [j for j, _ in asides if start_at < j < i]
+            after = [j for j, _ in asides if i < j < end]
+            self.assertTrue(before, f"no `window_aside` line stands before the key R in its start\n{printed(i)}\n{said}")
+            self.assertTrue(after, f"no `window_aside` line follows the key R in its start\n{printed(i)}\n{said}")
+            self.assertEqual(
+                lines[after[0]].get("placed"), "kept",
+                f"the first `window_aside` line after the key R is not `kept`\n{printed(i)}\n{printed(after[0])}\n{said}",
+            )
+            placing = next(j for j, line in asides if start_at < j < end and line.get("placed") == "aside")
+            wanted = R_SIZE if lines[before[-1]]["width"] > R_FROM_OVER else size(placing)
+            self.assertTrue(
+                near(after[0], wanted),
+                f"after the key R the window is not {wanted[0]} by {wanted[1]}, which R's rule gives from the size before it\n"
+                f"{printed(before[-1])}\n{printed(i)}\n{printed(after[0])}\n{said}",
             )
 
     def round5_trial_and_table(self, lines: list[dict], said: str) -> None:
