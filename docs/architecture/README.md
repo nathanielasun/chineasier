@@ -114,9 +114,8 @@ Template for every module file:
 6. Failure cases and what the user sees.
 7. Untested assumptions and the test that would settle each.
 8. Build steps in order, each with its acceptance check.
-9. Carried forward: what the file still hands to files not yet written, to the hands-on
-   tests and to the build. What a written file has taken up is stated in that file and is
-   not repeated.
+9. Carried forward: what the file still hands to the hands-on tests and to the build. What
+   another file has taken up is stated in that file and is not repeated.
 
 A file keeps no change log of its own. What changed and why is in the commit history
 (`git log -- <file>`). The logs the files carried before 5 December 2026 stand at commit
