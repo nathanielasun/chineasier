@@ -978,7 +978,7 @@ has shown how much one builder holds.
   `learner_confidence_map`, `learner_route`, `learner_flag`; 04: `spell_show`
 - writes: `app/`, `src-tauri/`
 - needs: `01.10`, `02.10`, `02.11`, `02.14`, `08.5`
-- waits: `04.8`
+- waits: `08.7`, `08.8`, `04.8`
 - class: routine
 
 ### `08.7` Trying
