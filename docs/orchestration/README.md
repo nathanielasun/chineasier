@@ -303,8 +303,7 @@ the architecture: it returns the question. The lead then does one of three thing
 
 1. The text answers the question in another place. The lead points the brief there.
 2. The text is at fault on a technical point. The lead corrects it in a commit of its own,
-   alongside the code, or notes a rare case as one row of "Settled during the build". This
-   is the rule that the README's status section gives for whatever a later read finds. The
+   alongside the code, or notes a rare case as one row of "Settled during the build". The
    correction goes on the stage's own branch, so that one pull request shows the code and
    the sentence it corrected. That is the owner's decision, and rule 2 of `AGENTS.md`
    allows it.
@@ -431,8 +430,8 @@ beyond, which is one more reason to ask a scout one small question at a time.
 
 ## 13. Order of work
 
-1. The owner merges the architecture into `main`, which is what accepts it (the README's
-   status section).
+1. The owner merges the architecture into `main`, which is what accepts it (`AGENTS.md`,
+   rule 1).
 2. The gate is begun, with the checks of the documents, of the work list and of the role
    files. The work list is cut. The role files are written (section 3). None of the three
    holds code of the program, and by the owner's decision they may be added before step 1

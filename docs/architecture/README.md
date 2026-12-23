@@ -89,10 +89,7 @@ speech package's code by starting its service, so the two versions never meet.
 
 ## Sub-planning: one architecture file per module
 
-The architecture phase produces documents only: no application code, no scaffolding and no
-feasibility tests until the full set of files is accepted.
-
-Files, written in this order:
+The files:
 
 ```
 00-contracts.md             shared names and formats every module relies on
@@ -101,16 +98,6 @@ Files, written in this order:
 03-writing-pad.md           07-lesson-engine.md
 04-character-input.md
 ```
-
-Each module gets its own pass:
-
-1. **Research.** Check every technology and dataset candidate against its current
-   documentation and licence. Record what was confirmed and what is still an untested
-   assumption.
-2. **Decisions.** Ask you the choices that are yours, before writing.
-3. **Write** the file to the template below.
-4. **Report** what the file decided and anything it changed in an earlier file, then pause for
-   review before the next module.
 
 Template for every module file:
 
@@ -128,7 +115,8 @@ Template for every module file:
    not repeated.
 
 A file keeps no change log of its own. What changed and why is in the commit history
-(`git log -- <file>`).
+(`git log -- <file>`). The logs the files carried before 5 December 2026 stand at commit
+`7acc83d`, and rule 6 of `AGENTS.md` says how to read them.
 
 ### Shared contracts
 
@@ -344,43 +332,6 @@ the files (`AGENTS.md`, rule 7).
 | A sentence read aloud whose first word could not be told, while other words of it could | File 09 section 4.20, file 06 section 2.3 | The whole answer counts for nothing. Let the other words count only if this is seen to waste many answers. The case to try first is a turn of a conversation read without its speaker's name, which the sentence's clip says. |
 | "Don't know" where a sentence is to be read aloud | File 09 section 4.20, file 07 section 2.1 | Nothing more than the files have: it is a wrong first try of the sentence's first asked word, which is the attempt's node, and says nothing of its other words. The key does not say which word was not known, so let it count for nothing, as an answer whose first word could not be told does, if it is seen to mark down words the learner knows. |
 
-## Status
-
-A file is **accepted** when its text is on `main`. Changes reach `main` only as a branch
-that the owner has reviewed (`AGENTS.md` at the repository root gives the rule). Until
-then a file is under review, however often it has been revised. Before git, acceptance
-was recorded in this table revision by revision. That record is in this file's history.
-
-**What the merge waits for.** The owner's decision. No read of a text this size comes back
-empty, so the merge that accepts these files does not wait for a review that finds
-nothing. It waits for two things.
-
-1. The scripted checks pass ("How the architecture files will be checked", below).
-2. No decision of the owner's is open.
-
-Whatever a later read finds does not hold the merge back, and has one of two homes. A rare
-case with a workable default becomes one row of "Settled during the build" above. Anything
-else is corrected in the text alongside the code that exposed it.
-
-When the two hold, the owner merges the branches under review into `main`. That merge is
-the owner saying that the architecture is accepted, which `AGENTS.md` makes the condition
-for any code, and the feasibility tests begin after it.
-
-| File | State |
-|---|---|
-| [00-contracts.md](00-contracts.md) | Written. |
-| [01-knowledge-graph.md](01-knowledge-graph.md) | Written. |
-| [02-learner-model.md](02-learner-model.md) | Written. |
-| [03-writing-pad.md](03-writing-pad.md) | Written. |
-| [04-character-input.md](04-character-input.md) | Written. |
-| [05-reference-audio.md](05-reference-audio.md) | Written. |
-| [06-pronunciation-scoring.md](06-pronunciation-scoring.md) | Written. |
-| [07-lesson-engine.md](07-lesson-engine.md) | Written. |
-| [08-knowledge-map.md](08-knowledge-map.md) | Written. |
-| [09-fields-and-texts.md](09-fields-and-texts.md) | Written. |
-
-Code starts only after the full set is accepted.
-
 ## How the architecture files will be checked
 
 - Every interface named in one file appears with the same name and shape in the file on the
@@ -394,5 +345,4 @@ Code starts only after the full set is accepted.
 **By script.** What a script can check, a script checks: that every section a file points
 to exists, that every command is named in the file that owns it and is called with the
 arguments that file gives it, and that every row of a table has the cells of its header.
-These are the scripted checks that the merge waits for ("Status", above). One command
-runs them, `python3 tools/gate`, and it prints nothing when they hold.
+One command runs these checks, `python3 tools/gate`, and it prints nothing when they hold.
