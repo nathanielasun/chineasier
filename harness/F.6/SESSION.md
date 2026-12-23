@@ -23,8 +23,11 @@ lines" and "Round 5d's lines" hold the rest.
 The plans and their log forms that this form names (`round-five-plan.md`, `round-five-c-plan.md`, `round-five-d-plan.md`,
 `round-five-d-log-form.md` and the plan of round 5b among them), and the choices and decisions cited as L, O, D and "risk",
 were the lead's working papers for each round and are kept outside the repository. This form and the list of statements
-(`acceptance/F.6/statements.md`) hold every rule that was taken from them. A citation of one says where a reason was
+(`harness/F.6/statements.md`) hold every rule that was taken from them. A citation of one says where a reason was
 written down and gives no rule to look up.
+
+The acceptance tests that this file names, and their files, were taken out of the tree when the test was finished
+(`docs/orchestration/README.md`, section 4). They stand at commit `53c0ef2` under `acceptance/F.6/tool/`.
 
 ## A session and its lines
 

@@ -12,6 +12,10 @@ the rule is the one that `reckon.py` applies for that statement. Its source is t
 `reckon.py` named after the statement's number (`s001` to `s018`, and `s023`), with the
 functions that it calls.
 
+The acceptance tests that this file names, and their files, were taken out of the tree when the test was finished
+(`docs/orchestration/README.md`, section 4). They stand at commit `53c0ef2` under `acceptance/F.1/tool/`. The list of
+statements is `statements.md` beside this file.
+
 ## The command
 
     python3 harness/F.1/reckon.py <session folder> <results folder>

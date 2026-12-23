@@ -2,12 +2,12 @@
 
 > **The sittings of this test are over.** Round 5d, the last, was sat on 22 December 2026,
 > on the marks in blue. The results are the files named `sNNN.json` in this folder. The harness
-> stays as the record of what was sat and for the scripted run that the build's tests make, and
+> stays as the record of what was sat and for the scripted run that its tests made, and
 > nothing more is asked of you. The text below is kept as it was written for the sittings.
 
 The plans that the harness's form (`SESSION.md`) and its files name were the lead's working
 papers for each round and are kept outside the repository. The form and the list of statements
-(`acceptance/F.6/statements.md`) hold every rule that was taken from them, so a citation of a
+(`harness/F.6/statements.md`) hold every rule that was taken from them, so a citation of a
 plan says where a reason was written down and gives no rule to look up.
 
 This is a small application that is not part of the program. It finds out whether the map

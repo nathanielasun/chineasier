@@ -1,7 +1,7 @@
 # The acceptance tests
 
 Each unit of the build has a folder here, under the name the work list gives it:
-`acceptance/02.14/`, `acceptance/06.11a/`, `acceptance/00.a/`, `acceptance/F.1/`. The
+`acceptance/02.14/`, `acceptance/06.11a/`, `acceptance/00.a/`, `acceptance/F.2/`. The
 folder holds the unit's numbered list of statements and one test or more for each.
 `docs/orchestration/README.md`, called the outline here, says why the tests are kept
 apart from the code and who writes them (its section 4). This file is the home of how
