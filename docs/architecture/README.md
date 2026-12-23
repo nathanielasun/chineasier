@@ -635,17 +635,19 @@ Each architecture file names its fallback in case its test fails.
    - A named tile was found by the finger, with a route's ring round it, and chosen at
      the lift.
    - The owner set the rest before the family of the word under a resting finger lights.
-   - The web view's largest texture holds a page of the glyph atlas and it makes the
-     atlas's mipmaps, the drawing was there after sleep, and the reply that holds every
-     tile and thread arrived without a visible wait.
-   - The owner tried in use the trackpad's knock under a sliding finger, and kept it
-     (file 08 sections 4.8 and 7).
-   - Choosing a tile by a press, which the owner asked for during the test, was tried in
-     its last sitting and fell short of the nineteen in twenty that were asked. The owner
-     then decided that a light tap selects nothing and that a press forgives a slip.
-     Neither has been tried by hand, and a check made by hand tries them on the sheet as
-     built (file 08 section 8, step 4). In that sitting the owner also chose how a
-     selected tile looks.
+
+   It showed more besides. The web view's largest texture holds a page of the glyph
+   atlas and it makes the atlas's mipmaps, the drawing was there after sleep, and the
+   reply that holds every tile and thread arrived without a visible wait. The owner
+   tried in use the trackpad's knock under a sliding finger, and kept it (file 08
+   sections 4.8 and 7).
+
+   One thing it did not show. Choosing a tile by a press, which the owner asked for
+   during the test, was tried in its last sitting and fell short of the nineteen in
+   twenty that were asked. The owner then decided that a light tap selects nothing and
+   that a press forgives a slip. Neither has been tried by hand, and a check made by
+   hand tries them on the sheet as built (file 08 section 8, step 4). In that sitting
+   the owner also chose how a selected tile looks.
 
    The figures are in section 7 of file 08, and those that tell a press from a tap in
    section 7 of file 03.
