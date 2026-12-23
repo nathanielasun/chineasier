@@ -58,7 +58,11 @@ says that it does not; none of it was tried on this machine.
    Apple's page goes on with the pointer; that the **arrow keys** choose f1-harness in its
    list and that **Return** then forces it to quit comes only from other pages, and whether
    it asks you to confirm, and by which key, is not known.
-6. In the terminal, from the top folder of the repository, run the short command that
+6. In a terminal where `F1_CURSOR_TRAP` is `1`, the command of this step ends with status 87 and
+   gives nothing back, since in this harness the trap ends every process at its one function on
+   the pointer, this command among them. So unset the variable first, with
+   `unset F1_CURSOR_TRAP`.
+   In the terminal, from the top folder of the repository, run the short command that
    attaches and shows the pointer and ends:
 
        harness/F.1/app/target/debug/f1-restore
