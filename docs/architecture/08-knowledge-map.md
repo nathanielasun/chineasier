@@ -775,13 +775,14 @@ its gap, at a strength of `min(1, 2 × s)`, where `s` is the strength of the cha
 `read_px` (4.7). So they are in full from the middle of that range, which is the furthest
 distance at which a tile comes under the finger (4.8), and in full whether the word is met
 or not. The edge or the band inside its plate, and the squares behind its characters, are
-not drawn while it is selected. A selected tile that is also under the finger has the
-line round the blue plate. On a shown route a selected tile keeps its number and its
+not drawn while it is the blue plate. A selected tile that is also under the finger has
+the line round the blue plate. On a shown route a selected tile keeps its number and its
 ring, round the blue plate. Under the finger the line stands in the ring's place, as the
-table has it. The ring round an unmet character inside a selected word (4.12) is drawn in
-Blank. One selected tile is not the blue plate: the tile that was just tried, from the
-return to the learner's next touch or key (4.11). The owner chose the blue plate in
-hands-on test 6, twice, over a ring of Azurite inside the plate's edge.
+table has it. The ring round an unmet character inside a word whose tile is the blue
+plate (4.12) is drawn in Blank. One selected tile is not the blue plate: the tile that
+was just tried, from the return to the learner's next touch or key (4.11). The owner
+chose the blue plate in hands-on test 6, twice, over a ring of Azurite inside the plate's
+edge.
 
 - **Each state is told from every other at a glance**, and not by a thin outline alone. A
   tile with a value is the only plate in a colour of the scale, and a met tile with no
@@ -2123,10 +2124,11 @@ because `build` stops without it, and so is the hook of step 2 below, which is w
    at the middle of `read_px` and at the nearest. A tile of the route that is selected
    keeps its number and its ring, and one that is under the finger keeps its number and
    has the line and no ring. From `squares_px`, an unmet character of the route that has
-   no tile of its own is ringed inside its word, in Blank where that word is selected. A
-   region's key sets its concept. On a character that no ready word needs, or on a term
-   that is held back, the key leaves no destination set and no event in the record, and
-   the card shows the later mark. A sound on a route is ringed on the sounds sheet.
+   no tile of its own is ringed inside its word, in Blank where that word's tile is the
+   blue plate. A region's key sets its concept. On a character that no ready word needs,
+   or on a term that is held back, the key leaves no destination set and no event in the
+   record, and the card shows the later mark. A sound on a route is ringed on the sounds
+   sheet.
 9. **Starting over.** A hold shorter than `restart_hold_ms` records nothing. A full hold
    in the writing view on 好 records one `restart` naming `char:好` and its writing
    skills. The tile then has the lowest colour of the scale in the writing view, which
