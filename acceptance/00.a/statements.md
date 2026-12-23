@@ -96,3 +96,36 @@
    - test
 48. **A test that skips itself for a file under `data/` fails, unless the gate is told with `--no-data` that nothing was fetched and the file is not there: then it is owed.**
    - test
+49. **Nothing that git is told to ignore is tracked.** A file that an ignore rule names and
+    that git tracks all the same, as one added with `git add --force` would be, fails the
+    check `kept out`, wherever it lies and whichever `.gitignore` names it
+    (`git ls-files -ci --exclude-standard` lists such files). `kept_out.check(root)` gives
+    one failure to each: its path is the file's, from the top of the tree, its line is 0,
+    and its message says that git is told to ignore the file. A file under `data/` keeps
+    the one line that the check of `data/` gives it, and gets no second one.
+   - test
+50. **What a failing test printed is kept.** When a unit's tests fail in a runner, all that
+    the runner printed, on standard output and on standard error, is written to
+    `target/gate/<unit>-<runner>.log`, as `target/gate/00.b-rust.log`, in place of what an
+    earlier run left there. Each failure that this run of the folder gives names the file
+    in its message, by that path: the line of a failing test, the line of a folder that
+    could not be run, and the line of a slow test that failed in this run. The file holds
+    the message of each failing test as well, also where the runner as it is called today
+    does not print it, as under `tool/` and under `web/`. What the gate writes under
+    `target/gate/` is no change in git's eyes, also in a tree whose `.gitignore` does not
+    name `target/`.
+   - test
+51. **The gate says how long each part took.** A run that gives a verdict, status 0 or 1,
+    writes `target/gate/times.json`, in place of an earlier one: an object with
+    `"self-test"`, the seconds of the gate's own trials; `"checks"`, the seconds of each
+    of `documents`, `work list`, `roles`, `rust`, `web`, `pipeline`, `speech`, `seams`,
+    `licences`, `kept out`, `network` and `english`, the four languages each for its own
+    commands, though they are run at once; and `"tests"`, for each unit that had a folder
+    of tests run, an object with the seconds of each runner that ran, as
+    `{"00.b": {"rust": 41.2}}`. Seconds are numbers. With the flag `--times` the same is
+    printed on standard error, at a terminal or not, one line to each:
+    `gate: time: <name>: <seconds>`, where the name is `self-test`, a check's, or a unit
+    and a runner with a space between, as `00.b rust`, and the seconds have a decimal
+    point. Standard output is the same with the flag and without it, and without the flag
+    nothing more is said on standard error. Here too git sees no change.
+   - test
