@@ -1057,13 +1057,15 @@ down to its click with the finger on it.
   that point, with one exception, which follows a slip (below). Over the paper between
   tiles the line stays on the tile it was last on in that touch. A touch that begins on
   paper has no tile under it until it reaches one, and until then the line is on no tile:
-  it has left the tile that an earlier touch left it on. A lift leaves the line where it
-  was. So does a movement of the view under a finger that stays still, by a key or by the
-  glide of 4.7: the tile and its line move together, and the finger's next point puts the
-  line under the finger. Each sheet keeps its own line. Two things take the line back to
-  a tile it was round before: a second finger (above), and a slip as the pad goes down
-  (below). One thing puts it on a tile with no touch at all: the return from an attempt,
-  which leaves the line on the tile that was tried (4.11).
+  it has left the tile that an earlier touch left it on. That is the owner's decision: a
+  touch on paper clears the sheet of a card and of the families that a rest lit, with no
+  key. A lift leaves the line where it was. So does a movement of the view under a finger
+  that stays still, by a key or by the glide of 4.7: the tile and its line move together,
+  and the finger's next point puts the line under the finger. Each sheet keeps its own
+  line. Two things take the line back to a tile it was round before: a second finger
+  (above), and a slip as the pad goes down (below). One thing puts it on a tile with no
+  touch at all: the return from an attempt, which leaves the line on the tile that was
+  tried (4.11).
 - **Of what the hand does, only a press selects.** Apart from the hand, an arrow key moves
   the selection (below), search selects the tile it finds (4.14), and the item that was
   tried is selected on the return from an attempt. File 03's layer reports a press with a
