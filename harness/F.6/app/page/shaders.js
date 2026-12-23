@@ -312,12 +312,12 @@ void main() {
  * (round 5b): the line round the selected tile (4.15 item 12), whose inner edge is 0.07 units
  * outside the plate and which is `clamp(0.11 p, 3, 6)` px wide, and the ring of a route's tile (item
  * 11), which the named tile is shown by, 0.11 units outside the plate and `clamp(0.045 p, 1.5, 3)` px
- * wide (file 08 section 4.6); and round 5c's heavier ring, at the same distance and 3 px wide at every
- * size (`clamp(0 p, 3, 3)`). `uBox` is the tile's block (i, j, w) and 1 where the line is drawn; `uLine`
- * the distance of the line's inner edge outside the plate, in units, and the width's `clamp(k p, least,
- * most)` as (k, least, most). The plate stands 0.3 units inside its block with corners of radius 0.2
- * units, and the line follows it at its distance, so that its corners are rounded by that much more.
- * The one instance reads no data of its own.
+ * wide (file 08 section 4.6's ring when rounds 5b and 5c were built); and round 5c's heavier ring, at
+ * the same distance and 3 px wide at every size (`clamp(0 p, 3, 3)`). `uBox` is the tile's block (i, j,
+ * w) and 1 where the line is drawn; `uLine` the distance of the line's inner edge outside the plate, in
+ * units, and the width's `clamp(k p, least, most)` as (k, least, most). The plate stands 0.3 units
+ * inside its block with corners of radius 0.2 units, and the line follows it at its distance, so that
+ * its corners are rounded by that much more. The one instance reads no data of its own.
  *
  * Round 5d's blue ring, the mark R, is drawn by the same shaders inside the plate: its `uLine` is
  * `[−w/p, 0, w, w]` for a ring w px wide (`Scene.aimPickRing`), so that the line lies from w px within the

@@ -4,7 +4,7 @@
 //! characters and its rule for the words of each later build are the mock's (the plan of round
 //! five, section 6), so that `day` and `mid` are the trial's own sheets.
 //!
-//! - **The first day** is the mock's fourteen lists of common words, one for each region of the
+//! - **The first day** is the mock's thirteen lists of common words, one for each region of the
 //!   top level, patterns among them in the grammar region: 667 words and patterns. A part of a
 //!   list after a bar is a group under an ancestor of its own, which the placement makes a
 //!   sub-region where it has words enough. In the grammar region a slash marks a pattern and
