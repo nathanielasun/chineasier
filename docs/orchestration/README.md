@@ -194,9 +194,9 @@ commit of its own on the stage's branch. The signature is the beginning of the l
 unit's interface, and that unit's test writer finds it there.
 
 **Joined, and done.** A unit is **joined** when its Join phase has passed, and later
-units can then be built on it. A feasibility test that is finished counts as joined
-(above). It is **done** when it is joined and nothing of its own is owed. A stage's pull
-request lists what is still owed.
+units can then be built on it. It is **done** when it is joined and nothing of its own is
+owed. A stage's pull request lists what is still owed. A feasibility test that is finished
+counts as joined (above).
 
 **A failure after the join.** The gate can fail for a unit that is already joined: when a
 later unit is joined, when the slow part is run, or when the sweep at the end of a stage
