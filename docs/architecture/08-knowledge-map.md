@@ -1261,8 +1261,13 @@ common:
 **The card** is a small piece of paper beside a tile, laid over the sheet. A rest brings
 the card of the tile under the finger, and section 4.8 says when that card comes and when
 it closes. The later mark that answers a key which could not act (4.11, 4.12) is shown on
-the card of the selected item. How that card comes and goes where the selected item has
-no card open is on the README's list for the build.
+the card of the selected item. Where that item has no card open, a card comes for the mark
+alone. That is so where the item was selected with no rest, by a press, a key, search or
+the return from an attempt, and where it is not the one under the finger. The card stands
+beside the selected tile or region, or at the nearest edge of the stage where that is off
+the stage. It has no picture and no English on it, so it is no look. Escape closes it, and
+so does a change of the selection. The line's leaving the tile does not, as it would a
+card that a rest brought. That is the owner's decision.
 
 | The item | Its card shows |
 |---|---|
