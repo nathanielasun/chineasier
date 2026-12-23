@@ -198,7 +198,12 @@ impl Player {
             "kill_stroke" => self.kill_stroke(),
             "brush" => self.brush(detail),
             "quit" => {
-                on_main(session::close);
+                // The rehearsal's own end, with 0, cannot hang (SESSION.md, "An end that cannot
+                // hang"): begun before the application is asked to end. Where another end has
+                // begun already, it is left to that end.
+                if super::begin_end(0) {
+                    on_main(session::close);
+                }
             }
             other => {
                 eprintln!("f1-harness: the rehearsal's player has nothing to play for the wait `{other}`");

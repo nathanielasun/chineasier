@@ -11,6 +11,7 @@
 //! `run::set(Run::Rehearsal)`. Every accessor below gives nothing where that value was never
 //! made, so that a start with `--hold-the-pointer` can reach none of it.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Sender};
 use std::sync::{Mutex, MutexGuard, OnceLock};
 use std::time::Duration;
@@ -24,9 +25,22 @@ use crate::{durations, fields, log, mode, run};
 mod player;
 
 /// The status of a rehearsal whose part did not come to its end within its time in the table
-/// (SESSION.md, "The statuses"): not 0, and none of the others a start gives (2 refused, 75 the
-/// lock held, 87 the function on the cursor reached, a signal's for a planned kill).
+/// (SESSION.md, "The statuses"): not 0, and none of the others a start gives (2 refused, 5 the
+/// window refused, 75 the lock held, 87 the function on the cursor reached, a signal's for a
+/// planned kill).
 pub const PART_LATE_STATUS: i32 = 4;
+
+/// The status of a rehearsal whose window could not be kept aside (SESSION.md, "A rehearsal's
+/// window stands aside", "A window refused"): it ends rather than cover the screen (`aside.rs`).
+pub const WINDOW_REFUSED_STATUS: i32 = 5;
+
+/// How long after one of a rehearsal's three ends has begun the process ends itself, where it has
+/// not ended by then (SESSION.md, "An end that cannot hang").
+const END_GRACE: Duration = Duration::from_secs(5);
+
+/// Taken by the first of a rehearsal's three ends to begin: its own end with 0, a late part with 4,
+/// a refused window with 5 ([`begin_end`]). Another end that comes later leaves the end to it.
+static END_BEGUN: AtomicBool = AtomicBool::new(false);
 
 /// The private device that a rehearsal's reader reads in place of the framework's: made up, in
 /// the framework's own unknown unit (SESSION.md, `device`). No framework is opened in a
@@ -147,7 +161,8 @@ pub fn at_exit() {
 
 /// Ends the rehearsal where a part has not come to its end within its time in the table: the
 /// part is the one the page last set, and the screens between parts count as part 0. The end is
-/// a session's own: write mode left, the reader stopped, the watcher told, the log flushed.
+/// a session's own: write mode left, the reader stopped, the watcher told, the log flushed
+/// ([`end`]), and it cannot hang ([`begin_end`]).
 fn watch_the_parts() {
     let _ = std::thread::Builder::new().name("f1-rehearsal-parts".into()).spawn(|| {
         let mut current = log::part().0;
@@ -167,19 +182,54 @@ fn watch_the_parts() {
             if spent <= limit {
                 continue;
             }
+            // Begun before this end says or does anything else, so that it cannot hang; where
+            // another end has begun already, it is left to that end.
+            if !begin_end(PART_LATE_STATUS) {
+                return;
+            }
             eprintln!(
                 "f1-harness: the rehearsal ends: part {part} (at `{tag}`) did not come to its end within {:.0} seconds, its time in the table",
                 limit / 1000.0
             );
             log::put("event", fields! {"name" => "rehearsal_part_late", "spent_ms" => spent, "limit_ms" => limit});
-            mode::leave("rehearsal_part_late", false);
-            crate::reader::switch(false);
-            at_exit();
-            crate::watcher::bye();
-            log::flush();
-            std::process::exit(PART_LATE_STATUS);
+            end("rehearsal_part_late", PART_LATE_STATUS);
         }
     });
+}
+
+/// Begins one of a rehearsal's three ends (SESSION.md, "An end that cannot hang"): before that end
+/// says or does anything else, a thread is started that ends the process with `status`
+/// [`END_GRACE`] later, writing nothing and running no handler of the process's end, where the
+/// process has not ended by then, so that a main thread that does not answer, or a standard output
+/// or error that is blocked, cannot leave the window on the screen and the lock held. True for the
+/// first end to begin; false, starting nothing, where another has begun already. Its callers are a
+/// rehearsal's alone: the parts' clock here, the player's end (`player.rs`) and the refused window
+/// (`aside.rs`); and where the rehearsal's value was never made, it begins nothing.
+#[must_use]
+pub fn begin_end(status: i32) -> bool {
+    if get().is_none() || END_BEGUN.swap(true, Ordering::SeqCst) {
+        return false;
+    }
+    let _ = std::thread::Builder::new().name("f1-rehearsal-end".into()).spawn(move || {
+        std::thread::sleep(END_GRACE);
+        // SAFETY: `_exit` ends the process at once and returns to nothing; it runs no code of this
+        // process. The session's lock, a lock on an open file, goes with the process, and the
+        // window with it.
+        unsafe { libc::_exit(status) }
+    });
+    true
+}
+
+/// The end of a late part or of a refused window, once it has begun ([`begin_end`]): write mode
+/// left with `cause`, the reader switched off, the made-up cursor's line written, the watcher told,
+/// the log flushed, and the process ended with `status`. It writes nothing to standard output.
+pub fn end(cause: &str, status: i32) -> ! {
+    mode::leave(cause, false);
+    crate::reader::switch(false);
+    at_exit();
+    crate::watcher::bye();
+    log::flush();
+    std::process::exit(status);
 }
 
 /// Runs a rehearsal, of every part or of the parts named (`--parts`). Never returns.
