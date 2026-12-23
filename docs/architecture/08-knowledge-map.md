@@ -2068,8 +2068,9 @@ because `build` stops without it, and so is the hook of step 2 below, which is w
      from the detail view are cuts, and no glide follows them (4.12, 4.14).
    - On the sounds sheet a selected cell is kept in place, or brought to the centre, as a
      tile is, and with none selected the cell under the finger is kept in place where its
-     middle is on the stage. Further out a region counts by the middle of its mark,
-     selected or under the finger, and one whose mark has gone counts as none.
+     middle is on the stage. On the meanings sheet, further out than a touch finds a
+     tile, a region counts by the middle of its mark, selected or under the finger, and
+     one whose mark has gone counts as none.
    - With nothing selected, "go on", "hear", "show more" and the destination key do
      nothing, though a tile is under the finger and its card is open.
    - Escape closes the topmost of the key card, the bar, the detail view and a card,
