@@ -174,10 +174,11 @@ checks of it are over and its results are written into the text. Its acceptance 
 then leave the tree, and the gate runs nothing of it. Its list of statements moves into
 its harness's folder, as `harness/<unit>/statements.md`. The files of its results stay
 where they were written, each naming the commit it was made on. Its line leaves
-`acceptance/joined.tsv`, and it counts as joined for the units that need it. Its harness
-stays in the tree as a reference until the units that build its matter again are joined,
-and is removed then: for `F.1` the writing pad's capture (stage 4), for `F.6` the map
-(stage 5). The owner's decision.
+`acceptance/joined.tsv`, and it counts as joined for the units that need it. Its
+harness's code stays in the tree as a reference until the units that build its matter
+again are joined, and is removed then; the list and the results stay. Those units are,
+for `F.1`, the writing pad's (stage 4; its capture layer, `03.1`, comes at stage 3) and,
+for `F.6`, the map's (stage 5). The owner's decision.
 
 **A unit that waits.** A step can ask for more than can be tried when its unit is built.
 `learner rescore` of file 02 belongs to stage 2 and runs every scorer again, and the
