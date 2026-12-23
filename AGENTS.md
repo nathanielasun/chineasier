@@ -4,8 +4,9 @@ These apply to every author, person or model.
 
 ## The architecture documents (`docs/architecture/`)
 
-1. **`main` holds the accepted text.** Never commit to `main` directly. A file counts as
-   accepted only when its text is on `main`.
+1. **`main` holds the accepted text.** Never commit to `main` directly: a change reaches
+   it only as a branch that the owner has reviewed. A file counts as accepted only when
+   its text is on `main`.
 2. **Every change is a branch of small commits.** Branch from the branch under review
    (today `architecture/baseline`; once that is merged, from `main`) and name the
    branch `architecture/<short-topic>`. One case goes elsewhere. While the program is
