@@ -949,8 +949,8 @@ has shown how much one builder holds.
 
 ### `08.4` The hand
 
-- reads: 08: 3.2, 3.4, 4.1, 4.3, 4.5, 4.6, 4.7, 4.8, 4.15, 4.16, 4.18, 6, 7; 02: 3.2; 03:
-  3.1, 4.1, 4.2; 07: 4.1, 4.2, 4.20
+- reads: 08: 2.3, 3.2, 3.4, 4.1, 4.3, 4.5, 4.6, 4.7, 4.8, 4.15, 4.16, 4.18, 6, 7; 02: 3.2;
+  03: 3.1, 4.1, 4.2; 07: 4.1, 4.2, 4.20
 - builds: `map_enter`, `map_leave`
 - calls: 02: `learner_preference_get`, `learner_preference_set`; 03: `pad_enter`,
   `pad_leave`, `pad_stream`, `pad_knock`
