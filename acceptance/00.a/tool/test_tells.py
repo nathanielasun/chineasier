@@ -351,22 +351,31 @@ TIMES = "target/gate/times.json"
 NAMED = {"documents", "licences", "rust", "web", "pipeline", "speech"}
 
 # The four languages have a command each that only sleeps, so that each has a time of its own.
-# The self-test and the check of licences sleep as well.
-SLEEPS = (
-    "import sys, time\n"
-    "import importlib\n"
-    "importlib.reload(toolchain)\n"
-    "toolchain.ready = lambda root: None\n"
-    "for _name in ('check_unread', 'check_skipped', 'check_settings'):\n"
-    "    setattr(toolchain, _name, lambda *a, **k: [])\n"
-    "_seconds = {'rust': 0.2, 'web': 2.0, 'pipeline': 0.2, 'speech': 0.2}\n"
-    "toolchain.commands = lambda: [\n"
-    "    toolchain.Command(name, (sys.executable, '-c', f'import time; time.sleep({seconds})'), '')\n"
-    "    for name, seconds in _seconds.items()\n"
-    "]\n"
-    "selftest.run = lambda: time.sleep(0.6) or []\n"
-    "licences.check = lambda *a, **k: time.sleep(0.6) or []\n"
-)
+# The self-test and the check of licences sleep as well. These seconds are for the runs whose
+# figures a test reads. Every later run of the gate runs these tests, so the other runs have
+# the same parts and do not sleep.
+SLEEPING = {"self-test": 0.6, "licences": 0.1, "rust": 0.1, "web": 0.9, "pipeline": 0.1, "speech": 0.1}
+QUICK = dict.fromkeys(SLEEPING, 0.0)
+
+
+def sleeping(seconds: dict[str, float]) -> str:
+    """The patches that put these parts in the gate's place, each sleeping its seconds."""
+    languages = {name: seconds[name] for name in ("rust", "web", "pipeline", "speech")}
+    return (
+        "import sys, time\n"
+        "import importlib\n"
+        "importlib.reload(toolchain)\n"
+        "toolchain.ready = lambda root: None\n"
+        "for _name in ('check_unread', 'check_skipped', 'check_settings'):\n"
+        "    setattr(toolchain, _name, lambda *a, **k: [])\n"
+        "toolchain.commands = lambda: [\n"
+        "    toolchain.Command(name, (sys.executable, '-c', f'import time; time.sleep({seconds})'), '')\n"
+        f"    for name, seconds in {languages!r}.items()\n"
+        "]\n"
+        f"selftest.run = lambda: time.sleep({seconds['self-test']}) or []\n"
+        f"licences.check = lambda *a, **k: time.sleep({seconds['licences']}) or []\n"
+    )
+
 
 TOLD = re.compile(r"^gate: time: (.+): (\d+\.\d+)$", re.M)
 
@@ -377,18 +386,18 @@ class Times(Runs):
         return self.tree(
             ["test", "test"],
             {
-                "tool/test_made.py": a_tool_test("time.sleep(1.0)\n" + word),
+                "tool/test_made.py": a_tool_test("time.sleep(0.1)\n" + word),
                 "speech/test_made.py": pytest_test("pass", "test_s002_tried"),
             },
         )
 
-    def plain(self, made: tuple[Path, str], *arguments: str):
+    def plain(self, made: tuple[Path, str], *arguments: str, seconds: dict[str, float] = QUICK):
         """The gate with the sleeping commands, its standard output as it is."""
         folder, commit = made
         env = dict(os.environ)
         env["PATH"] = f"{folder.parent / 'bin'}{os.pathsep}{env['PATH']}"
         words = [*arguments, "--tests", f"F.9={commit}"]
-        return gate_patched(folder, words, env=env, patches=ONLY_THE_TESTS + SLEEPS)
+        return gate_patched(folder, words, env=env, patches=ONLY_THE_TESTS + sleeping(seconds))
 
     def times(self, folder: Path) -> dict:
         self.assertTrue((folder / TIMES).is_file(), f"`{TIMES}` was not written")
@@ -404,20 +413,22 @@ class Times(Runs):
 
     def test_s051_a_file_holds_the_seconds_of_each_part(self) -> None:
         made = self.made()
-        done = self.plain(made)
+        done = self.plain(made, seconds=SLEEPING)
         self.assertEqual(0, done.returncode, said(done))
         self.assertEqual("", done.stdout, "something was printed to standard output")
         self.assertEqual("", done.stderr, "without --times nothing is said where there is no terminal")
         times = self.times(made[0])
         self.assert_shape(times)
-        self.assertGreaterEqual(times["self-test"], 0.5)
-        self.assertGreaterEqual(times["checks"]["licences"], 0.5)
-        self.assertLess(times["checks"]["documents"], 0.5)
-        self.assertGreaterEqual(times["checks"]["web"], 1.9)
+        # Each lower bound rests on a sleep, so it holds however loaded the machine is. Each
+        # comparison is between a part that sleeps at least 0.6 s longer and one that does not.
+        self.assertGreaterEqual(times["self-test"], 0.55)
+        self.assertGreaterEqual(times["checks"]["licences"], 0.09)
+        self.assertLess(times["checks"]["documents"], times["self-test"], f"documents has not a time of its own: {times}")
+        self.assertGreaterEqual(times["checks"]["web"], 0.85)
         for name in ("rust", "pipeline", "speech"):
-            self.assertGreaterEqual(times["checks"][name], 0.15, f"{times}")
+            self.assertGreaterEqual(times["checks"][name], 0.09, f"{times}")
             self.assertLess(times["checks"][name], times["checks"]["web"], f"{name} has not a time of its own: {times}")
-        self.assertGreaterEqual(times["tests"]["F.9"]["tool"], 0.9)
+        self.assertGreaterEqual(times["tests"]["F.9"]["tool"], 0.09)
         status = run(["git", "status", "--porcelain", "--untracked-files=all"], cwd=made[0])
         self.assertEqual("", status.stdout, "git sees what the gate wrote")
 
@@ -431,7 +442,7 @@ class Times(Runs):
     def test_s051_the_flag_times_prints_the_same_on_standard_error(self) -> None:
         made = self.made(failing=True)
         without = self.plain(made)
-        done = self.plain(made, "--times")
+        done = self.plain(made, "--times", seconds=SLEEPING)
         self.assertEqual(1, done.returncode, said(done))
         self.assertEqual(without.stdout, done.stdout, "standard output differs with --times")
         times = self.times(made[0])
