@@ -979,10 +979,12 @@ furthest and a nearest view and an opening of its own (4.5).
   count gave fewer: 3,598 tiles at 7 px. Those were the sizes the trial tried. The most
   characters are on the stage at the size where they begin, the lower end of `read_px`.
   Just nearer than that, at 5.303 px to a unit on the stage of 1,083.5 by 656.5 px, the
-  most that touched the stage in hands-on test 6 was 3,625 tiles with their 7,736
-  characters, on a made-up sheet of 60,000 tiles. Section 4.15 holds the renderer to both
-  loads, every plate further out and every tile the stage touches nearer, and to no
-  figure of a trial.
+  most that touched the stage in a run of hands-on test 6 played by script was 3,625
+  tiles with their 7,736 characters, on a made-up sheet of 60,000 tiles. Under the
+  owner's two fingers, which slid that sheet from the same size and pinched a little, as
+  many as 3,962 tiles touched the stage, and as many as 8,140 characters. Section 4.15
+  holds the renderer to both loads, every plate further out and every tile the stage
+  touches nearer, and to no figure of a trial.
 - **Pinching and the keys** change the distance. The distance has no fixed stops: `p` may
   be any number from the furthest view to the nearest. A pinch changes it as the fingers
   move, and a key by one step for each press (4.8). A change of distance by either keeps
