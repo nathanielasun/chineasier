@@ -860,8 +860,8 @@ edge.
   program would teach next. Where no loop is on offer, no tile is on the frontier.
 - **After an attempt** the plate's colour moves from the colour it had to the colour it
   has, as file 00 section 12 requires. With reduced motion it changes at once. The tile
-  comes back selected, and 4.11 says how it is drawn then, so that the blue plate does
-  not hide the move.
+  comes back selected. So that the blue plate does not hide the move, it is drawn then
+  as 4.11 says.
 
 **The view** decides which value colours a tile: `reading`, `writing`, `oral` or
 `combined`, which are the views of `learner_confidence_map`. The band beneath the stage
