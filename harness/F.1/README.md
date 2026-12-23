@@ -391,6 +391,10 @@ itself is in `data/harness/F.1/session-1/`. Git ignores both folders: the record
 traces of your hand and stays on this machine. Tell the lead that the session is done; the
 lead reads the results and decides what goes into the repository.
 
+The results folder given to the reckoning is never `harness/F.1/` itself, which holds the results
+of several sittings and from which the reckoning, before it writes, would remove every result of
+statements 1 to 18 and 23; the lead copies a result over from the folder of a reckoning.
+
 ## If something is not as described
 
 - **The start says that another session is running.** One lock serves every copy of the
