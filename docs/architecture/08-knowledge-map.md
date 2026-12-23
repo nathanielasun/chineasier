@@ -1371,12 +1371,12 @@ opening it is a look.
   left it there. Its plate is not yet the blue plate of 4.6: it is drawn in its own
   colours, and its colour moves from the one it had to the one it has, so that the move
   is seen. At the learner's next touch, the first finger of a pinch included, or at the
-  next key, the tile becomes the blue plate, as any selected tile is. What stands for
-  that touch where the pointer is in use is on the README's list for the build. With
-  reduced motion the colour changes at once, and the plate still waits for that touch or
-  key. Indirect evidence may have changed other tiles, which change at once. A run that
-  is left with Escape comes back the same way (file 07). That the tile waits so before it
-  turns blue is the owner's decision.
+  next key, the wait ends, and the tile, where it is still selected, is the blue plate,
+  as any selected tile is. What stands for that touch where the pointer is in use is on
+  the README's list for the build. With reduced motion the colour changes at once, and
+  the plate still waits for that touch or key. Indirect evidence may have changed other
+  tiles, which change at once. A run that is left with Escape comes back the same way
+  (file 07). That the tile waits so before it turns blue is the owner's decision.
 - **After a wrong answer on an unmet item** the map shows the route to it, from
   `learner_route`, drawn as a destination's is until the selection changes. Nothing is
   set by this. The destination key sets it.
