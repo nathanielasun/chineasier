@@ -140,7 +140,7 @@ and `y` run from 0 to 1 from the lower left corner of the pad on both paths.
 | `keyhit` | a key pressed in part 9: `key` (the physical code that was pressed, `Escape` for the last), `layout`, `code` (the physical code the page reported, an empty string if none) |
 | `choice` | `target`, `chosen` (an empty string for a choice withdrawn or cancelled), `cancelled` (0 or 1), `first_on_target` (0 or 1), `t_first_ms`, `t_lift_ms`, and where they apply `crossed` (words the light crossed), `slid` (0 or 1), `off_tiles` (distance in tiles from where the finger landed to the target), `lift_rx_minus_shown_ms` (the `rx` of the touch that ended the choice less the `rx` at which the page reported the target shown: the time of `t_lift_ms` on the application's clock alone); and, in parts 11 to 13 and in part 15, six positions **in mm on the pad from its lower left corner** (so no device size is needed to read them): `target_x_mm`, `target_y_mm` (the centre of the target's place), `first_x_mm`, `first_y_mm` (the point of the first touch) and `lift_x_mm`, `lift_y_mm` (the point of the lift; a choice cancelled has none) |
 | `layout` | numbers that the page knows: any of `row_height_pt`, `char_height_pt`, `span_height_pt` (part 12: the height of the box of the paragraph's first word on the screen, where `char_height_pt` is the size of the face), `word_width_mm`, `tile_side_mm`, `tile_side_pt` (part 13: the tile's side on the screen, as `tile_side_mm` is its side on the pad), `stage_width_pt`, `stage_height_pt` (part 19 writes these two as parts 11 to 13 do, when it fixes the stage, N4; nothing reads them), and for part 12 `face` (a name, the face the page set the paragraph in) |
-| `event` | `name`, and the fields of the name: `palm_arrives` (`arriving` and `touching`: the `identifier`s of the contact that came into a touching state and of the contact that was touching when it did; optionally `stroke`, the `stroke` of the arriving contact's lines. The application writes it in the slow stroke of part 5 alone, and only when the contact that was already touching has travelled at least 4 mm in the 200 ms before the other came into touch (Y1: at 2 mm a resting heel's own jitter passed the bar a third of the time), so that the finger's own landing beside a resting heel, which has not travelled, is no arrival (X2); and not again within 300 ms); `early_touch` (`stroke`, in parts 11 to 13 and in part 15, whose ring is chosen in the same way (Y5): a touch that is no choice because it was too soon, which is one of two: a finger that was already down when the application was told that the target is shown, or one that began less than 300 ms after that report. Both get no light and make no choice, and the page shows under the stage of parts 11 to 13 alone, while that finger stays down, `Too soon. Lift and touch again.` (X6; in part 15 the event is written and nothing is shown); its `tag` is the block's); `pointer_sighted` (`asking`: a string naming what the page was asking when the owner pressed the sight key, `V`; the key costs nothing and is read while the pad is held in parts 6, 15 and 16); `will_sleep` and `did_wake` (`wall_ms`: the wall clock in milliseconds since the epoch, which goes on in sleep where `rx` stops); `window_key`, `window_full_screen` and `app_active` (each with `on`, 1 or 0: the window gained or lost the keyboard, entered or left full screen, the application came in front or went behind; written whether or not the pad is held; the reckoning reads none of them); `write_mode_began` (`trial`, 1 for the trial's hold and 0 for another; `cx`, `cy`, the middle of the native view, where the pointer is parked, in points from the top left of the main display; `first_responder`, as on `nativekey`; and `before_x`, `before_y` and `after_x`, `after_y`, the pointer read before the switch turned and after it, each pair absent where it could not be read); `write_mode_ended` (`asked` 0 or 1, `cause`, and `trial`, 1 where the hold that ended was the trial's and 0 for another; the line written on a panic or a signal has no `trial`); `reparked` (`why`, `moved` or `resized`, the window's change; `cx`, `cy`, the new middle of the native view; and optionally `error`: the pointer parked again, while the pad is held, after the window moved or changed its size; statement 16 says what it reads of it); `reader_started` and `reader_stopped` (`status`, the number that the framework's `MTDeviceStart` or `MTDeviceStop` gave; in a rehearsal, which starts nothing of the framework, `status` 0 and `played` 1: the reader of the private framework switched on or off by the page, or off as the application ends); `attached_at_start` (`result`, in the words the application prints it, the answer to the attach of the cursor that every start makes); `watcher_started` (`pid`, the watcher's process number, once the application has started it) and `watcher_ready` (no field: the watcher has said that it listens, and until then write mode is refused); `sleep_asked` (no field: the key S of part 17, written before the application asks the machine to sleep); `watcher_helped` (`worked` 0 or 1); `crash_unplanned`; `reader_ended` (`cause`: `no_device` or `checks_failed`, for the reader of the private framework switching itself off; with `checks_failed` also `check`, a sentence saying which check failed, and `count`, `cb_time`, `cb_frame` and `raw` of the scan that failed it, as a `rawscan` line has them); `planned_kill` (`tag`: the run of part 18, written by the application for a planned kill of part 18 before it sends itself the signal; the reckoning reads nothing of it) |
+| `event` | `name`, and the fields of the name: `palm_arrives` (`arriving` and `touching`: the `identifier`s of the contact that came into a touching state and of the contact that was touching when it did; optionally `stroke`, the `stroke` of the arriving contact's lines. The application writes it in the slow stroke of part 5 alone, and only when the contact that was already touching has travelled at least 4 mm in the 200 ms before the other came into touch (Y1: at 2 mm a resting heel's own jitter passed the bar a third of the time), so that the finger's own landing beside a resting heel, which has not travelled, is no arrival (X2); and not again within 300 ms); `early_touch` (`stroke`, in parts 11 to 13 and in part 15, whose ring is chosen in the same way (Y5): a touch that is no choice because it was too soon, which is one of two: a finger that was already down when the application was told that the target is shown, or one that began less than 300 ms after that report. Both get no light and make no choice, and the page shows under the stage of parts 11 to 13 alone, while that finger stays down, `Too soon. Lift and touch again.` (X6; in part 15 the event is written and nothing is shown); its `tag` is the block's); `pointer_sighted` (`asking`: a string naming what the page was asking when the owner pressed the sight key, `V`; the key costs nothing and is read while the pad is held in parts 6, 15 and 16); `will_sleep` and `did_wake` (`wall_ms`: the wall clock in milliseconds since the epoch, which goes on in sleep where `rx` stops); `window_key`, `window_full_screen` and `app_active` (each with `on`, 1 or 0: the window gained or lost the keyboard, entered or left full screen, the application came in front or went behind; written whether or not the pad is held; the reckoning reads none of them); `write_mode_began` (`trial`, 1 for the trial's hold and 0 for another; `cx`, `cy`, the middle of the native view, where the pointer is parked, in points from the top left of the main display; `first_responder`, as on `nativekey`; and `before_x`, `before_y` and `after_x`, `after_y`, the pointer read before the switch turned and after it, each pair absent where it could not be read); `write_mode_ended` (`asked` 0 or 1, `cause`, and `trial`, 1 where the hold that ended was the trial's and 0 for another; the line written on a panic or a signal has no `trial`); `reparked` (`why`, `moved` or `resized`, the window's change; `cx`, `cy`, the new middle of the native view; and optionally `error`: the pointer parked again, while the pad is held, after the window moved or changed its size, and in a rehearsal also for the played key `M`, the last section; statement 16 says what it reads of it); `reader_started` and `reader_stopped` (`status`, the number that the framework's `MTDeviceStart` or `MTDeviceStop` gave; in a rehearsal, which starts nothing of the framework, `status` 0 and `played` 1: the reader of the private framework switched on or off by the page, or off as the application ends); `attached_at_start` (`result`, in the words the application prints it, the answer to the attach of the cursor that every start makes); `watcher_started` (`pid`, the watcher's process number, once the application has started it) and `watcher_ready` (no field: the watcher has said that it listens, and until then write mode is refused); `sleep_asked` (no field: the key S of part 17, written before the application asks the machine to sleep); `watcher_helped` (`worked` 0 or 1); `crash_unplanned`; `reader_ended` (`cause`: `no_device` or `checks_failed`, for the reader of the private framework switching itself off; with `checks_failed` also `check`, a sentence saying which check failed, and `count`, `cb_time`, `cb_frame` and `raw` of the scan that failed it, as a `rawscan` line has them); `planned_kill` (`tag`: the run of part 18, written by the application for a planned kill of part 18 before it sends itself the signal; the reckoning reads nothing of it) |
 | `mark` | `name`: `start` (a part begun from its beginning, not one taken up again where it stood), or `begin`, `end` of a part that is timed |
 | `rawscan` | one scan of the private framework, written after the reader has switched itself off on a failed check and goes on in a raw-only way for the rest of that start of the reader, with no field read: `count` (the callback's count of contacts), `cb_time`, `cb_frame` (the callback's time and frame as given) and `raw` (the bytes as given, hexadecimal, `count` times 192 digits) |
 | `nativekey` | a key as the application's own key events give it, written for every key-down, whatever the page hears: `code` (the physical code, such as `KeyT`), `repeat` (0 for the first press, 1 for an auto-repeat), `shift` (0 or 1), `first_responder` (the type name of the window's first responder when the key came: one that holds `WryWebView` is the web view, which is where the page hears keys, and one that holds `TaoWindow` is the window itself, which gives the page none) and `t`, the event's own time. A key pressed with Command reached the monitor twice in the second sitting, as two lines of one `t`, both with `repeat` 0 (Command-Q, the only such key pressed there) |
@@ -150,7 +150,7 @@ and `y` run from 0 to 1 from the lower left corner of the pad on both paths.
 | `light` | the page painted a light on a place in a part that chooses by touch: `place` (its name) and `frame` (the time of the frame that painted it, on the application's clock), so that a later reader knows a light was on the screen |
 | `cursor` | a call on the cursor and what it gave: `call` (`park`, `detach`, `attach`, `hide` or `show`), `result` (`ok`, or the words of the refusal), and for `park` the point, `x` and `y`. The application writes one for every call it makes, in a session |
 | `done` | a part came to its end: `part`, and `tag` (the tag in force). The page writes it once, when the part's run is over and the part's last step has been taken (`h.done`), so a part left in its middle has none after its `start` mark. Part 18 has one `done` line, after both its runs, since a run of it is ended by its kill. It is in no number, in no path's fastest delivery, and makes no part present. The last section of "Conventions of the reckoning" says what is read of it |
-| `diag` | a note of the application to whoever reads the log, with `name`. The one the form relies on is `name` `start`: the first line of every start of the application (see the session folder), with `pid`, `commit`, `dirty`, `rehearsal` and `wall_ms` (the wall clock in milliseconds since the epoch, as `will_sleep` has it). The part of the line is 0. The reckoning reads no other field of it, and no other `diag`: they are in no number and are not a start's first line. Two more `diag` lines are named here for the rehearsal's test to read, and the reckoning reads neither: `trial_touch` (written once when the trial is over, part 0: `not_judged`, a whole number, how many touches began within the trial's grace of its second screen (one second; W9) and were judged by nothing, 0 where none did; and either `x`, `y` and `lower_left_is_origin` (0 or 1) for the first touch that was judged, or `arrived` 0 where none was), and `touches_forgotten` (X11; W10: the table of live touches is emptied at every entry into write mode and at every end of it, and the application writes this line each time, after the switch has turned: `at`, `entry` or `end`, and `count`, a whole number, how many touches the table held and forgot, 0 where it held none). Others that a session writes, which nothing reads: `native_view` (`lines`, a list of sentences on the native view as made: whether it stands above every other view of the window's content, the touch types it allows, whether it wants resting touches, and its pressure behaviour), `key_monitor` (`installed`, 1 where the application's monitor of keys was put in place, which a rehearsal never does, and `rehearsal` 0 or 1) and `watcher_listening` (the watcher's own line, part 0: `pid`, its process number, and `app`, the application's), each once in a start; `first_touch_of_entry` (the first touch that the documented path takes since the start or the last entry into write mode: `first_responder`, as on `nativekey`, `event_time_ms`, the touch's own time, which is its `t`, and `rx_minus_t_ms`, its `rx` less that); `window` (`window`, the kind of window the page asked for: `least`, `normal` or `full`); `window_size_set` (after an exit from full screen where a size was asked meanwhile, that size set: `window`, its kind, `after` `full_screen_left`, and `ok` 0 or 1); `keyboard_given` (after each exit from full screen, the web view given the keyboard again: `ok` 0 or 1, and `first_responder` after it; a rehearsal writes `keyboard_not_given` instead); `answer` (an owner's answer recorded: `answer`, its name in `answers.json`, and `value`); and `exit` (no field: the application ends, after write mode is left and the reader stopped) |
+| `diag` | a note of the application to whoever reads the log, with `name`. The one the form relies on is `name` `start`: the first line of every start of the application (see the session folder), with `pid`, `commit`, `dirty`, `rehearsal` and `wall_ms` (the wall clock in milliseconds since the epoch, as `will_sleep` has it). The part of the line is 0. The reckoning reads no other field of it, and no other `diag`: they are in no number and are not a start's first line. A rehearsal also writes `window_aside`, `page_hidden`, `page_shown` and `stray`, of its window and its page, which the rehearsal's tests read and which the last section defines. Two more `diag` lines are named here for the rehearsal's test to read, and the reckoning reads neither: `trial_touch` (written once when the trial is over, part 0: `not_judged`, a whole number, how many touches began within the trial's grace of its second screen (one second; W9) and were judged by nothing, 0 where none did; and either `x`, `y` and `lower_left_is_origin` (0 or 1) for the first touch that was judged, or `arrived` 0 where none was), and `touches_forgotten` (X11; W10: the table of live touches is emptied at every entry into write mode and at every end of it, and the application writes this line each time, after the switch has turned: `at`, `entry` or `end`, and `count`, a whole number, how many touches the table held and forgot, 0 where it held none). Others that a session writes, which nothing reads: `native_view` (`lines`, a list of sentences on the native view as made: whether it stands above every other view of the window's content, the touch types it allows, whether it wants resting touches, and its pressure behaviour), `key_monitor` (`installed`, 1 where the application's monitor of keys was put in place, which a rehearsal never does, and `rehearsal` 0 or 1) and `watcher_listening` (the watcher's own line, part 0: `pid`, its process number, and `app`, the application's), each once in a start; `first_touch_of_entry` (the first touch that the documented path takes since the start or the last entry into write mode: `first_responder`, as on `nativekey`, `event_time_ms`, the touch's own time, which is its `t`, and `rx_minus_t_ms`, its `rx` less that); `window` (`window`, the kind of window the page asked for: `least`, `normal` or `full`); `window_size_set` (after an exit from full screen where a size was asked meanwhile, that size set: `window`, its kind, `after` `full_screen_left`, and `ok` 0 or 1); `keyboard_given` (after each exit from full screen, the web view given the keyboard again: `ok` 0 or 1, and `first_responder` after it; a rehearsal writes `keyboard_not_given` instead); `answer` (an owner's answer recorded: `answer`, its name in `answers.json`, and `value`); and `exit` (no field: the application ends, after write mode is left and the reader stopped) |
 | `note` | a wait that the owner passed by the key the foot of the screen shows, in any part or in the trial (part 0): `wait`, the name of the wait: `hold`, `strokes`, `choice`, `choices`, `touch`, `device`, `answer:<name>`, `proceed`, `clicks`, `palms`, `focus_away`, `focus_back`, `taps`, `keys`, `keyboard_second`, `keyboard_pinyin`, `escape`, `window_<kind>`, `sleep`, `wake`, `ten_minutes`, `kill_stroke`. A pass of `proceed` carries on as the key Return does and changes nothing. A wait for the key Return alone, which gives nothing that the pass would leave out, is a `proceed`: the end of part 9 and part 17's return after waking are of this kind |
 
 **The fields `state`, `identifier` and `frame` of a `contact` line.** `state` is the framework's own number for what the pad
@@ -967,7 +967,7 @@ made one space): only what this section fixes is tried, and the rest of the word
   `The third sitting, part 19 alone, decided statement 23 by the rule of round seven: its result stands in harness/F.1/s023.json until the fourth sitting's result replaces it, and the third sitting's log is not reckoned by a later reckoning, whose rule for statement 23 is another.`
   The section's older sentence `A third sitting, part 19 alone, decides statement 23.` is gone, and the section says nothing else of a third sitting that the sentence above does not. The section stays the sheet's last, and keeps what
   `test_s019_z7_*` read of it.
-- Every other section of the sheet that gives the reckoning's command (an indented line that holds `reckon.py`: today those of "A rehearsal",
+- Every other section of the sheet that gives the reckoning's command (an indented line that holds `reckon.py`: today those of the section on a rehearsal,
   "The second sitting" and "The results") has, before that command and in the same section,
   the sentence `The lead runs the reckoning now.`
 
@@ -1003,8 +1003,8 @@ has nineteen parts; part 18's rule (never among chosen parts) is as it was.
 
 **The last line (N10).** When the application ends by its own exit (the end of the session or of the chosen parts, and a rehearsal's
 end with 0), the last line it writes to standard output is the full path of the session's folder, the absolute path alone, with no
-other word on the line, so that whoever started it can copy the folder out of the repository. A planned kill of part 18 and a
-signal print nothing.
+other word on the line, so that whoever started it can copy the folder out of the repository. A planned kill of part 18, a
+signal and a rehearsal that ends with 4 or 5 print nothing of it.
 
 **A session keeps its parts (X10).** A session's folder is `data/harness/F.1/NAME/` of the tree the harness was built in (`NAME` from
 `--session`). Where that folder holds a `build.json`, a start of that session (`--hold-the-pointer` or `--rehearse`) is refused with the
@@ -1074,16 +1074,16 @@ chooses it and says which.
 - **A rehearsal is run with the display awake and the screen unlocked (N17).** A page that is not shown gets no frames from the web view
   and has its timers slowed, so that a rehearsal made with the screen locked or the display off shows nothing of part 19's painting and
   can run past a part's time. The statement's slow tests (20 and 22) are run so, and a result of a rehearsal made otherwise is not
-  taken for theirs. The rehearsal opens a titled window of 1,100 by 720 points at the centre of the screen, brought to the front
-  without taking the keys, and a page that another window covers gets no frames, so a part can run past its time. The window is
-  left uncovered for the length of a rehearsal, and the slow tests of statements 20 and 22, which make rehearsals, are run so.
+  taken for theirs. A page whose window other windows wholly cover gets no frames either; a rehearsal's window stands aside
+  ("A rehearsal's window stands aside", below), so that nobody has to leave it uncovered and the owner may go on working.
 - **Time is short.** The waits that are long for the owner are shortened by one table of
   durations that the page and the application share, so that all of a rehearsal, with its
   kills and restarts, takes under four minutes. The reckoning does not know of that table.
 - **The statuses.** 0 when every part is done; a signal's when it ended by a planned kill;
-  75 while the lock is held; 87 when the cursor function was reached; any other status that is
-  not 0, with a sentence on standard error, when a part did not come to its end within its
-  time in the table.
+  75 while the lock is held; 87 when the cursor function was reached; 4, with a sentence on standard
+  error, when a part did not come to its end within its time in the table; 5 when the window could not
+  be kept aside ("A rehearsal's window stands aside", below). Any other status that is not 0 is a
+  start that could not be made or could not go on for another reason (2 where it is refused).
 - **`--plan --rehearse`** (also with `--session NAME` and with `--parts`, as above) prints `rehearsal` and ends with 0, making no window, no lock, no
   watcher and no call. `--rehearse` together with `--self-check`, or together with
   `--hold-the-pointer`, is refused: `--plan` with them prints `refused` and ends with a status
@@ -1093,3 +1093,148 @@ chooses it and says which.
   `--rehearse`, with or without `--session` and `--parts`, which it makes only after `--plan --rehearse`
   with the same flags has printed `rehearsal` and ended with 0. The statement 22 test makes no other, and starts
   neither `f1-watcher` nor `f1-restore`.
+
+### A rehearsal's window stands aside
+
+This holds for a rehearsal (`--rehearse`) alone, so that an agent's rehearsal goes on while the owner works at the machine. A
+session by hand and the self-check make the calls on the window that they made before, in the same order, and write none of the
+lines of "The lines of a rehearsal's window and page", below.
+
+**The words of this section.** The **corner** is a square of 24 by 24 points. The **bound** is 26 points, the corner and 2 for
+the rounding of a frame to whole pixels; a `seen` is **over the bound** where its width or its height is over 26. **`seen`** is
+the part of the window that is seen, and is defined here and nowhere else: on the main screen (the one with the menu bar), the
+part of the window's frame that lies on that screen's working area (the screen less the menu bar and the Dock); on any other
+attached screen, the part that lies on that screen's whole frame; `seen` is the largest of these parts by its area, a part that is
+over the bound being taken before any that is not; it is given by its width and its height in points, 0 by 0 where the frame lies
+on none. It is reckoned from AppKit's own frames, in points (`NSWindow`'s `frame`, `NSScreen`'s `visibleFrame` and `frame`).
+
+**The corner rule.** A window of width `w` and height `h` has its upper left at `left = work.left + 24 - w` and
+`top = work.top + work.height - 24`, where `work` is the main screen's working area as it stands at that moment, and `left` and
+`top` are in points from the main screen's upper left, `top` growing downward. So the window lies off the working area but for its
+upper right corner, the corner, at the working area's lower left. With the Dock shown at the bottom or the left, a strip of the
+window (24 points one way, as long as the Dock is thick the other) also lies in the Dock's band; `seen` does not count it.
+
+**The fitted size** is the inner size the page had in the titled window: 1,100 by 720 points cut to the main screen's working
+area less what a titled frame adds to its content (AppKit's `frameRectForContentRect:styleMask:` for a titled, closable,
+miniaturizable and resizable window). Its width is the lesser of 1,100 and `work.width` less the added width, and its height the
+lesser of 720 and `work.height` less the added height. It is read once in a start, before the window is built.
+
+**As it is built.** In a rehearsal the window's builder is given the fitted size as its inner size, the place of the corner rule
+as its position, and no title bar (`decorations(false)`), unresizable (`resizable(false)`), no shadow, hidden
+(`visible(false)`), not focused and not focusable. It is not centred.
+
+**The placing**, once in each start, in `setup`, on the main thread, in this order:
+
+1. the window is made transparent (AppKit's `alphaValue` 0) before it is first ordered in; where something had already ordered it
+   in, the window is refused (below);
+2. it is given the collection behaviour: every Space, stationary, out of the cycle of windows, over full-screen applications
+   (`CanJoinAllSpaces`, `Stationary`, `IgnoresCycle`, `FullScreenAuxiliary`, `CanJoinAllApplications`);
+3. it is set not to be hidden with its application and not to be movable by a person;
+4. it is set to AppKit's floating level by `NSWindow`'s own setter (the builder's `always_on_top` is not used, since it gives
+   another level);
+5. it is moved to the place of the corner rule, only where its built frame is not already there;
+6. it is ordered in without being made key (`orderFrontRegardless`);
+7. its frame is read back and `seen` reckoned: where `seen` is over the bound, the window is refused while it is still
+   transparent; otherwise, and only here, it is made opaque (`alphaValue` 1);
+8. the `window_aside` line with `placed` `aside` is written, and the screens are watched from then on.
+
+Where the window or the screens cannot be read during the placing, the window is refused.
+
+**The window is never activated and takes no key.** The application is not activated at its launch, and the window can never
+become the key window, whatever is clicked. The application has no icon in the Dock at any moment of a rehearsal, and no menu of
+its own (no default menu either), so that Command-Q and its like have nothing to act on where a click on the corner makes the
+application the active one. For the length of the rehearsal the application holds an activity of the process, user-initiated and
+latency-critical, so that the system does not slow an application that is not in front; the activity keeps the display neither
+awake nor unlocked. It is left out only where `Cargo.lock` would have to change for it.
+
+**The harness's own changes of the window keep the corner.**
+
+- **A size** is set at three places: `set_window` with `least` or `normal`; the size held over a played full screen, set in
+  `left_full_screen`; and the armed key `R`. At each, the size is set together with the place that the corner rule gives it, in
+  one change of the window's frame on the main thread (`NSWindow`'s `setFrame:display:` on the rehearsal's own window, whose frame,
+  with no title bar, is its content), and never as a size followed by a move, so that at no moment between is more of the window on
+  the working area than the corner, or nothing of it. `least` is 960 by 600. `normal` is the fitted size. `R` sets 1,000 by 640
+  where the inner width is over 1,050 and the fitted size otherwise. The page gets the real new size, and the lines and messages
+  of a size (`window`, `window_size_set`, `window_set`) are written and sent as before. After each such change the frame is read
+  back and `seen` reckoned: where it is over the bound the window is refused, and otherwise a `window_aside` line with `placed`
+  `kept` is written, whether or not the size differs from the one before. A change to full screen is played, changes no window and
+  writes no such line.
+- **`R` in order:** the tag is set to `resize` and the `window_changed` line is written; then the frame is changed, so that a
+  `reparked` line of this change stands after that line, under the tag `resize`; then the message `window`, the settling and the
+  `pointer` line, as before.
+- **The move of `M` is played.** No window is moved, and no `window_aside` line is written. The tag is set to `move`; the
+  `window_changed` line is written with `change` `move` and `played` 1, a number; then the harness calls what the window's `Moved`
+  notice calls (`repark` with `why` `moved`), so that the `reparked` line is written as before where the pad is held, after the
+  `window_changed` line and under the tag `move`; then the message `window`, the settling and the `pointer` line, as before. The
+  `window_changed` lines of `resize`, `full_in` and `full_out` gain no field.
+
+**The looks.** The window's `Moved`, `Resized` and `CloseRequested` events go on to call what they call today. In addition, the
+window is **looked at** when it reports that it was moved or resized or that its scale changed, and when AppKit tells that the
+screens changed (`NSApplicationDidChangeScreenParametersNotification`): its frame and the screens are read again and `seen`
+reckoned. Where `seen` is over the bound, the window is refused. Otherwise, where the frame differs from the frame of the last
+`window_aside` line, a line with `placed` `moved` is written; otherwise nothing is written. The harness's own changes of the frame
+never give a `moved` line, whether the system's notice of one comes within the call that makes it or after. A look at which the
+window or the screens cannot be read does nothing. The harness never moves the window back after a change that it did not make, so
+that it never fights the system. A `seen` of 0 by 0 is not refused (a frame can come to lie in the Dock's band alone): a
+rehearsal whose page then stalls is ended by its part's clock, and the page's own lines say why.
+
+**A window refused** ends the rehearsal with **status 5**, the window could not be kept aside. The window is made transparent and
+hidden at once; the `window_aside` line with `placed` `refused` is written; and the rehearsal ends as a late part ends with 4:
+write mode left (the `write_mode_ended` line's `cause` is `window_refused`), the reader switched off, the `made_up_cursor` line
+written, the watcher told, the log flushed. One sentence is written to standard error and nothing to standard output, so that the
+last line of standard output is the session folder's path only where a rehearsal ended with 0. A window is refused at most once.
+
+**An end that cannot hang.** A floating window on every Space that takes no key cannot be closed by the person at the machine. So
+each of the three ends of a rehearsal (its own end with 0, a late part with 4, a refusal with 5) is watched: before that end says
+or does anything else (for its own end, before the application is asked to end), a thread is started that, five seconds later,
+ends the process itself (`_exit`) with the same status, writing nothing, where the process has not ended by then.
+
+**The page says when it is not seen.** In a rehearsal alone, the page writes a `page_hidden` line when its visibility state
+becomes `hidden`, a `page_shown` line when it is visible again after that, and, once as it starts, a `page_hidden` line where it
+is hidden already. Each is sent to the application at once, waiting for no frame and no timer, so that it stands in the log even
+in a rehearsal that then stalls.
+
+**The page stops the input of the person at the machine.** In a rehearsal alone, every event that the system gives the page from a
+person (`isTrusted` true) of a type in the list below is stopped at the window, in the capture phase and before any other listener
+of the page hears it: it goes no further and its default action is prevented. An event that the page makes itself is not stopped.
+The rehearsal's own keys and touches enter below the page, in the application, and are no such events. The types, each with the
+`input` that its `stray` line names: `key` (`keydown`, `keyup`, `keypress`), `wheel` (`wheel`), `gesture` (`gesturestart`,
+`gesturechange`, `gestureend`), `pointer` (`pointerdown`, `pointerup`, `pointermove`, `pointercancel`, `pointerover`,
+`pointerout`, `pointerenter`, `pointerleave`), `mouse` (`mousedown`, `mouseup`, `mousemove`, `mouseover`, `mouseout`,
+`mouseenter`, `mouseleave`), `click` (`click`, `dblclick`, `auxclick`) and `contextmenu` (`contextmenu`). For the first event of
+each `input` in each part of a start, the page writes one `stray` line, at once; the part is the one that the page last set, 0
+before it set one.
+
+### The lines of a rehearsal's window and page
+
+Each is a line of the kind `diag` with the `name` given here, and has the common fields of every line. The reckoning reads none of
+them; a session by hand and the self-check write none of them. The first line of every start stays the `start` line.
+
+**`window_aside`**: one in each start at the placing, one after each change of size that the harness makes, one where a look finds
+the frame changed by anything else, and one at a refusal. The line of the placing (`aside`, or `refused` where the placing fails)
+stands after the start's `start` line and before any line of that start of a part other than 0; its `part` is 0 and it has no
+`tag`. Every other such line has the `part` and `tag` in force. Its fields, each read back from the window itself and the screens
+at the moment of the line, and never written from what was asked:
+
+| field | JSON type | what it is |
+|---|---|---|
+| `placed` | string | `aside` (the placing held), `kept` (after a change of size by the harness), `moved` (a look found the frame changed) or `refused` |
+| `left`, `top` | number or `null` | the upper left of the window's frame, in points from the main screen's upper left, `top` growing downward; `null` where the frame could not be read |
+| `width`, `height` | number or `null` | the frame's size in points; `null` where the frame could not be read |
+| `seen_width`, `seen_height` | number or `null` | the width and height of `seen`; `null` where the frame or the screens could not be read |
+| `level` | string, number or `null` | `"floating"` where the window's level is AppKit's floating level, and else the level as a number; `null` where the window could not be read |
+| `focusable` | number or `null` | 1 where the window can become the key window, 0 where it cannot; `null` where the window could not be read |
+| `spaces` | string or `null` | `all` where the window stands on every Space (`CanJoinAllSpaces`), `current` where it does not; `null` where the window could not be read |
+| `titled` | number or `null` | 1 where the window has a title bar (the style mask holds `Titled`), 0 where it has none; `null` where the window could not be read |
+
+In a rehearsal where all is right, every one of these lines has `level` `floating`, `focusable` 0, `spaces` `all`, `titled` 0 and
+a `seen` above 0 and not over the bound, and no line is `moved` or `refused`.
+
+**`page_hidden`**: `page_t` (number: the page's clock, `performance.now()`, in ms, when it saw the state) and `at_start` (number:
+1 where the page was hidden already as it started, 0 where its visibility changed).
+
+**`page_shown`**: `page_t` (number, as above) and `after_ms` (number: this `page_t` less that of the `page_hidden` line it ends).
+
+**`stray`**: `input` (string: `key`, `wheel`, `gesture`, `pointer`, `mouse`, `click` or `contextmenu`) and `event_type` (string:
+the type of the event, as the DOM names it). A right rehearsal has no `stray` line of the `input` `key`, since its window takes no
+key; a `stray` line of another `input` can be written, where the person at the machine touches the corner.
