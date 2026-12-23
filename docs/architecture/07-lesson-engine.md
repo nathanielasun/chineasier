@@ -2843,7 +2843,7 @@ could not be asked is owed as unasked once it can be.
    - 他 and 她 never stand in one field for `hear_pick`.
    - Three pictures shown give a `guess_chance` of 0.333. Eight give 0.125.
    - A field of strips, for a `phrase_pick`, and a field of tiles, for a `sound_pick`,
-     give one over the number shown in the same way.
+     give a `guess_chance` of one over the number of strips or tiles shown.
    - Where only one picture could be shown, the question is not asked, and review
      returns its skill as unasked once the learner has met something more.
    - The places are the same on each try of a question and differ between questions.
@@ -3188,8 +3188,8 @@ could not be asked is owed as unasked once it can be.
     spelling appears under its pitch shape, syllable by syllable, and nowhere in a loop or
     in review of another skill. 哪儿 has one shape and one spelling over its two characters.
     The lesson on written tones shows no sentence of explanation. A `spell` question has
-    the context `review`, and its attempt a `guess_chance` of 0.001. The candidate bar
-    numbers its candidates and underlines the highlighted one.
+    the context `review`. The candidate bar numbers its candidates and underlines the
+    highlighted one. A `spell` attempt has a `guess_chance` of 0.001, whatever its context.
 
 ## 9. Carried forward
 
