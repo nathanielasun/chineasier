@@ -533,6 +533,7 @@ has shown how much one builder holds.
 - builds: `pad_enter`, `pad_leave`, `pad_stream`, `pad_knock`
 - writes: `crates/trackpad/`, `src-tauri/`, `harness/03.1/`
 - needs: `F.1`
+- waits: `03.3`, `07.1`
 - class: hard, by hand
 
 ### `03.2` Pen and strays
@@ -606,7 +607,7 @@ has shown how much one builder holds.
   `settings_get`, `settings_set`, `lesson:step`
 - calls: 03: `pad_enter`, `pad_leave`, `pad_stream`
 - writes: `crates/lesson/`, `src-tauri/`, `app/`, `harness/07.1/`
-- needs: `F.1`, `03.1`
+- needs: `F.1`, `03.1`, `03.2`
 - waits: `07.5`, `07.8`, `07.9`, `07.12`
 - class: hard, by hand
 
@@ -811,7 +812,7 @@ has shown how much one builder holds.
 - reads: 03: 2.3, 3.1, 3.2, 4.6, 4.11, 5; 02: 3.2
 - calls: 02: `learner_preference_get`
 - writes: `app/`
-- needs: `02.14`, `03.1`, `03.6a`
+- needs: `02.14`, `03.1`, `03.3`, `03.6a`
 - waits: `03.6b`
 - class: routine
 
@@ -988,7 +989,7 @@ has shown how much one builder holds.
 - calls: 02: `learner_confidence`, `learner_route`, `learner_confidence_map`; 03:
   `pad_enter`, `pad_leave`; 07: `lesson_start`
 - writes: `src-tauri/`, `app/`, `harness/08.7/`
-- needs: `02.10`, `02.11`, `03.1`, `07.1`, `07.16`, `07.10b`, `08.4`, `08.6`
+- needs: `02.10`, `02.11`, `03.1`, `07.1`, `07.8`, `07.16`, `07.10b`, `08.4`, `08.6`
 - class: routine, by hand
 
 ### `08.8` Destinations
