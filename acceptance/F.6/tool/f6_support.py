@@ -33,6 +33,8 @@ MISSING_PIXI = (
 )
 SCRIPTED_LIMIT = 420  # seconds, as the plan's section 5 and SESSION.md have it
 SHEETS = ("day", "mid", "full")
+REPEAT_CAP = 180  # seconds by which a scripted run's clock is lengthened at the most, for legs run again
+HIDE_IN = "F6_HIDE_IN"  # the seam of a made hidden page: set for the one scripted run of statement 17, and for the one start of `--sheets-out` that is to be refused
 
 # Git's variables of place: a hook sets them, and in a linked working copy they point at the
 # real repository, so a git command given them acts on the wrong one.
@@ -65,6 +67,7 @@ def said(done: subprocess.CompletedProcess[str]) -> str:
 
 def environment_without_network() -> dict[str, str]:
     env = dict(os.environ)
+    env.pop(HIDE_IN, None)  # a word left in the shell would reach every start, and a start other than `--scripted` refuses it
     for key in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"):
         env[key] = "http://127.0.0.1:9"
     env["CARGO_NET_OFFLINE"] = "true"

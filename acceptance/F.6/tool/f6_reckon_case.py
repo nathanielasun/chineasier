@@ -110,7 +110,7 @@ _S21_LEG = ("choices", "right", "median_ms")
 S21_RULE = {"choices", "right", "timed", "median_ms"}
 S21_LEGS = {f"{leg}_{name}" for leg in ("click_mid_1", "click_mid_2", "click_full") for name in ("choices", "right", "timed", "median_ms")}
 S21_CAND = {
-    "cand_at_press", "cand_at_release", "cand_back300", "cand_back150", "cand_back100", "cand_longest", "cand_raw", "choices_tap",
+    "cand_at_press", "cand_at_release", "cand_back300", "cand_back150", "cand_back100", "cand_longest", "cand_raw", "cand_slip", "choices_tap",
     "choices_no_up", "back_differs", "back_differs_press_right", "back_differs_back_right", "lifted", "lifted_right",
     "nothing_fingers", "nothing_no_record", "nothing_no_touch", "look_median_ms", "look_none", "press_median_ms",
 }  # fmt: skip
@@ -121,8 +121,9 @@ S21_BESIDE = (
 S21_MARKS = {f"marks_{mark}_{name}" for mark in ("plate", "ring") for name in (*_S21_LEG, "value_median")}
 S21_ANSWERS = {"mark_seen", "mark_kept"}
 S21_CLICKS = {"clicks_press", "clicks_tap", "clicks_unknown"}
+S21_SLIP = {"slip_press_choices", "slip_press_right", "slip_free_changed"}  # the last where the leg `free` is there
 S21_C = {"c_heavy_choices", "c_heavy_right", "c_heavy_median_ms"}  # beside, where a session of 5c is given
-S21 = S21_RULE | S21_LEGS | S21_CAND | S21_BESIDE | S21_MARKS | S21_ANSWERS | S21_CLICKS
+S21 = S21_RULE | S21_LEGS | S21_CAND | S21_BESIDE | S21_MARKS | S21_ANSWERS | S21_CLICKS | S21_SLIP
 S11 = {f"{what}_{kind}" for what in ("corner", "inside", "s20", "s25", "s30", "s40") for kind in ("diff", "ok")} | {
     "shader_ok_count",
     "uploads_max",

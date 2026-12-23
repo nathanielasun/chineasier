@@ -1,5 +1,10 @@
 # The harness of F.6: the map at full size
 
+> **The sittings of this test are over.** Round 5d, the last, was sat on 22 December 2026,
+> on the marks in blue. The results are the files named `sNNN.json` in this folder. The harness
+> stays as the record of what was sat and for the scripted run that the build's tests make, and
+> nothing more is asked of you. The text below is kept as it was written for the sittings.
+
 This is a small application that is not part of the program. It finds out whether the map
 that file 08 of the architecture designs can be drawn and used on this laptop as the file
 assumes. It draws made-up sheets of the map as design C2 has them: the tiles with their
@@ -307,7 +312,8 @@ trackpad tap or click anything.
 
 - `harness/F.6/app/target/release/f6-harness --scripted` makes a session with no person,
   through round 5a's parts, then round 5b's, then round 5c's, then round 5d's, in short legs,
-  and ends by itself within seven minutes. With `--into DIR` after it, its session's folder is
+  and ends by itself within seven minutes, or within ten where a leg is run again because the
+  page was hidden. With `--into DIR` after it, its session's folder is
   made under DIR and not under `data/`, as the tests have it. It shows each panel that a key
   passes for a moment and passes it as the key would, a question by the key that lets every
   later part be played, and writes a `panel` line for each. It plays the reading part of 5a by

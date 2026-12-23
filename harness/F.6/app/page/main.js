@@ -51,7 +51,8 @@
 // screen and never puts the machine to sleep. Its window stands aside while the owner works
 // (`aside.rs`): the page drops every key, scroll, pinch and click that the person at the machine
 // gives it, counts them for its `stray` line, and writes a `page-hidden` line whenever WebKit
-// stops showing it. `--sleep` makes the sleep part alone.
+// stops showing it; a leg that this fell in is run again as it ends, at most twice more, and an
+// `again` line withdraws the try before (`tried`). `--sleep` makes the sleep part alone.
 
 import { reading } from "./count.js";
 import { invoke, line, raw, flush, num } from "./log.js";
@@ -283,6 +284,13 @@ document.addEventListener("visibilitychange", tick);
 
 /** The page's clock at the `page-hidden` line of the page hidden now, and null while the page is shown. */
 let hiddenAt = null;
+/** Whether the page was hidden in the try in hand of a leg, from its `leg` line on; and the last leg that ended. */
+let tryHidden = false;
+let lastTry = null;
+/** Whether the leg that `F6_HIDE_IN` names has begun, which it does once before the made hidden page is spent. */
+let seamSeen = false;
+/** The leg's time from whose first frame on the made hidden page comes, in ms. */
+const HIDE_AT_MS = 500;
 
 /**
  * The page's visibility, in a scripted run alone (harness/F.6/SESSION.md, "The window of a scripted run
@@ -299,6 +307,7 @@ function pageSeen() {
   if (document.visibilityState === "hidden") {
     if (hiddenAt !== null) return;
     hiddenAt = at;
+    tryHidden = true;
     const leg = running ? running.name : "none";
     line("page-hidden", { at, leg, part: padPart });
     tell(
@@ -1383,12 +1392,18 @@ function setPadPart(n, tag = "") {
  * a frame go in their order, each run of touches by `play_touches` and each run of clicks by
  * `play_clicks`, which plays them into the functions that take the trackpad's real clicks and is
  * refused in a run with the pad; each run of clicks writes its `played what=clicks` line as it is asked.
+ *
+ * A player notes the touches that it has put down and not lifted and a click it has put down with no up,
+ * so that a try of a leg that is run again (`tried`) can lift them first (`close`).
  */
 class Player {
   constructor(leg) {
     this.leg = leg;
     this.steps = [];
     this.sent = Promise.resolve();
+    this.down = new Map();
+    this.clicking = false;
+    players.push(this);
   }
 
   /** Adds a batch of steps, each `at` in ms of the leg, and writes its `played` line. */
@@ -1419,14 +1434,36 @@ class Player {
       const run = due.slice(k, end);
       k = end;
       if (clicking) {
+        this.clicking = run[run.length - 1].click === "down";
         const played = run.map((step) => ({ edge: step.click, pressure: step.pressure === true }));
         line("played", { what: "clicks", leg: this.leg, n: played.length });
         this.sent = this.sent.then(() => invoke("play_clicks", { clicks: played }));
       } else {
+        for (const step of run) {
+          if (step.phase === "ended" || step.phase === "cancelled") this.down.delete(step.id);
+          else this.down.set(step.id, { x: step.x, y: step.y });
+        }
         const touches = run.map((step) => ({ id: step.id, phase: step.phase, x: step.x, y: 1 - step.y }));
         this.sent = this.sent.then(() => invoke("play_touches", { touches }));
       }
     }
+  }
+
+  /** Lifts what the steps sent have left down, a click before the touches: gives whether anything was. */
+  close() {
+    const touches = [...this.down].map(([id, at]) => ({ id, phase: "ended", x: at.x, y: 1 - at.y }));
+    const clicked = this.clicking;
+    this.down.clear();
+    this.clicking = false;
+    if (clicked) {
+      line("played", { what: "clicks", leg: this.leg, n: 1 });
+      this.sent = this.sent.then(() => invoke("play_clicks", { clicks: [{ edge: "up", pressure: false }] }));
+    }
+    if (touches.length > 0) {
+      line("played", { what: "touches", leg: this.leg, n: touches.length });
+      this.sent = this.sent.then(() => invoke("play_touches", { touches }));
+    }
+    return clicked || touches.length > 0;
   }
 }
 
@@ -1600,9 +1637,14 @@ async function leg(name, scene, { secs, path, pFrom, pTo, v = values, hand = fal
     secs,
     ...extra,
   });
+  // A `page-hidden` line from here to the leg's last frame counts against this try.
+  tryHidden = false;
   await flush();
   tell(`leg ${name}`);
   if (roundB) await setPadPart(padPart, name);
+  /** The made hidden page of a scripted run (`F6_HIDE_IN`), in the first standing of the leg it names; else null. */
+  let hideFor = plan.hide && plan.hide.leg === name && !seamSeen ? plan.hide.ms : null;
+  if (hideFor !== null) seamSeen = true;
   activate(current);
   current.restartMarks();
   const total = secs * 1000;
@@ -1735,7 +1777,11 @@ async function leg(name, scene, { secs, path, pFrom, pTo, v = values, hand = fal
         }
         k += 1;
         if (secs > 0 && at >= total) resolve();
-        else requestAnimationFrame(step);
+        else if (hideFor !== null && at >= HIDE_AT_MS) {
+          const ms = hideFor;
+          hideFor = null;
+          actHidden(name, ms).then(() => requestAnimationFrame(step), reject);
+        } else requestAnimationFrame(step);
       } catch (error) {
         reject(error);
       }
@@ -1746,12 +1792,135 @@ async function leg(name, scene, { secs, path, pFrom, pTo, v = values, hand = fal
   clearTimers();
   dLeg = null;
   running = null;
+  lastTry = { name, hidden: tryHidden };
   touchLeg = null;
   movesLeg = false;
   note("");
   for (const each of kept) line("cover", { at: each.at, p: each.camera.p, ...each.scene.cover(each, stage) });
   await flush();
   if (roundB) await setPadPart(padPart);
+}
+
+// ---------------------------------------------------------------- a leg run again
+
+/**
+ * A scripted run runs a leg again where the page was hidden in it, since the person at the machine works while
+ * the run is made (harness/F.6/SESSION.md, "`again`"): `LEG_TRIES` tries at the most, the last of which
+ * stands whether or not it was hidden.
+ */
+const LEG_TRIES = 3;
+/**
+ * How long a leg to be run again waits for the replies of its asks for taps, and, where it lifted what it left
+ * down, for the channel's messages of that, in ms.
+ */
+const ANSWERS_WAIT_MS = 5000;
+const CLOSED_WAIT_MS = 200;
+/** The players made in the try in hand. */
+const players = [];
+
+/**
+ * One call of a leg: `run` sets up the leg's state, calls `leg` once and writes what follows it. In a scripted
+ * run a try whose page was hidden is followed by another (`repeated`); every other run calls `run` once, as it
+ * is.
+ */
+const tried = (run) => (plan.scripted ? repeated(run) : run());
+
+/**
+ * The tries of a leg of a scripted run. After one whose page was hidden, what it left down is lifted and its
+ * asks answered, what it changed is put back, the run's clock is lengthened by the time it took, an `again`
+ * line withdraws it, and `run` is called again.
+ */
+async function repeated(run) {
+  for (let attempt = 1; ; attempt++) {
+    const kept = keepForRepeat();
+    const began = performance.now();
+    lastTry = null;
+    players.length = 0;
+    const result = await run();
+    if (lastTry === null || !lastTry.hidden || attempt === LEG_TRIES) return result;
+    await closePlayed();
+    await tapsAnswered();
+    putBack(kept);
+    const ms = Math.ceil(performance.now() - began);
+    await invoke("allow_repeat", { ms });
+    line("again", { leg: lastTry.name, try: attempt + 1, allow_ms: ms });
+    await flush();
+    await tell(`the page was hidden in the leg ${lastTry.name}: it is run again, try ${attempt + 1}`);
+  }
+}
+
+/**
+ * What a try of a leg can change and the next is to find as the first did: the values that a played key changes,
+ * the draws of named tiles, the rest before a family lights, the taps' form, the mark of the pick, and what
+ * each sheet has selected and picked. The numbers that run through the session, the `seq` of the taps and the
+ * counts of clicks and lifts, are not among them, and neither is that the taps are off, which a `taps-off` line
+ * says for the rest of the session.
+ */
+function keepForRepeat() {
+  return {
+    values: { ...values },
+    attempts: { ...attempts },
+    namedBefore: [...namedBefore],
+    namedFull: [...namedFull],
+    attemptC,
+    attemptD,
+    familyRestMs,
+    taps: { form: taps.form, slowMs: taps.slowMs, gapMs: taps.gapMs, stops: taps.stops },
+    mark: pickMark.which,
+    sheets: Object.values(scenes).map((scene) => ({ scene, selected: scene.selected, picked: scene.picked, pickedWith: scene.pickedWith })),
+  };
+}
+
+/** Puts back what `keepForRepeat` kept, with no line. */
+function putBack(kept) {
+  Object.assign(values, kept.values);
+  for (const name of Object.keys(attempts)) delete attempts[name];
+  Object.assign(attempts, kept.attempts);
+  for (const [named, was] of [
+    [namedBefore, kept.namedBefore],
+    [namedFull, kept.namedFull],
+  ]) {
+    named.clear();
+    for (const tile of was) named.add(tile);
+  }
+  attemptC = kept.attemptC;
+  attemptD = kept.attemptD;
+  familyRestMs = kept.familyRestMs;
+  Object.assign(taps, kept.taps);
+  pickMark.which = kept.mark;
+  for (const { scene, ...was } of kept.sheets) Object.assign(scene, was);
+}
+
+/** Lifts what the try's players left down, and waits for what they sent to be taken. */
+async function closePlayed() {
+  const lifted = players.map((player) => player.close());
+  await Promise.all(players.map((player) => player.sent));
+  // The channel's messages of what was lifted may come after the command's reply.
+  if (lifted.some(Boolean)) await wait(CLOSED_WAIT_MS);
+}
+
+/** Waits for the reply to every tap the try asked for, so that no `tap` line of it comes after its `again` line. */
+async function tapsAnswered() {
+  const until = performance.now() + ANSWERS_WAIT_MS;
+  while (asked.size > 0 && performance.now() < until) await wait(50);
+}
+
+/**
+ * The made hidden page of a scripted run (`F6_HIDE_IN`; harness/F.6/SESSION.md): in the leg `name` the page
+ * acts as though hidden for `ms`, writing `page-hidden` and `page-shown` with `made=1` and asking for no frame
+ * meanwhile. It touches nothing of the window or the pointer.
+ */
+async function actHidden(name, ms) {
+  const at = performance.now();
+  tryHidden = true;
+  line("page-hidden", { at, leg: name, part: padPart, made: 1 });
+  tell(`page-hidden at=${num(at)} leg=${name} part=${padPart} made=1: the page acts as though hidden for ${ms} ms`);
+  await flush();
+  // A timer may run out a moment early: the span is to be `ms` at the least.
+  while (performance.now() - at < ms) await wait(Math.max(1, ms - (performance.now() - at)));
+  const shown = performance.now();
+  line("page-shown", { at: shown, after_ms: shown - at, made: 1 });
+  await flush();
 }
 
 /** The legs' length, by the session. */
@@ -1875,9 +2044,9 @@ async function slides() {
       const sq = strength(SQUARES_PX[0], SQUARES_PX[1], p);
       return kind === "plate" || (kind === "mark" ? sm > 0 : kind === "square" ? sq > 0 : sr > 0);
     });
-  await slide("slide-far", marksMiddle, drawnAt(marksMiddle));
-  await slide("slide-read", readMiddle, drawnAt(readMiddle));
-  await slide("slide-near", squaresMiddle, drawnAt(squaresMiddle));
+  await tried(() => slide("slide-far", marksMiddle, drawnAt(marksMiddle)));
+  await tried(() => slide("slide-read", readMiddle, drawnAt(readMiddle)));
+  await tried(() => slide("slide-near", squaresMiddle, drawnAt(squaresMiddle)));
 }
 
 /** `pinch-steps`: `mid` from its furthest view to `p_near` and back, `p` times or over 1.01 a frame. */
@@ -2457,87 +2626,101 @@ async function readingPart() {
   );
   await key(["Enter"], "Enter");
 
-  let ended = false;
-  const changed = (name, value) => line("set", { name, value, at: sinceLegBegan(), p: hands.camera.p });
-  /** A change of `read_px`, which moves `p_far` and so the furthest view. */
-  const readTo = (low) => {
-    values.readLow = low;
-    values.readHigh = low * HIGH_OVER_LOW;
-    hands.min = furthestP(hands.scene);
-    zoomAt(hands.camera.p);
-  };
-  const onKey = (event) => {
-    if (event.metaKey || event.ctrlKey || event.altKey) return;
-    const k = keyOf(event.code);
-    const valueKey = ["[", "]", ";", "'", "9", "0"].includes(k);
-    if (k === null || (event.repeat && !valueKey)) return;
-    if (k === "Enter") {
-      event.preventDefault();
-      const at = sinceLegBegan();
-      if (at < EARLY_RETURN_MS) {
-        // A line that the form does not list: a Return that did nothing, too early in the leg.
-        line("early", { key: "Enter", leg: "owner-read", at });
-      } else {
-        ended = true;
-      }
-    } else if (k === "[" || k === "]") {
-      const next = stepped(values.readLow, READ_LOW, k === "]" ? 1 : -1);
-      if (next !== values.readLow) {
-        readTo(next);
-        changed("read_px_low", next);
-      }
-    } else if (k === ";" || k === "'") {
-      const next = stepped(values.height, HEIGHT, k === "'" ? 1 : -1);
-      if (next !== values.height) {
-        values.height = next;
-        changed("char_height", next);
-      }
-    } else if (k === "9" || k === "0") {
-      const next = stepped(values.unmet, UNMET, k === "0" ? 1 : -1);
-      if (next !== values.unmet) {
-        values.unmet = next;
-        changed("unmet_ink", next);
-      }
-    } else if (k === "q") {
-      showSheet(sheet === "day" ? "mid" : "day");
-      changed("sheet", sheet);
-    } else if (k === "r") {
-      zoomAt(values.readHigh);
+  // The leg of the reading, which a scripted run runs again where the page was hidden in it (`tried`): each
+  // try after the first starts from the first day's sheet as it was first opened, with no `open` line more.
+  let tries = 0;
+  const read = async () => {
+    tries += 1;
+    if (tries > 1) {
+      delete where.mid;
+      where.day = { cx: 0, cy: 0, p: opening(scenes.day).p };
+      sheet = "day";
+      setHands(scenes.day, where.day, furthestP(scenes.day), P_NEAR);
     }
+    let ended = false;
+    const changed = (name, value) => line("set", { name, value, at: sinceLegBegan(), p: hands.camera.p });
+    /** A change of `read_px`, which moves `p_far` and so the furthest view. */
+    const readTo = (low) => {
+      values.readLow = low;
+      values.readHigh = low * HIGH_OVER_LOW;
+      hands.min = furthestP(hands.scene);
+      zoomAt(hands.camera.p);
+    };
+    const onKey = (event) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      const k = keyOf(event.code);
+      const valueKey = ["[", "]", ";", "'", "9", "0"].includes(k);
+      if (k === null || (event.repeat && !valueKey)) return;
+      if (k === "Enter") {
+        event.preventDefault();
+        const at = sinceLegBegan();
+        if (at < EARLY_RETURN_MS) {
+          // A line that the form does not list: a Return that did nothing, too early in the leg.
+          line("early", { key: "Enter", leg: "owner-read", at });
+        } else {
+          ended = true;
+        }
+      } else if (k === "[" || k === "]") {
+        const next = stepped(values.readLow, READ_LOW, k === "]" ? 1 : -1);
+        if (next !== values.readLow) {
+          readTo(next);
+          changed("read_px_low", next);
+        }
+      } else if (k === ";" || k === "'") {
+        const next = stepped(values.height, HEIGHT, k === "'" ? 1 : -1);
+        if (next !== values.height) {
+          values.height = next;
+          changed("char_height", next);
+        }
+      } else if (k === "9" || k === "0") {
+        const next = stepped(values.unmet, UNMET, k === "0" ? 1 : -1);
+        if (next !== values.unmet) {
+          values.unmet = next;
+          changed("unmet_ink", next);
+        }
+      } else if (k === "q") {
+        showSheet(sheet === "day" ? "mid" : "day");
+        changed("sheet", sheet);
+      } else if (k === "r") {
+        zoomAt(values.readHigh);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    hands.slides = 0;
+    hands.pinches = 0;
+    hands.on = true;
+    /**
+     * A scripted run's presses, timed from the leg's first frame, the clock by which a Return in
+     * the first EARLY_RETURN_MS does nothing, so that the played Return ends the leg.
+     */
+    const playFrom = (k) => {
+      if (!plan.scripted || k !== 0) return;
+      PLAYED.forEach((pressed, n) =>
+        // `later`, not `setTimeout`, so that no press of a try that is run again fires into the next.
+        later(PLAYED_FROM_MS + n * PLAYED_EVERY_MS, () => {
+          tell(`the key ${pressed} played in the reading part`);
+          play(pressed);
+        }),
+      );
+    };
+    // The leg's least `p`, as planned: the furthest view of either sheet at the least `read_px`.
+    const least = { readLow: READ_LOW.least };
+    const pFrom = Math.min(furthestP(scenes.day, least), furthestP(scenes.mid, least));
+    await leg("owner-read", () => scenes[sheet], {
+      secs: READ_S,
+      hand: true,
+      pFrom,
+      pTo: P_NEAR,
+      path: () => (ended ? null : { ...hands.camera }),
+      after: playFrom,
+      band: (camera) => readingBand(camera, sheet),
+    });
+    hands.on = false;
+    window.removeEventListener("keydown", onKey);
+    // A line that the form does not list: how many events the fingers gave.
+    line("input", { leg: "owner-read", slides: hands.slides, pinches: hands.pinches });
   };
-  window.addEventListener("keydown", onKey);
-  hands.slides = 0;
-  hands.pinches = 0;
-  hands.on = true;
-  /**
-   * A scripted run's presses, timed from the leg's first frame, the clock by which a Return in
-   * the first EARLY_RETURN_MS does nothing, so that the played Return ends the leg.
-   */
-  const playFrom = (k) => {
-    if (!plan.scripted || k !== 0) return;
-    PLAYED.forEach((pressed, n) =>
-      setTimeout(() => {
-        tell(`the key ${pressed} played in the reading part`);
-        play(pressed);
-      }, PLAYED_FROM_MS + n * PLAYED_EVERY_MS),
-    );
-  };
-  // The leg's least `p`, as planned: the furthest view of either sheet at the least `read_px`.
-  const least = { readLow: READ_LOW.least };
-  const pFrom = Math.min(furthestP(scenes.day, least), furthestP(scenes.mid, least));
-  await leg("owner-read", () => scenes[sheet], {
-    secs: READ_S,
-    hand: true,
-    pFrom,
-    pTo: P_NEAR,
-    path: () => (ended ? null : { ...hands.camera }),
-    after: playFrom,
-    band: (camera) => readingBand(camera, sheet),
-  });
-  hands.on = false;
-  window.removeEventListener("keydown", onKey);
-  // A line that the form does not list: how many events the fingers gave.
-  line("input", { leg: "owner-read", slides: hands.slides, pinches: hands.pinches });
+  await tried(read);
 
   answer("read_px_low", values.readLow);
   answer("read_px_high", values.readHigh);
@@ -2592,11 +2775,11 @@ async function speedPart() {
      <p>Press <kbd>Return</kbd> to begin.</p>`,
   );
   await key(["Enter"], "Enter");
-  await far60k();
-  await pinch60k();
-  await most("most-13k", scenes.mid);
-  await most("most-60k", scenes.full);
-  await mostWide();
+  await tried(far60k);
+  await tried(pinch60k);
+  await tried(() => most("most-13k", scenes.mid));
+  await tried(() => most("most-60k", scenes.full));
+  await tried(mostWide);
   const full = scenes.full;
   const far = furthestP(full);
   await ownerLeg(
@@ -2641,7 +2824,7 @@ async function steadinessPart() {
   );
   await key(["Enter"], "Enter");
   await slides();
-  await pinchSteps();
+  await tried(pinchSteps);
   const mid = scenes.mid;
   const far = furthestP(mid);
   await ownerLeg(
@@ -2980,7 +3163,7 @@ async function session(face) {
   await makeScenes();
   hide();
   part = "shader";
-  await shaderCheck();
+  await tried(shaderCheck);
   await readingPart();
   await speedPart();
   await steadinessPart();
@@ -3253,15 +3436,17 @@ async function familyLegs(long = false) {
   const far = { cx: 0, cy: 0, p: furthestP(scene) };
   const cycles = plan.scripted ? 2 : 5;
   const maxCycles = plan.scripted ? 1 : 2;
-  await familyLeg("family-near", index.nearTile, [{ camera: onTile(scene, index.nearTile, FAMILY_P), cycles }]);
-  await familyLeg("family-far", index.nearTile, [{ camera: far, cycles }]);
-  await familyLeg("family-max", index.maxTile, [
-    { camera: onTile(scene, index.maxTile, FAMILY_P), cycles: maxCycles },
-    { camera: far, cycles: maxCycles },
-  ]);
+  await tried(() => familyLeg("family-near", index.nearTile, [{ camera: onTile(scene, index.nearTile, FAMILY_P), cycles }]));
+  await tried(() => familyLeg("family-far", index.nearTile, [{ camera: far, cycles }]));
+  await tried(() =>
+    familyLeg("family-max", index.maxTile, [
+      { camera: onTile(scene, index.maxTile, FAMILY_P), cycles: maxCycles },
+      { camera: far, cycles: maxCycles },
+    ]),
+  );
   if (!long) return;
   const longCycles = plan.scripted ? SCRIPTED_LONG_CYCLES : LONG_CYCLES;
-  await familyLeg("family-long", index.nearTile, [{ camera: far, cycles: longCycles }]);
+  await tried(() => familyLeg("family-long", index.nearTile, [{ camera: far, cycles: longCycles }]));
 }
 
 // ---------------------------------------------------------------- the events (round 5b, part 1)
@@ -3474,7 +3659,7 @@ async function familiesPart() {
     await scrollChecks();
     await pinchCheck();
   }
-  await events60k();
+  await tried(events60k);
   await familyLegs();
 }
 
@@ -3640,7 +3825,8 @@ async function padLeg(title, html, run) {
     if (got !== "held") return false;
     hold.cut = null;
     hold.leg = true;
-    if (plan.scripted || hold.on) await run();
+    if (plan.scripted) await tried(run);
+    else if (hold.on) await run();
     else hold.cut = (hold.last && hold.last.cause) || "none";
     hold.leg = false;
     cut = hold.cut;
@@ -5136,7 +5322,7 @@ async function feltC() {
     "low",
   );
   await key(["Enter"], "Enter");
-  await probeLeg("taps-free", false);
+  await tried(() => probeLeg("taps-free", false));
   await question("felt_free", title, "<p>Did you feel the trackpad tap under your finger?</p>");
   await slowNotice(title);
   if (tapsOffWhy === null) {
@@ -5831,26 +6017,35 @@ function readBox(plate) {
   return { x0, y0, w, h, ratio, data: readDevice(x0, y0, w, h) };
 }
 
-/** A `marker-check` line of round 5d's two marks; `none` for what could not be read. */
-function markerCheck(what, node, got, expect) {
-  const diff = got && expect ? apartBy(got, expect) : "none";
-  line("marker-check", { what, tile: node, got: got ? got.join(",") : "none", expect: expect ? expect.join(",") : "none", diff });
+/** A colour read back and the colour it is to be, as a `marker-check` line gives them; `none` for what could not be read. */
+const colourOf = (colour) => (colour ? colour.join(",") : "none");
+const apartOf = (got, expect) => (got && expect ? apartBy(got, expect) : "none");
+
+/** A `marker-check` line of round 5d's two marks, with the fields of a second pixel of the same frame where it has one (`more`). */
+function markerCheck(what, node, got, expect, more = {}) {
+  line("marker-check", { what, tile: node, got: colourOf(got), expect: colourOf(expect), diff: apartOf(got, expect), ...more });
 }
 
 /**
  * The line `what` of the blue plate as a whole: of the pixels 1 px or more inside its rounded edge, the one
  * furthest from every mix of Azurite and Blank, which no colour of the scale, no Ink and no Guide is.
  */
-function readRest(what, node, plate, box) {
+function readRest(what, node, plate, box, more = {}) {
   const got = pickColour(box, insidePlate(plate, 1), farFromMixes);
-  markerCheck(what, node, got, got && nearestMix(got));
+  markerCheck(what, node, got, got && nearestMix(got), more);
 }
+
+/** The fields of a still's second pixel: the one `pick-plate` reads, held to Azurite, or `none` where there is no still. */
+const lowFields = (low) => ({ low: colourOf(low), low_expect: colourOf(low && AZURITE), low_diff: apartOf(low, low && AZURITE) });
 
 /**
  * The six readings of the blue plate that a scripted run makes before `marks` (harness/F.6/SESSION.md,
  * `marker-check`): on `scene` at 48 px to a unit, where each character's own square is drawn in full, a
  * still centred on the tile nearest the sheet's middle for each state of a plate, a word with a square of
- * a character's own behind it (which only a word of two characters or more has), and for a pattern.
+ * a character's own behind it (which only a word of two characters or more has), and for a pattern. Each
+ * still is read twice: the plate as a whole (`readRest`), and the pixel that `pick-plate` reads, at the plate's
+ * middle across and 0.15 units above its lower edge, which is to be Azurite, since a Blank plate with Blank
+ * characters is a mix at every pixel.
  */
 function readStates(scene) {
   const tiles = scene.reply.tiles;
@@ -5871,14 +6066,15 @@ function readStates(scene) {
       }
     }
     if (tile < 0) {
-      markerCheck(what, "none", null, null);
+      markerCheck(what, "none", null, null, lowFields(null));
       continue;
     }
     const camera = { cx: scene.ti[tile] + scene.tw[tile] / 2, cy: 2 * scene.tj[tile] + 1, p: P_NEAR };
     scene.marked = tile;
     drawStill(scene, camera);
     const plate = plateOnStage(scene, tile, camera);
-    readRest(what, nodeOf(scene, tile), plate, readBox(plate));
+    const low = Array.from(readPixel(app.renderer, (plate.left + plate.right) / 2, plate.bottom - 0.15 * camera.p).subarray(0, 3));
+    readRest(what, nodeOf(scene, tile), plate, readBox(plate), lowFields(low));
   }
   scene.marked = -1;
 }
@@ -6366,13 +6562,15 @@ async function countedD(entry) {
   };
 
   /**
-   * A scripted run reads its two marks back in `marks`, by eight lines (harness/F.6/SESSION.md,
+   * A scripted run reads its two marks back in `marks`, by nine lines (harness/F.6/SESSION.md,
    * `marker-check`), each in the frame that first draws its case. Of P, on the first target, before any
    * touch: a pixel 0.15 units above the plate's lower edge, the lightest pixel where its characters are, and
    * the plate as a whole (`readRest`); and the first of them again once the line is on it. Of R, on the
    * second, before the touch that finds it: a pixel in the middle of the ring's width at the plate's upper
    * edge, and the pixel within the ring nearest to the plate's own colour; and, once the line is on it, the
-   * first of them again and the line's own pixel, 0.07 p + 1.5 px above that edge.
+   * first of them again and the line's own pixel, 0.07 p + 1.5 px above that edge. One line of R before the
+   * touch, `pick-ring-width`, holds its width with two pixels of the frame: the one 0.5 px inside its inner
+   * edge is to be Azurite, and the one 0.5 px past it is not.
    */
   const read = new Set();
   const once = (what, reading) => {
@@ -6381,6 +6579,12 @@ async function countedD(entry) {
     reading(what);
   };
   const pixelAt = (x, y) => Array.from(readPixel(app.renderer, x, y).subarray(0, 3));
+  // The device pixel that holds a point, which `readPixel` takes only where the point lies in its upper half: at
+  // 1 device px inside an edge the difference is a pixel that the ring covers in part.
+  const pixelHolding = (x, y) => {
+    const ratio = window.devicePixelRatio;
+    return Array.from(readDevice(Math.floor(x * ratio), Math.floor(y * ratio), 1).subarray(0, 3));
+  };
   const after = (k) => {
     if (!plan.scripted || !marking || n === 0) return;
     const target = targets[n - 1];
@@ -6406,6 +6610,13 @@ async function countedD(entry) {
       const width = pickRingPx(p);
       if (first) {
         once("pick-ring", isAzurite(plate.top + width / 2));
+        once("pick-ring-width", (what) => {
+          const past = pixelHolding(middle, plate.top + width + 0.5);
+          markerCheck(what, node(t), pixelHolding(middle, plate.top + width - 0.5), AZURITE, {
+            past: colourOf(past),
+            past_diff: apartOf(past, AZURITE),
+          });
+        });
         const own = channels(scene.plates[t].colour);
         const inside = insidePlate(plate, width + 0.5);
         once("pick-ring-inside", (what) => markerCheck(what, node(t), pickColour(readBox(plate), inside, nearTo(own)), own));

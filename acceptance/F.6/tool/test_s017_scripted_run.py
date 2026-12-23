@@ -7,7 +7,12 @@ file with the network unused, and every command of these tests runs under `F6_CU
 `f6_support.environment_without_network` sets for every run of every test. Then:
 
 - the pure tests of the pad (`cargo test --locked --offline --test logic`) pass: they link no call on the pointer;
-- `f6-harness --scripted --into DIR` ends with status 0, never 87, within the scripted limit; its last line is a
+- the binary's own unit tests (`cargo test --locked --offline --bin f6-harness`) pass: they hold, among other things, the
+  words and the starts that the binary takes and refuses;
+- a start with `F6_HIDE_IN` set that is not `--scripted`, here `--sheets-out DIR`, which opens no window, ends with status
+  2, says why on standard error and makes no folder;
+- `f6-harness --scripted --into DIR` ends with status 0, never 87, within the scripted limit, lengthened by what the log's
+  `again` lines allow; its last line is a
   folder under DIR whose `session.log` has `round=all`, a `panel` line for each panel of the four rounds, frames in
   every leg that a scripted run makes, a `refused` line for the T it played, no `pad` line with `on=1`, no `answer`
   line, and ends with `done`; and a frame with `fam=1` exists, and every such frame has `uploads` of at least 1
@@ -15,8 +20,11 @@ file with the network unused, and every command of these tests runs under `F6_CU
 - the window of the run stands aside, so that the run goes on while the owner works: its log has one `window` line with
   `placed=aside` whose window cannot take the keyboard (`focusable=0`), stands at the floating level (`level=floating`), stands on every Space (`spaces=all`) and has no title bar (`titled=0`), each read back from the window, and
   shows a `seen` (as the form defines it) of no more than 26 by 26 points (`seen_width` and `seen_height` of 26 or less; the corner asked for is 24 and 2 points are for rounding), and no `window` line with
-  `placed=moved`; it has no `page-hidden` line (a run whose page was hidden has frames that paused and timings that are not sound,
-  and is made again: the message says in which leg); and a `stray` line stands just before `done`, counting no key;
+  `placed=moved`; no leg's last try had the page hidden (a leg that a `page-hidden` line fell within is run again, and every
+  reading of a leg here is of its last try, `f6_scripted.last_tries`; where a last try was hidden the run is made again, and the
+  message says in which leg); and a `stray` line stands just before `done`, counting no key;
+- the run is started with `F6_HIDE_IN=click-mid-2:600`, and the log as written holds the made span, the `again` line and a
+  second try with the tiles of the first;
 - its folder holds `pad.jsonl` (the pad's own log, which the reckoning reads for statement 18 alone) with played
   `touch`, `scroll`, `pressure` and `click` lines, a `tap` line for each `tap` line of the log (each `made=0`,
   `why=no_pad`) and no `cursor` line;
@@ -37,8 +45,8 @@ file with the network unused, and every command of these tests runs under `F6_CU
   clicks;
 - the lines the run writes to check itself say right, each with at least one of its kind (`scroll-check` of a slide
   right and one down, `pinch-check` about a point off the stage's middle, `flip-check`, `hit-check`, `played-outside`,
-  `marker-check` with the four readings of 5c's rings in each ring leg, the eight readings of 5d's marks in `marks` and the six
-  of the blue plate before it,
+  `marker-check` with the four readings of 5c's rings in each ring leg, the nine readings of 5d's marks in `marks` and the six
+  of the blue plate before it, each of which reads Azurite at the pixel of `pick-plate` too,
   `family-check`; SESSION.md, "The lines of a scripted run alone");
 - the harness's source holds the calls on the pointer in `src/pad/cursor.rs` alone, and holds nowhere any call that
   posts an event to the system, makes a mouse, key or scroll event, taps the system's events, or hides, locks or moves
@@ -59,9 +67,25 @@ from collections import defaultdict
 from pathlib import Path
 
 import f6_blue as B
-from f6_scripted import legs_of, pad_lines, seventeen, sources, word
+import f6_taps as T
+from f6_scripted import (
+    SEAM_LEG,
+    SEAM_MS,
+    allowed_seconds,
+    hidden_problems,
+    last_tries,
+    legs_of,
+    pad_lines,
+    seam_problems,
+    seventeen,
+    sources,
+    system_repeats,
+    word,
+)
 from f6_support import (
     EXECUTABLES,
+    HIDE_IN,
+    MINUTE,
     PIXI,
     SCRIPTED_LIMIT,
     TRAP,
@@ -173,6 +197,32 @@ class Logic(unittest.TestCase):
         self.assertEqual(0, done.returncode, said(done))
         self.assertRegex(done.stdout, r"test result: ok\. [1-9]\d* passed; 0 failed")
 
+    def test_s017_the_unit_tests_of_the_binary_pass(self) -> None:
+        # Satisfied by the code as it stands.
+        # Wrong if: one of them fails, or none runs, or the one that holds the refusal of `F6_HIDE_IN` outside a scripted
+        # run, a sitting among them, is gone.
+        done = seventeen().binary_tests()
+        self.assertEqual(0, done.returncode, said(done))
+        self.assertRegex(done.stdout, r"test result: ok\. [1-9]\d* passed; 0 failed")
+        self.assertRegex(done.stdout, r"the_made_hidden_page_is_a_scripted_runs_alone_and_in_its_one_form \.\.\. ok")
+
+
+class SeamRefused(unittest.TestCase):
+    def test_s017_the_word_of_the_made_hidden_page_is_refused_by_a_start_that_is_not_scripted_and_no_folder_is_made(self) -> None:
+        # Satisfied by the code as it stands.
+        # Wrong if: a start that is not `--scripted` takes the word: it ends with another status, says nothing of the word,
+        # or does what it was started for. `--sheets-out` is the one such start that a test may make, since it opens no
+        # window; no test starts `--sitting`.
+        exe = seventeen().executables()["f6-harness"]
+        folder = scratch("f6-seam-refused-") / "sheets"
+        env = {**seventeen().env, HIDE_IN: f"{SEAM_LEG}:{SEAM_MS}"}
+        self.assertEqual("1", env.get(TRAP))
+        done = run([exe, "--sheets-out", str(folder)], cwd=folder.parent, env=env, timeout=MINUTE)
+        self.assertEqual(2, done.returncode, said(done))
+        self.assertIn(HIDE_IN, done.stderr, said(done))
+        self.assertIn("--scripted", done.stderr, said(done))
+        self.assertFalse(folder.exists(), "the refused start made the folder")
+
 
 class ScriptedRun(unittest.TestCase):
     def test_s017_the_three_executables_are_built_and_only_f6_harness_is_started(self) -> None:
@@ -184,22 +234,18 @@ class ScriptedRun(unittest.TestCase):
         ran = seventeen().scripted()
         self.assertNotEqual(87, ran.done.returncode, "a call on the pointer ended the run: " + said(ran.done))
         self.assertEqual(0, ran.done.returncode, said(ran.done))
-        self.assertLessEqual(ran.seconds, SCRIPTED_LIMIT, "the run is to end by itself within the scripted limit")
+        allowed = allowed_seconds(seventeen().raw_log())
+        self.assertLessEqual(ran.seconds, SCRIPTED_LIMIT + allowed, "the run is to end by itself within the limit and what its repeats allow")
 
     def test_s017_the_window_stood_aside_and_the_page_was_never_hidden(self) -> None:
-        # Wrong if: a `page-hidden` line stands (the page's frames paused while its window was covered, and the timings after the
-        # pause are not sound: the run is to be made again, and the harness is not at fault); or the log has no `window placed=aside`
+        # Wrong if: a `page-hidden` line that names a leg stands in that leg's last try (the page's frames paused while its window
+        # was covered, and the timings after the pause are not sound: the run is to be made again, and the harness is not at fault,
+        # unless the line says it was made); or the log has no `window placed=aside`
         # line, or it has more than one, or its window could take the keyboard (`focusable` not 0), stood at another level than
         # `floating`, did not stand on every Space (`spaces` not `all`), had a title bar (`titled` not 0), or had a `seen`, as the form defines it, of more than 26 by 26 points (`seen_width` or `seen_height` over 26); or a `window
         # placed=moved` line stands; or no `stray` line stands just before `done`, or it counts a key.
-        log = seventeen().log()
-        for kind, fields in log:
-            if kind == "page-hidden":
-                self.fail(
-                    f"the page was hidden in the leg {fields.get('leg')} at {fields.get('at')} ms of the page's clock (part {fields.get('part')}): "
-                    "its frames paused and the timings of the run are not sound. The run is to be made again; this does not say "
-                    "that the harness is at fault"
-                )
+        log = seventeen().raw_log()
+        self.assertEqual([], hidden_problems(log))
         windows = [f for k, f in log if k == "window"]
         aside = [f for f in windows if f.get("placed") == "aside"]
         self.assertEqual(1, len(aside), f"one `window placed=aside` line is wanted: {windows}")
@@ -216,6 +262,14 @@ class ScriptedRun(unittest.TestCase):
         self.assertEqual("done", log[-1][0])
         self.assertEqual("stray", log[-2][0], "a `stray` line stands just before `done`")
         self.assertEqual("0", log[-2][1].get("keys"), f"a real key reached the page: {log[-2][1]}")
+
+    def test_s017_the_made_hidden_page_has_the_leg_run_again_with_the_same_tiles(self) -> None:
+        # Wrong if: the word made no span, or one outside the first try of the leg, or one under its time; no `again` line
+        # follows with try=2; the second try names other tiles (what the try had changed was not put back).
+        raw = seventeen().raw_log()
+        for _, f in system_repeats(raw):
+            print(f"the system hid the page: the leg {f.get('leg')} was run again (try {f.get('try')})", file=sys.stderr)
+        self.assertEqual([], seam_problems(raw), SEAM_LEG)
 
     def test_s017_its_last_line_is_a_folder_under_dir_with_a_log(self) -> None:
         # Wrong if: the last line is not the full path of a folder under DIR.
@@ -306,7 +360,7 @@ class ScriptedRun(unittest.TestCase):
         self.assertIn("pressure", kinds, "a played pressure line (round 5d's clicks)")
         self.assertIn("click", kinds, "a played click line (round 5d's clicks)")
         taps = [x for x in lines if x.get("kind") == "tap"]
-        in_log = [f for k, f in seventeen().log() if k == "tap"]
+        in_log = [f for k, f in seventeen().raw_log() if k == "tap"]
         self.assertTrue(in_log, "the log holds `tap` lines")
         self.assertEqual(len(in_log), len(taps), "a `tap` line of pad.jsonl for each `tap` line of the log")
         self.assertEqual(sorted(int(f["seq"]) for f in in_log), sorted(int(x["seq"]) for x in taps))
@@ -554,8 +608,9 @@ class SelfChecks(unittest.TestCase):
             with self.subTest(line=f):
                 self.assertEqual("0", f.get("diff"), f)
 
-    def test_s017_the_eight_readings_of_the_marks_in_marks_find_the_blue_plate_its_white_characters_and_the_blue_ring(self) -> None:
-        # Wrong if: `marks` has not exactly one line of each of the eight; the picked plate does not read Azurite, with and without the
+    def test_s017_the_nine_readings_of_the_marks_in_marks_find_the_blue_plate_its_white_characters_and_the_blue_ring(self) -> None:
+        # Wrong if: `marks` has not exactly one line of each of the nine; the pixel just past the ring's inner edge is within 40 of
+        # Azurite (a ring wider than it is to be); the picked plate does not read Azurite, with and without the
         # line; a character on it does not read nearer Blank than Ink (124 or less from Blank); a pixel inside the plate's edge is no
         # mix of Azurite and Blank; the ring or the line's own pixel does not read Azurite; no pixel inside the ring reads the plate's
         # own colour; an `expect` is other than the form's; a `diff` is not that of its `got` and `expect`; a reading of the marks
@@ -565,7 +620,7 @@ class SelfChecks(unittest.TestCase):
         found = [f for k, f in part if k == "marker-check" and f.get("what", "").startswith("pick-")]
         self.assertEqual([], B.reading_problems(found, B.PICK_IN_MARKS))
         in_log = [f for k, f in log if k == "marker-check" and f.get("what", "") in B.PICK_IN_MARKS]
-        self.assertEqual(len(B.PICK_IN_MARKS), len(in_log), "the eight stand in `marks` and nowhere else")
+        self.assertEqual(len(B.PICK_IN_MARKS), len(in_log), "the nine stand in `marks` and nowhere else")
         marked = {f["mark"]: f["tile"] for k, f in part if k == "target"}
         for f in found:
             with self.subTest(what=f["what"]):
@@ -575,7 +630,7 @@ class SelfChecks(unittest.TestCase):
     def test_s017_the_blue_plate_is_read_on_a_tile_of_each_state_and_on_a_pattern_before_marks(self) -> None:
         # Wrong if: the log has not exactly one line of each of the six; one found no tile (`got=none`); a pixel inside a picked
         # plate is no mix of Azurite and Blank (a scale's colour, a square, a band or an Ink edge left showing); an `expect` is no
-        # such mix; a line stands after the `leg` line of `marks`; or two of the six were read on one tile.
+        # such mix; the pixel that `pick-plate` reads is not Azurite (a plate left unfilled, or filled with Blank); a line stands after the `leg` line of `marks`; or two of the six were read on one tile.
         log = seventeen().log()
         at = [i for i, (k, f) in enumerate(log) if k == "marker-check" and f.get("what", "").startswith("pick-state-")]
         found = [log[i][1] for i in at]
@@ -623,16 +678,19 @@ class ReadersOnMadeUpReadings(unittest.TestCase):
             "pick-plate-char": ("180,200,226", "255,255,255", "75"), "pick-plate-rest": ("143,174,212", "143,173,212", "1"),
             "pick-ring": ("30,90,168", "30,90,168", "0"), "pick-ring-line": ("30,90,168", "30,90,168", "0"),
             "pick-ring-inside": ("175,191,104", "175,191,104", "0"), "pick-line-outer": ("30,90,168", "30,90,168", "0"),
+            "pick-ring-width": ("30,90,168", "30,90,168", "0"),
         }  # fmt: skip
         out = {w: {"what": w, "got": g, "expect": e, "diff": d} for w, (g, e, d) in right.items()}
+        out["pick-ring-width"].update(past="175,191,104", past_diff="145")
         for name, fields in changed.items():
             out[name.replace("_", "-")].update(fields)
         return list(out.values())
 
     def test_s017_the_reader_of_the_readings_passes_the_right_ones_and_names_each_fault(self) -> None:
-        # Wrong if: eight right readings are named, or one missing, one twice, the lighter plate of the first form with `diff=0`, a
+        # Wrong if: nine right readings are named, or one missing, one twice, the lighter plate of the first form with `diff=0`, a
         # character not drawn or drawn in Ink, a scale's colour left on the plate, a ring that fills the plate, a wrong `diff`, no
-        # reading, or a diff over its bound is passed.
+        # reading, a diff over its bound, a ring so wide that the pixel past it reads Azurite or nearly, or a line of the width with
+        # no `past` is passed.
         self.assertEqual([], B.reading_problems(self.lines(), B.PICK_IN_MARKS))
         right = self.lines()
         self.assertTrue(B.reading_problems(right[1:], B.PICK_IN_MARKS), "one missing")
@@ -648,16 +706,29 @@ class ReadersOnMadeUpReadings(unittest.TestCase):
             "a diff that is not got less expect": self.lines(pick_line_outer={"got": "31,90,168"}),
             "no reading": self.lines(pick_ring_line={"got": "none", "expect": "none", "diff": "none"}),
             "over its bound": self.lines(pick_plate_rest={"got": "146,173,212", "diff": "3"}),
+            "a wide ring": self.lines(pick_ring_width={"past": "30,90,168", "past_diff": "0"}),
+            "a wide ring's edge": self.lines(pick_ring_width={"past": "69,90,168", "past_diff": "39"}),
+            "a past_diff that is not past less Azurite": self.lines(pick_ring_width={"past_diff": "146"}),
+            "no past": self.lines(pick_ring_width={"past": "none", "past_diff": "none"}),
         }.items():  # fmt: skip
             with self.subTest(fault=name):
                 self.assertTrue(B.reading_problems(faulty, B.PICK_IN_MARKS), name)
 
     def test_s017_the_reader_of_the_readings_holds_the_six_states_to_their_names_and_to_a_mix(self) -> None:
         # Wrong if: six right readings are named, or a state missing, or one with no tile found, is passed.
-        six = [{"what": w, "got": "30,90,168", "expect": "30,90,168", "diff": "0"} for w in B.PICK_STATES]
+        six = [{"what": w, "got": "30,90,168", "expect": "30,90,168", "diff": "0", "low": "30,90,168", "low_expect": "30,90,168",
+                "low_diff": "0"} for w in B.PICK_STATES]  # fmt: skip
         self.assertEqual([], B.reading_problems(six, B.PICK_STATES))
         self.assertTrue(B.reading_problems(six[:5], B.PICK_STATES))
         self.assertTrue(B.reading_problems(six[:5] + [{"what": B.PICK_STATES[5], "got": "none", "expect": "none", "diff": "none"}], B.PICK_STATES))
+        for name, fields in {
+            "a Blank plate with Blank characters": dict(got="255,255,255", expect="255,255,255", low="255,255,255", low_diff="225"),
+            "a low_diff that is not low less Azurite": dict(low="31,90,168"),
+            "a low_expect that is the colour found": dict(low="255,255,255", low_expect="255,255,255"),
+            "no second reading": dict(low="none", low_expect="none", low_diff="none"),
+        }.items():
+            with self.subTest(fault=name):
+                self.assertTrue(B.reading_problems(six[:5] + [{**six[5], **fields}], B.PICK_STATES), name)
 
 
 class Reckoning(unittest.TestCase):
@@ -709,6 +780,121 @@ class Reckoning(unittest.TestCase):
         }.items():  # fmt: skip
             with self.subTest(statement=name):
                 self.assertLessEqual(wanted, set(printed[name]), sorted(wanted - set(printed[name])))
+
+
+def made_up(text: str) -> list[tuple[str, dict[str, str]]]:
+    """Lines of a log made up by hand, one a line."""
+    return [(w[0], dict(x.split("=", 1) for x in w[1:])) for w in (line.split() for line in text.splitlines()) if w]
+
+
+HIDDEN = "page-hidden at=900 leg=click-mid-2 part=2"
+SHOWN = "page-shown at=1500 after_ms=600.4"
+
+
+def seam_log(*, made: str = " made=1", again: str = "again leg=click-mid-2 try=2 allow_ms=5000", tiles: str = "a b", after: str = "600.4") -> str:
+    """A run whose first try of `click-mid-2` had the page hidden and whose second had not."""
+    second = "\n".join(f"target n={n} leg=click-mid-2 tile={t}" for n, t in enumerate(tiles.split(), 1))
+    return f"""
+window placed=aside
+leg name=click-mid-2
+target n=1 leg=click-mid-2 tile=a
+{HIDDEN}{made}
+page-shown at=1500 after_ms={after}{made}
+target n=2 leg=click-mid-2 tile=b
+{again}
+leg name=click-mid-2
+{second}
+leg name=click-tempt
+done
+"""
+
+
+class RepeatsOnMadeUpLogs(unittest.TestCase):
+    """The readers of a leg run again, tried on logs made up by hand (no run)."""
+
+    def test_s017_a_withdrawn_try_is_left_out_but_for_what_is_kept_and_a_log_with_no_again_line_is_unchanged(self) -> None:
+        # Wrong if: a line of the withdrawn try stays, a `window`, `error`, `pad`, `answer`, `refused` or `taps-off` line of it or
+        # another leg's `tap` is lost, an earlier standing of the same leg is left out too, or a log with no `again` is touched.
+        text = """
+leg name=family-near
+family words=1
+leg name=family-near
+family words=2
+tap seq=1 leg=family-near
+tap seq=2 leg=other
+window placed=moved
+error at=1
+pad on=1
+answer name=x value=1
+refused what=t
+taps-off why=slow
+frame at=0
+again leg=family-near try=2 allow_ms=10
+leg name=family-near
+family words=3
+done
+"""
+        got = last_tries(made_up(text))
+        self.assertEqual(
+            ["leg", "family", "tap", "window", "error", "pad", "answer", "refused", "taps-off", "leg", "family", "done"],
+            [k for k, _ in got],
+        )
+        self.assertEqual(["1", "3"], [f["words"] for k, f in got if k == "family"])
+        self.assertEqual(["other"], [f["leg"] for k, f in got if k == "tap"])
+        self.assertEqual(["1", "3"], [f["words"] for part in legs_of(got)["family-near"] for k, f in part if k == "family"])
+        plain = made_up("leg name=free\npage-hidden at=1 leg=free part=1\ndone")
+        self.assertEqual(plain, last_tries(plain))
+
+    def test_s017_a_leg_run_again_after_the_system_hid_it_passes_and_a_last_try_still_hidden_fails(self) -> None:
+        # Wrong if: the hidden first try fails the run, a hidden last try passes, or a line that names no leg is held to one.
+        passes = made_up(seam_log(made=""))
+        self.assertEqual([], hidden_problems(passes))
+        self.assertEqual(["click-mid-2"], [f["leg"] for _, f in system_repeats(passes)])
+        self.assertEqual(5.0, allowed_seconds(passes))
+        third = made_up(f"leg name=free\n{HIDDEN}\nagain leg=free try=2 allow_ms=100000\nleg name=free\n"
+                        "page-hidden at=2 leg=free part=1\nagain leg=free try=3 allow_ms=100000\nleg name=free\n"
+                        "page-hidden at=3 leg=free part=1\ndone")  # fmt: skip
+        found = hidden_problems(third)
+        self.assertEqual(1, len(found), found)
+        self.assertIn("leg free", found[0])
+        self.assertIn("made again", found[0])
+        self.assertEqual(180, allowed_seconds(third), "the allowance is held to 180 s")
+        self.assertEqual([], hidden_problems(made_up("page-hidden at=1 leg=none part=1\ndone")))
+
+    def test_s017_a_made_hidden_page_is_not_taken_for_the_systems(self) -> None:
+        # Wrong if: a made span counts among the legs the system hid, or one left in a last try is told as the system's doing.
+        run_again = made_up(seam_log())
+        self.assertEqual([], hidden_problems(run_again))
+        self.assertEqual([], system_repeats(run_again))
+        left = hidden_problems(made_up(f"leg name=click-mid-2\n{HIDDEN} made=1\ndone"))
+        self.assertEqual(1, len(left), left)
+        self.assertIn("F6_HIDE_IN", left[0])
+        self.assertNotIn("made again", left[0])
+
+    def test_s017_the_reader_of_the_seam_passes_the_right_log_and_names_each_fault(self) -> None:
+        # Wrong if: a right log is named, or a span not marked made, too short, with no `again` or try=3, or a second try with
+        # other tiles, in another order or with none, or a second made span, is passed.
+        self.assertEqual([], seam_problems(made_up(seam_log())))
+        twice = seam_log().replace("leg name=click-tempt", f"leg name=click-tempt\n{HIDDEN} made=1\n{SHOWN} made=1")
+        for name, text in {
+            "nothing made": seam_log(made=""),
+            "too short": seam_log(after="599"),
+            "not run again": seam_log(again="played what=key"),
+            "try 3": seam_log(again="again leg=click-mid-2 try=3 allow_ms=5000"),
+            "other tiles": seam_log(tiles="c d"),
+            "another order": seam_log(tiles="b a"),
+            "no tiles": seam_log(tiles=""),
+            "a second made span": twice,
+        }.items():
+            with self.subTest(fault=name):
+                self.assertTrue(seam_problems(made_up(text)), name)
+
+    def test_s017_the_seq_of_the_taps_is_counted_over_the_withdrawn_tries_too(self) -> None:
+        # Wrong if: the numbers from 1 are asked of the last tries alone, in which the taps of a withdrawn try are not.
+        raw = made_up("leg name=a\ntap seq=1 leg=a cause=probe\nagain leg=a try=2 allow_ms=1\nleg name=a\n"
+                      "tap seq=2 leg=a cause=probe\ndone")  # fmt: skip
+        self.assertEqual([], T.tap_problems(last_tries(raw), [], raw))
+        self.assertTrue(T.tap_problems(last_tries(raw), []))
 
 
 class StaticCheck(unittest.TestCase):

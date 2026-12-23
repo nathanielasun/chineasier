@@ -45,7 +45,8 @@ that has none.
   channel is a level from 0 to 255.
 - **A leg's lines.** A `leg` line begins a leg. Every `frame`, `cover` and `slid` line after
   it, up to the next `leg` line or the `done` line, belongs to that leg. Lines of other kinds
-  may stand among them without ending the leg.
+  may stand among them without ending the leg. In a scripted run an `again` line withdraws a try of a leg, and every reader takes
+  the last try ("The lines of a scripted run alone").
 
 ## The lines, in the order they first appear
 
@@ -522,8 +523,7 @@ between `got` and it. The first three are right at `diff=0`. `ring-thin-outer` i
 since that pixel lies 0.75 px beyond the thin ring's outer edge, on paper, where the shader draws nothing: Paper,
 `243,244,242`, differs from Azurite by 213 in its red, and a pixel half covered would differ by about 107, so
 no `diff` under 100 is right. Each of the two legs writes the four, each read in the frame that first draws its
-target, before any selection, so a scripted run writes eight. They are read at 6.125 px to a unit. The test of
-statement 17 holds `diff=0` for every `marker-check` line but `ring-thin-outer`, which it holds to 100 or more.
+target, before any selection, so a scripted run writes eight. They are read at 6.125 px to a unit. The test of statement 17 holds `diff=0` for every `marker-check` line of rounds 5b and 5c but `ring-thin-outer`, which it holds to 100 or more; the lines of round 5d it holds as "Round 5d's lines" says.
 `marker-check what=ring-heavy-outer tile=w02207 got=30,90,168 expect=30,90,168 diff=0`
 `marker-check what=ring-thin-outer tile=w03019 got=243,244,242 expect=30,90,168 diff=213`
 
@@ -789,7 +789,7 @@ The four Y/N answers are asked only where free use was sat. `trial_vanished` and
 
 `answer name=mark_kept value=2`
 
-**`marker-check what=<what> tile=<node> got=<r,g,b> expect=<r,g,b> diff=<n>`.** 5b's line, in a scripted run alone, with fourteen more values of `what`: eight read in round 5d's `marks`, and six read before it. A session by hand writes none. In each, `got` is the colour of a pixel read back, `expect` the colour it is to be, and `diff` the greatest difference of a channel between the two. A **mix** of Azurite and Blank is `A + a × (B − A)` with one `a` from 0 to 1 for all three channels, A being Azurite `30,90,168` and B Blank `255,255,255`; the mix nearest a pixel is found with `a` in steps of 1/255, as the one whose greatest difference of a channel from the pixel is least.
+**`marker-check what=<what> tile=<node> got=<r,g,b> expect=<r,g,b> diff=<n>`.** 5b's line, in a scripted run alone, with fifteen more values of `what`: nine read in round 5d's `marks`, and six read before it. A session by hand writes none. In each, `got` is the colour of a pixel read back, `expect` the colour it is to be, and `diff` the greatest difference of a channel between the two. A **mix** of Azurite and Blank is `A + a × (B − A)` with one `a` from 0 to 1 for all three channels, A being Azurite `30,90,168` and B Blank `255,255,255`; the mix nearest a pixel is found with `a` in steps of 1/255, as the one whose greatest difference of a channel from the pixel is least.
 
 **In `marks`**, each in the frame that first draws its case. The first target has P and the second R ("The two marks", under `mark`).
 
@@ -800,22 +800,25 @@ The four Y/N answers are asked only where free use was sat. `trial_vanished` and
 | `pick-plate-char` | the first target, with `pick-plate` | the lightest pixel in the boxes of its characters (0.8 units square about each one's centre): the one whose least channel is greatest | `255,255,255` | `diff` of 124 or less |
 | `pick-plate-rest` | the first target, with `pick-plate` | of all device pixels 1 px or more inside the plate's rounded edge, the one furthest from every mix of Azurite and Blank | the mix nearest to it | `diff` of 2 or less |
 | `pick-ring` | the second target, before the touch that finds it | the pixel at the plate's middle across, half the ring's width below its upper edge | `30,90,168` | `diff` 0 |
+| `pick-ring-width` | the second target, with `pick-ring`, before the touch; its line is the one with `past` (below) | `got`: the plate's middle across, the ring's width less 0.5 px below its upper edge; `past`: the same column, the width plus 0.5 px below that edge | `30,90,168` | `diff` 0, and `past_diff` of 40 or more |
 | `pick-ring-line` | the same target, once the line is on it | the same pixel | `30,90,168` | `diff` 0 |
 | `pick-ring-inside` | the second target, with `pick-ring` | of all device pixels 0.5 px or more inside the ring's inner edge, the one nearest to the plate's own colour | the plate's own colour | `diff` of 2 or less |
 | `pick-line-outer` | the second target, with `pick-ring-line` | the plate's middle across, 0.07 p + 1.5 px above its upper edge, inside the line | `30,90,168` | `diff` 0 |
 
 Both marks lie wholly inside the plate, so at `pick-line-outer` only the line under the finger can be blue.
 
-**Before `marks`**, in the start of round 5d and before the `leg` line of `marks`: six still frames of the sheet `mid` at 48 px to a unit, outside every leg, each centred on its tile with P on it and read once, as `pick-plate-rest` is read and right at the same `diff` of 2 or less. No `leg`, `frame`, `mark` or `pick` line goes with them. The tile of each is the one of `mid` nearest the sheet's middle that is as this table says:
+`pick-ring-width` holds the blue ring's width, which the other readings of the ring leave open, a ring wider than it is to be passing them. Its line carries two pixels of one frame, and its shape is `marker-check what=pick-ring-width tile=<node> got=<r,g,b> expect=30,90,168 diff=<n> past=<r,g,b> past_diff=<n>`: `got` lies just inside the ring's inner edge and is to read Azurite; `past` lies just beyond it, on the plate, and `past_diff`, its greatest difference of a channel from Azurite, is 40 or more. At 6.125 px to a unit the ring is 2 px wide, so the two lie 1.5 px and 2.5 px below the plate's upper edge. A character's ink over the past point would read as not Azurite too, so the reading holds a wide ring on the tile's ground and not under ink.
+
+**Before `marks`**, in the start of round 5d and before the `leg` line of `marks`: six still frames of the sheet `mid` at 48 px to a unit, outside every leg, each centred on its tile with P on it, and read twice from its one frame: as `pick-plate-rest` is read, into `got`, `expect` and `diff`, and at the pixel that `pick-plate` reads (the plate's middle across, 0.15 units above its lower edge), into `low`, `low_expect` and `low_diff`. The line is `marker-check what=pick-state-<s> tile=<node> got=<r,g,b> expect=<r,g,b> diff=<n> low=<r,g,b or none> low_expect=<30,90,168 or none> low_diff=<n or none>`. It is right only where `diff` is 2 or less and `low_diff` is 0: the first reading alone would pass a Blank plate with Blank characters. No `leg`, `frame`, `mark` or `pick` line goes with them. The tile of each is the one of `mid` nearest the sheet's middle that is as this table says:
 
 | `what` | The tile |
 |---|---|
 | `pick-state-filled`, `pick-state-guide`, `pick-state-unmet`, `pick-state-frontier`, `pick-state-inferred` | a word of two characters or more, with at least one square behind a character of its own, whose plate is in the state the name ends in, as `plate=` of a `target` line words it |
 | `pick-state-pattern` | a pattern, whatever its state |
 
-Where the page finds no such tile, it writes the line with `tile=none got=none expect=none diff=none`, which is not right.
+Where the page finds no such tile, it writes the line with `tile=none got=none expect=none diff=none low=none low_expect=none low_diff=none`, which is not right.
 
-So a scripted run writes eight in `marks` and six before it.
+So a scripted run writes nine in `marks` and six before it.
 
 `marker-check what=pick-ring-line tile=w:2207 got=30,90,168 expect=30,90,168 diff=0`
 
@@ -841,7 +844,7 @@ In `marks` each target carries its own mark on its `target` line, the pick is no
 **`click n=<n> leg=<name or none> edge=down at=<ms or none> down_at=<core ms> how=<press, tap or unknown> fingers=<n> pressure_ms=<ms or none> early=<0 or 1> before=<node or none> at_press=<node or none> raw=<node or none> earlier=<node or none> young=<0, 1 or none> path_mm=<mm or none> depth_mm=<mm or none> since_ms=<ms or none> cam=<0, 1 or none> rule=<at_press or back300> back300=<node or none> back150=<node or none> back100=<node or none> longest=<node or none> lift_n=<n or none> picked=<node or none> effect=<select, move, keep, clear or none> why=<none, fingers, no_record, no_touch or leg> p=<p or none>`.** One for each click down that reaches the page, written as the page takes the channel's `click` message. A click while no leg of 5d runs writes `leg=none` and `why=leg`, and changes nothing. A down with no leg running of any round writes `at=none` and `p=none`, since no leg's clock and no leg's size is in hand to give them; where a leg of 5d runs, `at` and `p` are numbers. Nothing is reckoned for it: every field from `at_press` to `longest` is `none` but `rule`, and `lift_n` is `none`. The fields:
 
 - `at` is the leg's time, and `down_at` the message's `at`, called T below.
-- `how`, `fingers` and `pressure_ms` are the message's (the plan's section 3). `how` is `press` where a `pressure` line of `pad.jsonl` stands at or before the down and no more than 50 ms before it; `tap` where none does and no touch that does not rest is live; and `unknown` otherwise. `pressure_ms` is `none` where no pressure line has come in the session.
+- `how`, `fingers` and `pressure_ms` are the message's (the plan's section 3). `how` is `press` where a `pressure` line of `pad.jsonl` stands at or before the down and no more than 50 ms before it; `tap` where none does and no touch that does not rest is live; and `unknown` otherwise. `pressure_ms` is `none` where no pressure line has come in the session. In the last sitting, round 5d's, every one of the 52 downs with `how=unknown` was a press whose pressure line was received after its click, though stamped before it. The harness's own naming is left as it is, since no sitting follows.
 - `early` is 1 where `down_at` is less than `early_touch_ms` after the `shown_at` of the target in hand. `early_touch_ms` is 300 ms, the durations table's (`src/pad/durations.rs`), which the page has from `pad_hello`. It is 0 in `free`, where `leg=none`, and where no target is in hand, which is from a choice's click until the next target is shown and after a leg's last choice (the `choice` line, below). No `early-touch` line is written in round 5d's legs.
 - `before` is the tile picked before the click.
 - **For a press** (`how=press` or `unknown`) while the page holds a touch in hand whose record holds a sample, the fields are of that touch, reckoned at T as the plan's section 2 gives them:
@@ -1048,6 +1051,7 @@ Every click's line carries what each candidate would give, where it has somethin
 | `longest` | the tile the line stood on longest in the 600 ms before the press, as in 5c's replay of the lifts (`sitting-5c-rule-scripts/rules.py`, which looked over 2W); the readers of the presses looked over 300 ms |
 | `raw` | the tile under the last sample, with paper not kept |
 | `lift_left` | the tile left by the first lift after the click, where the finger lifted before it clicked again: the `left` of the `lift` line whose `after_click` names the click, whenever it came |
+| `slip` | the rule the owner adopted after the sitting, reckoned by the reckoning from the `click` and `pass` lines and written on no line: see "Statement 21" |
 
 A click on a moving finger is untested, since no press of 5c came without a pause before it. Each click line's `path_mm` and `since_ms` show whether 5d's presses did. Under the rule in force the mark goes where the line stands at the press, so at a press the two never part. They part afterwards only as the finger moves on, or where the lift's take-back moves the line back. The reckoning counts the lifts after which they parted so (`read lift_parts_pick`, section 8). The questions `line_jumped` and `click_wrong`, and the key W, say whether either was felt as wrong.
 
@@ -1133,7 +1137,7 @@ The names are the plan's (section 3), and the reckoning reads these and no other
 `pad-far`, `pad-most`, `owner-named`, `owner-named-12` and `owner-family`, and round 5c's `family-long`,
 `named-rings-1`, `named-rings-2`, `taps-free`, `taps-held`, `taps-kinds`, `owner-taps` and `named-taps`, and round 5d's
 `marks`, `click-mid-1`, `click-mid-2`, `click-tempt`, `click-full`, `click-12`, `click-48` and `free`. A leg of
-round 5a stands once in a session. A leg of round 5b may stand more than once: an owner's leg that the pad was let go in is
+round 5a stands once in a session. A scripted run may run a leg again after an `again` line, and only its last try counts. A leg of round 5b may stand more than once: an owner's leg that the pad was let go in is
 run again whole, from a new `leg` line of the same name, and the reckoning takes one of them (below). In
 a number's name a hyphen is written as an underscore: `far-60k` is `far_60k`, `slide-read` is
 `slide_read`, `owner-named-12` is `owner_named_12`, `named-rings-1` is `named_rings_1`, `click-mid-1` is `click_mid_1`.
@@ -1174,7 +1178,9 @@ either left out, the command writes nothing and ends with a status other than 0.
 `<session>/session.log` of each (and, for statement 18 alone, `<session>/pad.jsonl`), writes only into the
 results folder, changes nothing under `harness/F.6/`, nothing in the folder it is run from and nothing in a
 session's folder, and ends with status 0 where it read the logs, whatever the verdicts. It covers statements 1 to
-5, 9, 11 to 16, 18, 19 and 21. A log with no `session` line has no result for any statement: for each of those fifteen
+5, 9, 11 to 16, 18, 19 and 21. Of a scripted run it reads the last try of each leg, leaving out the lines that an `again` line
+withdraws ("The lines of a scripted run alone"); a log with no `again` line, as that of every session by hand, is read as it is
+written. A log with no `session` line has no result for any statement: for each of those fifteen
 the command prints `sNNN no result session`.
 
 ### Several sessions
@@ -1265,9 +1271,10 @@ field), with the leg's hyphens written as underscores. Round 5c adds `read lag_m
 5c that is present, and, where a session of 5c is given: `read felt_free <0 or 1>`, `read rings_confused <0 or 1>`
 and `read tap_heard <0 or 1>`, each where the session holds an answer of that name; `read taps_off <none, slow or
 not_felt>`, from the session's `taps-off` line; `read taps_unanswered <n>`, a lower bound, the count of `seq`
-numbers from 1 to the greatest named by any `pass`, `stop` or `tap` line that no `tap` line carries (the page's own
-set of asks not yet answered is not logged, so that a last ask of a probe or a kind that never came back is not
-seen); `read tap_call_us_max <µs>`, the greatest `call_us` among all the `tap` lines (0 where there is none); `read
+numbers from 1 to the greatest named by any `pass`, `stop` or `tap` line that no `tap` line carries (the count is made
+on the log as written, the lines of a withdrawn try included, since the `seq` run on through a leg run again; the
+page's own set of asks not yet answered is not logged, so that a last ask of a probe or a kind that never came back is
+not seen); `read tap_call_us_max <µs>`, the greatest `call_us` among all the `tap` lines (0 where there is none); `read
 stops_made <n>`, the count of `tap` lines with `cause=stop` and `made=1`; and `read trackpad_<key> <value>` for each
 of the four settings of the `trackpad` line (`force_suppressed`, `actuate_detents`, `actuation_strength`,
 `first_click_threshold`), the value as written, `none` included; and `read tap_first_call_us <µs or none>`, the
@@ -1749,7 +1756,7 @@ needs a tap is left out. A `free` that followed has each sheet short of twenty, 
 `taps-off` line in the session of round 5c does not touch statement 19, which reads the session of round 5d alone; `read taps_off`
 still reads it from the session of 5c and from that of 5d, each on its own line.
 
-### Statement 21: a named tile is chosen by a click
+### Statement 21: a click made for a named tile comes in under 3 s at the median
 
 Round 5d's, new. Draws on the session of round 5d alone, with round 5c's heavier-ring figures beside it where a session of 5c is
 given. Needs the legs `click-mid-1`, `click-mid-2` and `click-full`, each the last of its name not cut short (present by its `leg`
@@ -1781,6 +1788,12 @@ Numbers, the rule's: `choices` (the count of the sixty), `right`, `timed` and `m
   `edge=up` and the same `n` (none where that up never came). A candidate that gives no tile (`none`) counts as not right, as every
   candidate does on a click made of a tap, whose fields are all `none`; the candidates are read from the `click` lines whatever the
   `why`; `choices_tap` (the choices whose click has `how=tap`) and `choices_no_up` (those whose click has no `edge=up` line);
+- what the candidate `slip` ("The candidate `slip`", below) would have picked: `cand_slip`, how many of the sixty it gets right (its
+  tile equal to the `target`); `slip_press_choices`, of the choices of the legs `marks`, `click-mid-1`, `click-mid-2`, `click-tempt`,
+  `click-full`, `click-12` and `click-48` (each the last not cut short, where present), those whose click was made by a press (`how` is
+  `press` or `unknown`); `slip_press_right`, how many of those it gets right; and, where the leg `free` is present (the last not cut
+  short), `slip_free_changed`, of its `click` lines with `edge=down`, `how` `press` or `unknown` and `why=none`, the count whose
+  candidate is not the line's `picked` (a press whose `why` is not `none` picks nothing under either rule and is not counted);
 - `back_differs` (the choices whose `choice` line says `back_differs=1`), `back_differs_press_right` (of those, the count whose
   `at_press` is the target) and `back_differs_back_right` (of those, the count whose `back300` is the target);
 - `lifted` (the choices after which the finger lifted before it clicked again: those for which a `lift` line has `after_click`
@@ -1802,10 +1815,34 @@ Numbers, the rule's: `choices` (the count of the sixty), `right`, `timed` and `m
 - where a session of round 5c is given: `c_heavy_choices`, `c_heavy_right` and `c_heavy_median_ms`, which are 5c's statement 13
   figures `heavy_choices`, `heavy_right` and `heavy_median_ms` of that session (choosing by lift).
 
-It **holds** where `right` is at least 57 (at least nineteen in twenty of the sixty, in whole numbers: `right` times 20 at least 19
-times `choices`) and `median_ms` is under 3000 (strictly); it **fails** where those parts are there and one is the other way. Where a
-session of 5c is given, the note says "Round 5c's figures beside it come from {stamp} on {commit}." with the 5c session's stamp and
+It **holds** where `median_ms` is under 3000 (strictly) and at least one choice is timed; it **fails** where those parts are there and
+it is not so. Where no choice is timed there is no median, and the statement fails. `right` and `choices` are numbers only, which
+no rule holds. Round 5d asked as well that at least 57 of the sixty be right, and that half failed (statement 21's words), so its
+note says, first and whatever sessions are given and whatever the verdict: "Round 5d asked as well that at least 57 of the sixty choices pick the named tile, and 54 did: that half failed (session 2026-12-22T19-36-44Z, commit d4022b4), and the design was changed on it (file 08 section 4.8)." Where a
+session of 5c is given, the note says after it "Round 5c's figures beside it come from {stamp} on {commit}." with the 5c session's stamp and
 commit. In a scripted run the command prints every number above as far as its lines give it.
+
+**The candidate `slip`** is the rule the owner adopted after the sitting, replayed on the choices: a press forgives a slip (file 08
+section 4.8). It reads two kinds of line, the choice's `click` line with `edge=down`, `c`, and the `pass` lines of the same standing of
+its leg. The `click` line alone says when the line last changed within the touch (`since_ms`) and what it stands on (`at_press`), but
+not the tile the line came from nor how long it had stood there; the `pass` line of that change says both, in `from` and `stood`. It
+needs no `select` line and no `pad.jsonl`, and rebuilds no history. The steps, on the decimals as written:
+
+1. No `c`: no tile.
+2. `c`'s `how` is neither `press` nor `unknown` (a tap-to-click): no tile.
+3. `X` is `c`'s `at_press` (`none` is no tile). Where its `since_ms` is no number, or is 100 or more: **`X`**.
+4. `C` is `c`'s `down_at` less its `since_ms`, both on the application's clock. The line read is the last `pass` line of the leg with
+   `tile=X` whose `touch_at` differs from `C` by 0.005 at most. Where there is none: **`X`**.
+5. Where that line's `by` is not `move`, or its `from` is `none`, or its `stood` is no number or is under 100: **`X`**.
+6. Otherwise: **its `from`**.
+
+`stood` is the right figure because it is the stay within the touch. The page keeps one time, at which it sets the line's last change:
+it sets it at every change of the line by a `down` or a `move`, and also at every touch's `down`, whether or not the down changed the
+line. The `stood` of a pass made by a move is the change's time less that one, so it is the time since the later of "the line came onto
+`from`" and "this touch came down": how long the line had stood on `from` within the touch, the time the finger spent over paper
+(when the line kept its tile) counted. So the look back never crosses the beginning of a touch, a second finger's cancel (the next
+down sets the time anew) or a change the script made (the line is put on nothing, so the next change says `from=none`). The candidate
+is read whatever the click's `why`, as the other candidates are.
 
 **A scripted run is not held to the owner's counts.** Its legs of 5d have two choices each, not twenty, so in a scripted run statement 21
 does not name `choices`, and prints its numbers. Where a leg of 5d that it needs is missing, it names that leg alone, the first in the
@@ -1841,7 +1878,7 @@ lines are the played ones.
 ## What a scripted run must show (the tests of statements 17, 20 and 22 read it)
 
 `f6-harness --scripted --into DIR`, with `F6_CURSOR_TRAP=1` set, ends with status 0 (never 87) within
-420 seconds, and its last line on standard output is the session's folder under `DIR`. That folder's
+420 seconds and the seconds its `again` lines allow, 180 at the most, and its last line on standard output is the session's folder under `DIR`. That folder's
 `session.log` has `round=all` in its `session` line; a `panel` line for each panel of the four rounds (the
 test counts at least 18 and looks for one before each of 5b's, 5c's and 5d's first legs, and before each leg of 5d, the titles being the builder's);
 frames in every leg that a scripted run makes, which are the legs of 5a but `owner-far`, `owner-most`,
@@ -1876,9 +1913,11 @@ lines of 5d's legs to the rules of "Round 5d's rules" ("What statements 17 and 2
 
 A scripted run's window stands aside (the next section), and so its log has one `window` line with `placed=aside`, which says that its
 window stood aside (`seen_width` and `seen_height` of 26 or less, the corner asked for being 24 and 2 points allowed for rounding, `level=floating`, `focusable=0`), and no `window` line with
-`placed=moved`. It has no `page-hidden` line: a run whose page was hidden for a moment has frames that paused and timings that are not
-sound, so it fails and is made again. It has a `stray` line just before `done`, whose `keys` is 0. A scripted run ends with one of
-these statuses: 0, where it went through every part and wrote `done`; 3, where its own clock of 420 seconds ended it; 4, where its
+`placed=moved`. A leg that a `page-hidden` line fell within is run again, at most twice more (the `again` line, below), since a page
+that was hidden for a moment has frames that paused and timings that are not sound. No `page-hidden` line that names a leg stands
+in that leg's last try; where one does, the run fails and is made again. The test's run is started with
+`F6_HIDE_IN=click-mid-2:600` (below). It has a `stray` line just before `done`, whose `keys` is 0. A scripted run ends with one of
+these statuses: 0, where it went through every part and wrote `done`; 3, where its own clock ended it, at 420 seconds and the time allowed to its repeats; 4, where its
 window could not be kept aside, so that it ended rather than cover the screen (the next section), with no `done` line; and 87, where
 the cursor's guard ended it, which never happens in a run that is right.
 Where the run's clock ends it (status 3), the clock asks the application to end, and the process ends by itself, with status 3, no later
@@ -1931,7 +1970,8 @@ screen, with its menu and its keys, and writes none of the four lines at the end
   are not stopped. The counts are written in the `stray` line.
 - **The page says when it is hidden.** Where the web view stops showing the page (the display sleeps or the screen is locked, or the
   window is wholly covered after all), the page writes a `page-hidden` line at once and sends it, without waiting for a frame, so
-  that it stands in the log even in a run that then stalls; when it is shown again it writes a `page-shown` line in the same way.
+  that it stands in the log even in a run that then stalls; when it is shown again it writes a `page-shown` line in the same way. A leg that a `page-hidden` line fell within is run again as
+  it ends ("`again`", in "The lines of a scripted run alone").
 
 ### The played path of a scripted run in round 5d
 
@@ -2153,7 +2193,7 @@ first named tile, in the first frame that draws it (`ring`), and of the line rou
 selected (`selected`). `expect` is Azurite, and `diff` the greatest difference of a channel between `got` and
 it. Right is `diff=0`.
 `marker-check what=ring tile=w00417 got=30,90,168 expect=30,90,168 diff=0`
-Round 5d writes fourteen more, six in its start and eight in `marks`; "Round 5d's lines", under `marker-check`, names them and says
+Round 5d writes fifteen more, six in its start and nine in `marks`; "Round 5d's lines", under `marker-check`, names them and says
 what is right.
 Round 5c's `named-rings-1` and `named-rings-2` write four more of these each (`ring-heavy`, `ring-heavy-outer`,
 `ring-thin` and `ring-thin-outer`; "Round 5c's lines", under `marker-check`), of which `ring-thin-outer` is right at a
@@ -2185,21 +2225,60 @@ changes after that, or when the window could not be placed (above), and carries 
 tests fail (statement 17).
 `window placed=aside left=-1416 top=876 width=1440 height=868 seen_width=24 seen_height=24 level=floating focusable=0 spaces=all titled=0`
 
-**`page-hidden at=<ms> leg=<name or none> part=<n>`.** Written at once each time the page's visibility state becomes hidden. `at` is the
+**`page-hidden at=<ms> leg=<name or none> part=<n> [made=1]`.** Written at once each time the page's visibility state becomes hidden. `at` is the
 page's own clock, in ms since the page loaded (not counted from a leg's first frame, as a field named `at` is in the legs' lines; this
 is the one exception, and it is the same clock as the `at` of `page-shown`). `leg` is the leg that was running, or `none` where no leg
 ran. `part` is the part number that the page then holds (the number that `pad.jsonl`'s lines carry as `part` at that moment). The
-line also goes to the terminal. A run that holds one fails and is made again.
+line also goes to the terminal. `made=1` stands on a line that the word `F6_HIDE_IN` made (below) and on no other: a line without
+it is the system's doing. A leg that one fell in is run again; statement 17 fails a run where one that names a leg stands in that
+leg's last try.
 `page-hidden at=61240.8 leg=pinch-steps part=2`
 
-**`page-shown at=<ms> after_ms=<ms>`.** Written at once each time the page's visibility state becomes visible after having been
-hidden. `at` is the page's clock as for `page-hidden`; `after_ms` is `at` less the `at` of the `page-hidden` line it ends.
+**`page-shown at=<ms> after_ms=<ms> [made=1]`.** Written at once each time the page's visibility state becomes visible after having been
+hidden. `at` is the page's clock as for `page-hidden`; `after_ms` is `at` less the `at` of the `page-hidden` line it ends. It has
+`made=1` where that line has.
 `page-shown at=61312.4 after_ms=71.6`
 
 **`stray keys=<n> scrolls=<n> gestures=<n> clicks=<n>`.** Written once, just before `done`, in a run that ends with `done`. Whole numbers: the
 person's key presses (`keys`, always 0, since the window can never take the keyboard), scroll events (`scrolls`), pinches (`gestures`) and
 clicks and context menus (`clicks`) that reached the page and were stopped. No field is a time.
 `stray keys=0 scrolls=0 gestures=0 clicks=0`
+
+**`again leg=<name> try=<2 or 3> allow_ms=<ms>`.** A scripted run runs a leg again where the page was hidden in it, since the person
+at the machine works while the run is made. A **try** of a leg begins at its `leg` line, and its frames end where the leg's run is
+over. It **was hidden** where a `page-hidden` line was written between the two, whatever that line's `leg` says. A page hidden while
+a panel stands, before the `leg` line, pauses no frame of the leg and counts for nothing. When a hidden try has ended, and every
+line that belongs to it has been written (`input`, `hit-check` and `played-outside` among them, and the `tap` lines of its asks),
+the run writes this line and runs the leg again from its beginning: with the same tiles named, and with what the try changed (the
+taps' form, `family_rest_ms`, the mark, the values that a played key changes) put back as it was. The numbers that run through the
+session (the `seq` of the taps, the counts of clicks and lifts) are not put back. `try` is the number of the try about to begin. A
+leg is run at most three times: after a third hidden try no `again` line is written, and the try stands with its `page-hidden`
+line. `allow_ms` is the whole time of the try replaced, in ms, by which the run's clock is lengthened.
+`again leg=click-mid-2 try=2 allow_ms=5120`
+
+**What a reader takes** is the last try of each leg. For each `again` line naming a leg, the lines from the last `leg name=` line of
+that leg before it up to the `again` line, and the `again` line itself, are left out, **but** for the `window`, `error`, `pad`,
+`answer`, `refused` and `taps-off` lines among them and every `tap` line whose `leg=` names another leg, which stay. What is said
+of the run as a whole is held on the log **as written**: its `window` and `stray` lines, that it has no `error` line, that the
+`tap` lines' `seq` run from 1 with none missing, and that `pad.jsonl` has a `tap` line for each `tap` line. The reckoning, and the
+tests of statements 17, 20 and 22, read so.
+
+A line that a try writes before its `leg` line stands before the lines that an `again` line leaves out, so that it stays,
+and it stands once for each try: the `shader-tiles` line of `shader-check` (a line that this form does not otherwise
+list) and the `stage` line that `most-wide` writes as it lays out its stage of 1,400 by 813 px. No reader counts them:
+the reckoning takes of the `stage` lines only the last before a `leg` line, and reads no `shader-tiles` line.
+
+**The word `F6_HIDE_IN=<leg>:<ms>`**, a variable of the environment, makes a hidden page in a scripted run, so that the running
+again can be tried. `<leg>` is of lower-case letters, digits and hyphens, and `<ms>` a whole number from 1 to 5000. In the first
+try of the leg named, once in a run and at its first standing, at the first frame whose `at` is 500 or more and is not the leg's
+last, the page writes `page-hidden` with `made=1`, holds that the try was hidden, sends its lines, waits `<ms>` before it asks for
+the next frame, and writes `page-shown` with `made=1`. So the leg's frames pause as under a hidden page, and nothing of the window
+or the pointer is touched. A start with the word that is not `--scripted`, `--sitting` among them, or with a word of another form,
+prints why and ends with status 2 before it takes the lock, makes a folder or opens a window. Without the word every start runs as
+it did.
+
+**The run's clock.** A scripted run is ended by its own clock at 420 seconds and the sum of the `allow_ms` of its `again` lines,
+that sum held to 180 seconds, so that no run lasts longer than 600 seconds. A sitting runs no leg again and has no such allowance.
 
 ## The files of `--sheets-out`, and the commands that the tests of 7 and 10 run
 

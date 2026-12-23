@@ -24,6 +24,10 @@
 //!                                    mid.json and full.json, and ends, opening no window
 //! ```
 //!
+//! `F6_HIDE_IN=<leg>:<ms>` in the environment of a scripted run makes its page act, once, as though
+//! it had been hidden for `ms` in the leg named, so that the running again of a hidden leg can be
+//! tried (harness/F.6/SESSION.md). Every other start with the word is refused with status 2.
+//!
 //! The plain start, with no word, opens no window: it prints the usage and ends with status
 //! 2, so that no start of an owner's session is made by habit or by a slip (the plan of
 //! round 5b, section 1). So does `--sitting` with any word but `5a`, `5b`, `5c` and `5d`, or
@@ -50,10 +54,11 @@ mod states;
 mod words;
 
 use std::collections::HashSet;
+use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
@@ -70,6 +75,56 @@ use sheet::{Covered, Made};
 
 const USAGE: &str = "usage: f6-harness --sitting 5d | --sitting 5c | --sitting 5b | --sitting 5a | --sleep | --scripted [--into DIR] | --sheets-out DIR\n\
     f6-harness opens no window without one of these: the owner's session of round 5d is `--sitting 5d`";
+
+/// The word of the environment that makes a hidden page in a scripted run.
+const HIDE_IN: &str = "F6_HIDE_IN";
+/// The longest hidden page it makes, in ms.
+const HIDE_MS_MOST: u64 = 5_000;
+
+/// The made hidden page of a scripted run: the leg whose first standing it falls in, and its time in ms.
+#[derive(Serialize, Clone, PartialEq, Eq, Debug)]
+struct Hide {
+    leg: String,
+    ms: u64,
+}
+
+/// What `F6_HIDE_IN` asks of a start: nothing with no word. With one, only a scripted run takes it, and only as
+/// `<leg>:<ms>`, `<leg>` of lower-case letters, digits and hyphens and `<ms>` a whole number from 1 to 5000.
+fn seam(mode: &Mode, word: Option<&OsStr>) -> Result<Option<Hide>, String> {
+    let Some(word) = word else {
+        return Ok(None);
+    };
+    if !matches!(
+        mode,
+        Mode::Window {
+            round: Round::All,
+            ..
+        }
+    ) {
+        return Err(format!(
+            "f6-harness: {HIDE_IN} is set, and only `--scripted` takes it; nothing is started"
+        ));
+    }
+    let hide = word.to_str().and_then(|text| {
+        let (leg, ms) = text.split_once(':')?;
+        let leg_named = !leg.is_empty()
+            && leg
+                .bytes()
+                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-');
+        let whole = !ms.is_empty() && ms.bytes().all(|b| b.is_ascii_digit());
+        let ms: u64 = ms.parse().ok()?;
+        (leg_named && whole && (1..=HIDE_MS_MOST).contains(&ms)).then(|| Hide {
+            leg: leg.to_owned(),
+            ms,
+        })
+    });
+    hide.map(Some).ok_or_else(|| {
+        format!(
+            "f6-harness: {HIDE_IN} is to be <leg>:<ms>, the leg of lower-case letters, digits and hyphens and the \
+             ms from 1 to {HIDE_MS_MOST}; nothing is started"
+        )
+    })
+}
 
 /// The round a session with a window is of, as its `session` line names it (harness/F.6/SESSION.md).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -151,7 +206,13 @@ fn mode(words: &[String]) -> Result<Mode, String> {
 
 fn main() -> ExitCode {
     let words: Vec<String> = std::env::args().skip(1).collect();
-    let mode = mode(&words);
+    // The made hidden page of a scripted run is read with the words: a start that may not take it, or a word
+    // of another form, is refused in place of its mode, before anything is done.
+    let mut hide = None;
+    let mode = mode(&words).and_then(|mode| {
+        hide = seam(&mode, std::env::var_os(HIDE_IN).as_deref())?;
+        Ok(mode)
+    });
     // What the process is, first thing, and once: a run with the pad is the owner's sitting of
     // round 5b, of round 5c or of round 5d, and nothing else (`pad/run.rs`).
     f6_harness::run::set(match &mode {
@@ -166,7 +227,7 @@ fn main() -> ExitCode {
                 ExitCode::FAILURE
             }
         },
-        Ok(Mode::Window { round, into }) => match run(round, into) {
+        Ok(Mode::Window { round, into }) => match run(round, into, hide) {
             Ok(0) => ExitCode::SUCCESS,
             Ok(code) => ExitCode::from(u8::try_from(code).unwrap_or(1)),
             Err(error) => {
@@ -221,8 +282,14 @@ fn sheets_out(folder: &Path) -> Result<(), String> {
 /// The window's size, in points, before macOS fits it to the screen: this laptop's screen.
 const WINDOW_WIDTH: f64 = 1_440.0;
 const WINDOW_HEIGHT: f64 = 900.0;
-/// A scripted run ends by the clock after this, whether or not frames came.
+/// A scripted run ends by the clock after this, and after the time its repeats are allowed besides, whether or not
+/// frames came.
 const SCRIPTED_LIMIT: Duration = Duration::from_secs(420);
+/// The most by which the legs that a scripted run runs again lengthen its limit, so that no run lasts longer than
+/// 600 s (harness/F.6/SESSION.md, "The run's clock").
+const REPEAT_CAP: Duration = Duration::from_secs(180);
+/// The time the repeats of a scripted run are allowed so far, in ms, held to [`REPEAT_CAP`].
+static REPEAT_ALLOWED_MS: AtomicU64 = AtomicU64::new(0);
 /// The status of a scripted run that the clock ended.
 const ENDED_BY_THE_CLOCK: i32 = 3;
 /// A scripted run's process ends by itself no later than this after its clock goes off (the thread
@@ -273,6 +340,17 @@ fn end_now(code: i32) -> ! {
     // SAFETY: `_exit` ends the process at once and returns to nothing; it runs no code of this
     // process, and the session's lock, a lock on an open file, goes with the process.
     unsafe { libc::_exit(code) }
+}
+
+/// The allowance of the repeats once `more` ms are added to the `held` ms: their sum, held to [`REPEAT_CAP`].
+fn allowed_ms(held: u64, more: u64) -> u64 {
+    let cap = u64::try_from(REPEAT_CAP.as_millis()).unwrap_or(u64::MAX);
+    held.saturating_add(more).min(cap)
+}
+
+/// The time after which the clock ends a scripted run whose repeats are allowed `allowed` ms.
+fn scripted_limit(allowed: u64) -> Duration {
+    SCRIPTED_LIMIT + Duration::from_millis(allowed)
 }
 
 /// Prints a line on the terminal the harness was started from, unless the end is asked for.
@@ -364,6 +442,8 @@ struct Harness {
     power: Power,
     /// The panel's own size in pixels, read as the harness started.
     panel: Panel,
+    /// The made hidden page of a scripted run (`F6_HIDE_IN`), or none.
+    hide: Option<Hide>,
 }
 
 impl Harness {
@@ -408,6 +488,8 @@ struct Plan {
     sheets: Vec<String>,
     /// The bundled face, as `face.txt` and `covered.txt` give it.
     face: Face,
+    /// The made hidden page of a scripted run, or null: in every other start it is null.
+    hide: Option<Hide>,
 }
 
 impl Plan {
@@ -438,6 +520,7 @@ impl Plan {
             panel_height: harness.panel.height,
             sheets: harness.sheets.iter().map(Made::line).collect(),
             face: harness.face.clone(),
+            hide: harness.hide.clone(),
         })
     }
 }
@@ -613,6 +696,19 @@ async fn sleep_machine(state: State<'_, Harness>) -> Result<(), String> {
     }
 }
 
+/// Lengthens a scripted run's clock by the `ms` that a try of a leg took, which the page is about to run again
+/// because it was hidden in it. Refused in every other start, which runs no leg again.
+#[tauri::command]
+fn allow_repeat(state: State<'_, Harness>, ms: u64) -> Result<(), String> {
+    if !state.round.scripted() {
+        return Err("only a scripted run runs a leg again".to_owned());
+    }
+    let _ = REPEAT_ALLOWED_MS.fetch_update(Ordering::SeqCst, Ordering::SeqCst, |held| {
+        Some(allowed_ms(held, ms))
+    });
+    Ok(())
+}
+
 /// Ends the application with `code`. The session's folder is printed once the window has
 /// closed.
 #[tauri::command]
@@ -623,7 +719,7 @@ fn finish(app: AppHandle, code: i32) {
 
 /// Opens the window and returns the application's status when it ends, having printed the
 /// session's folder, its full path, as its last line.
-fn run(round: Round, into: Option<PathBuf>) -> tauri::Result<i32> {
+fn run(round: Round, into: Option<PathBuf>, hide: Option<Hide>) -> tauri::Result<i32> {
     let scripted = round.scripted();
     // The session's lock, first, before the session's folder is made, so that a start refused
     // while another session runs leaves no folder behind (`pad/lock.rs`). Held to the end, and
@@ -700,6 +796,7 @@ fn run(round: Round, into: Option<PathBuf>) -> tauri::Result<i32> {
         plan: Mutex::new(None),
         power,
         panel,
+        hide,
     };
     // A scripted run has no menu, so that no key of a menu acts on it, and does not make itself the
     // active application as it starts (`aside.rs`). In every other start both are true, their
@@ -720,6 +817,7 @@ fn run(round: Round, into: Option<PathBuf>) -> tauri::Result<i32> {
             set_full,
             sleep_machine,
             finish,
+            allow_repeat,
             f6_harness::commands::pad_hello,
             f6_harness::commands::pad_part,
             f6_harness::commands::now,
@@ -796,7 +894,15 @@ fn run(round: Round, into: Option<PathBuf>) -> tauri::Result<i32> {
                 aside::place(app.handle(), &window)?;
                 let handle = app.handle().clone();
                 std::thread::spawn(move || {
-                    std::thread::sleep(SCRIPTED_LIMIT);
+                    let started = Instant::now();
+                    // The allowance of the repeats is read again at each waking: it grows as legs are run again.
+                    let limit = loop {
+                        let limit = scripted_limit(REPEAT_ALLOWED_MS.load(Ordering::SeqCst));
+                        match limit.checked_sub(started.elapsed()) {
+                            Some(left) if !left.is_zero() => std::thread::sleep(left),
+                            _ => break limit,
+                        }
+                    };
                     // The clock's own end is set going first, on a thread of its own: the process
                     // ends by itself, with the clock's status and writing nothing, once the main
                     // thread has had `SCRIPTED_GRACE` to answer; where it answered, it ends the
@@ -811,7 +917,7 @@ fn run(round: Round, into: Option<PathBuf>) -> tauri::Result<i32> {
                     });
                     say(&format!(
                         "the scripted run ended by the clock after {} s",
-                        SCRIPTED_LIMIT.as_secs()
+                        limit.as_secs()
                     ));
                     end(&handle, ENDED_BY_THE_CLOCK);
                 });
@@ -963,6 +1069,91 @@ mod tests {
             "5a",
         ] {
             assert!(mode(&words(refused)).is_err(), "{refused}");
+        }
+    }
+
+    #[test]
+    fn the_repeats_lengthen_a_scripted_runs_limit_by_their_sum_and_180_s_at_the_most() {
+        assert_eq!(allowed_ms(0, 5_000), 5_000);
+        assert_eq!(allowed_ms(5_000, 4_100), 9_100);
+        assert_eq!(allowed_ms(170_000, 20_000), 180_000);
+        assert_eq!(allowed_ms(0, u64::MAX), 180_000);
+        assert_eq!(allowed_ms(180_000, u64::MAX), 180_000);
+        assert_eq!(scripted_limit(0), Duration::from_secs(420));
+        assert_eq!(
+            scripted_limit(allowed_ms(0, u64::MAX)),
+            Duration::from_secs(600)
+        );
+    }
+
+    #[test]
+    fn the_made_hidden_page_is_a_scripted_runs_alone_and_in_its_one_form() {
+        let tried = |line: &str, word: Option<&str>| {
+            let mode = mode(&words(line)).unwrap_or_else(|usage| panic!("`{line}`: {usage}"));
+            seam(&mode, word.map(OsStr::new))
+        };
+        // With no word every start is as it was.
+        for line in [
+            "--sitting 5a",
+            "--sitting 5b",
+            "--sitting 5c",
+            "--sitting 5d",
+            "--sleep",
+            "--sheets-out /x",
+            "--scripted",
+            "--scripted --into /x",
+        ] {
+            assert_eq!(tried(line, None), Ok(None), "{line}");
+        }
+        let hide = |leg: &str, ms| {
+            Some(Hide {
+                leg: leg.to_owned(),
+                ms,
+            })
+        };
+        assert_eq!(
+            tried("--scripted", Some("click-mid-2:600")),
+            Ok(hide("click-mid-2", 600))
+        );
+        assert_eq!(
+            tried("--scripted --into /x", Some("free:1")),
+            Ok(hide("free", 1))
+        );
+        assert_eq!(
+            tried("--into /x --scripted", Some("free:5000")),
+            Ok(hide("free", 5000))
+        );
+        // With the word, a start that is not `--scripted` is refused, a sitting among them, whatever its form.
+        for line in [
+            "--sitting 5a",
+            "--sitting 5b",
+            "--sitting 5c",
+            "--sitting 5d",
+            "--sleep",
+            "--sheets-out /x",
+        ] {
+            for word in ["click-mid-2:600", "", "nonsense"] {
+                let refused = tried(line, Some(word)).expect_err(line);
+                assert!(refused.contains(HIDE_IN), "{refused}");
+            }
+        }
+        for word in [
+            "",
+            "free",
+            "free:",
+            ":600",
+            "free:0",
+            "free:5001",
+            "free:+600",
+            "free:-1",
+            "free:6.5",
+            "free:600:1",
+            "Free:600",
+            "fr ee:600",
+            "free:600 ",
+            "free:99999999999999999999",
+        ] {
+            assert!(tried("--scripted", Some(word)).is_err(), "`{word}`");
         }
     }
 
