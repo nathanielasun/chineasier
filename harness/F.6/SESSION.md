@@ -182,7 +182,9 @@ sheet's size, `read_high` the upper end of `read_px`, and `p` the size it opens 
 height=<units> unmet=<0 to 1> p_from=<p> p_to=<p> secs=<s> [rest_ms=<ms>]`.** Begins a leg. `hand` is 1
 for a leg of the owner's fingers. `read_low` and `read_high` are the ends of `read_px` in
 force, `height` the character's height and `unmet` the value of `unmet_ink`. `p_from` and
-`p_to` are the leg's least and greatest `p`, as planned (the table under "The legs" gives them). `secs` is the leg's length: 0 for
+`p_to` are the leg's least and greatest `p`, as planned (the table under "The legs" gives them), except in `family-max`,
+whose `leg` line writes its first size, 12, as `p_from` and its second, the furthest view and the smaller of the two, as
+`p_to`. `secs` is the leg's length: 0 for
 a leg that runs by its frames or its reads (`pinch-steps`, `shader-check`), and the longest
 allowed for `owner-read`, 600. The names are the plan's (section 3):
 `owner-read`, `far-60k`, `pinch-60k`, `most-13k`, `most-60k`, `most-wide`, `owner-far`,
