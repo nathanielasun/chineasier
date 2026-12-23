@@ -1329,7 +1329,10 @@ opening it is a look.
 - **A character, a part or a small tile in the view** is chosen as a choice in a lesson
   is (file 07 section 4.3): touch, slide, lift. Lifting on one opens that item in the
   view's place, and no press is needed, as none is in a lesson. That is the owner's
-  decision for now. Escape goes back one item, and then to the sheet.
+  decision for now. Escape goes back one item, and then to the sheet. While the view is
+  open, the item it shows stands for the selected one: the keys that act on an item (4.8)
+  act on it, though no press selected it, and what is selected on the sheet does not
+  change.
 - **"Mark as seeming wrong"** works as in a lesson (file 07 section 4.18), on the picture
   or the strokes shown, through `learner_flag`.
 - **A route** to an unmet item is shown along the bottom of the square: the unmet nodes
