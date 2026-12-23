@@ -593,7 +593,11 @@ Each architecture file names its fallback in case its test fails.
      writing the cursor was visible and moved.
 
    The other figures are in section 7 of files 03, 04, 07, 08 and 09. File 03 has most
-   of them, and those of scrolling and pinching are there.
+   of them, and those of scrolling and pinching are there. The test's results are the
+   files `harness/F.1/sNNN.json`, one for each thing it had to decide. A figure of the
+   text that is not in them was worked out from the logs of its sittings. The logs stay
+   out of git, and those of the first two sittings no longer exist, so a figure of theirs
+   cannot be worked out again.
 2. Local speech models for Mandarin on an M1 with 16 GB: each candidate voice run over
    everything tier 1 needs, at both paces, and the share of its clips that pass the pitch
    and recognition checks. Also fits the tone bands on recordings whose tones are known,
@@ -652,7 +656,9 @@ Each architecture file names its fallback in case its test fails.
    the owner also chose how a selected tile looks.
 
    The figures are in section 7 of file 08, and those that tell a press from a tap in
-   section 7 of file 03.
+   section 7 of file 03. The test's results are the files `harness/F.6/sNNN.json`. A
+   figure of the text that is not in them was worked out from the logs of its sittings,
+   which stay out of git, or counted on its made-up sheets by the test's harness.
 7. Texts written by models (file 09): the briefs of the first step, of 150 words, given to
    a candidate writer, with the share of its passages that end accepted; and candidate
    reviewers put through `texts prove` for both of its tasks: for `read`, on sentences by
