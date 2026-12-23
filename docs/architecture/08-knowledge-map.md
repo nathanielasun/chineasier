@@ -1361,11 +1361,12 @@ opening it is a look.
   left it there. Its plate is not yet the blue plate of 4.6: it is drawn in its own
   colours, and its colour moves from the one it had to the one it has, so that the move
   is seen. At the learner's next touch, the first finger of a pinch included, or at the
-  next key, the tile becomes the blue plate, as any selected tile is. With reduced motion
-  the colour changes at once, and the plate still waits for that touch or key. Indirect
-  evidence may have changed other tiles, which change at once. A run that is left with
-  Escape comes back the same way (file 07). That the tile waits so before it turns blue
-  is the owner's decision.
+  next key, the tile becomes the blue plate, as any selected tile is. What stands for
+  that touch where the pointer is in use is on the README's list for the build. With
+  reduced motion the colour changes at once, and the plate still waits for that touch or
+  key. Indirect evidence may have changed other tiles, which change at once. A run that
+  is left with Escape comes back the same way (file 07). That the tile waits so before it
+  turns blue is the owner's decision.
 - **After a wrong answer on an unmet item** the map shows the route to it, from
   `learner_route`, drawn as a destination's is until the selection changes. Nothing is
   set by this. The destination key sets it.
@@ -2107,12 +2108,13 @@ because `build` stops without it, and so is the hook of step 2 below, which is w
    - In the writing view "go on" on 好 starts a `write` question on `char:好`. In
      `combined` it starts the skill of lowest confidence, and never `spell`. In the
      writing view on a pattern it chooses among the pattern's skills.
-   - After the run the tile that was tried is selected, the line is round it, no card is
-     open and its families are lit. Its plate is not Azurite: its colour is the new value,
-     and with motion on it is seen to move. With reduced motion it changes at once. At
-     the next touch, at the first finger of a pinch or at the next key, the plate is
-     Azurite with its characters in Blank, and not before, with motion on or reduced. A
-     run left with Escape comes back to the map in the same way.
+   - After the run the tile that was tried is selected, no card is open and its families
+     are lit, and where no pointer is in use the line is round it. Its plate is not
+     Azurite: its colour is the new value, and with motion on it is seen to move. With
+     reduced motion it changes at once. At the next touch, at the first finger of a pinch
+     or at the next key, the plate is Azurite with its characters in Blank, and not
+     before, with motion on or reduced. A run left with Escape comes back to the map in
+     the same way.
    - On a node that is not ready the card shows the later mark, no run starts, and the
      map still holds the pad.
 8. **Destinations.** Setting one rings the tiles of its route and numbers them in the
