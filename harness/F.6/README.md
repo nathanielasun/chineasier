@@ -145,6 +145,17 @@ itself when it is built, so both copies come before the build.
 
     mkdir -p harness/F.6/app/page/face && cp data/faces/ar-pl-ukai/prepared/* harness/F.6/app/page/face/
 
+Where the face came from: the collection `ukai.ttc` comes from the source archive
+`fonts-arphic-ukai_0.2.20080216.2.orig.tar.bz2` of the Debian distribution (its pool, under
+`main/f/fonts-arphic-ukai`), whose sha256 is
+`b4968d73519f4f8747e85548fb85d21b665da1bf1ba900a7c499976e6a8ae3d2`, the figure in the
+distribution's own `.dsc`. `ukai.ttc` is 17,151,049 bytes with sha256
+`cfc758e69386a21bade8cb3b373fda20d7f2fac6e8904ced2ded98588b63e274`. The face cut from it by
+`harness/F.6/face.py`, `ukai-cn.ttf`, has sha256
+`5216e3941c68e7ed6bcff1da01b940441d1857b46fe7365d0a6aad943215910a`. Its licence is the Arphic
+Public License, whose text (`ARPHICPL.TXT`) lies beside the face. It was fetched once, by the
+owner's yes, is kept out of git, and is read and never run.
+
 Build the application. It uses the network for nothing: every crate it needs is the
 release the program itself uses, already on this machine. It builds three programs: the
 harness, `f6-harness`; the watcher, `f6-watcher`, which the harness starts beside itself and

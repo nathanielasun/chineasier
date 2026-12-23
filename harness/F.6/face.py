@@ -22,8 +22,9 @@ It prints what `face.txt` holds, and the digest of the collection it read. It re
 collection and the licence and writes nothing beside them. `<folder>` is outside git, and is made
 if it is not there; `F6_FACE_DIR` names it from then on.
 
-The licence lets exact copies be passed on and counts a change of format as a modification; the
-face cut out here stays on this machine and is passed to no one, so nothing follows from that.
+The licence, the Arphic Public License, lets exact copies be passed on and counts a change of
+format as a modification; the face cut out here stays on this machine and is passed to no one, so
+nothing follows from that.
 
 Python's standard library alone. It ends with status 0 where the face was written, 1 where the
 collection holds no face of that name or cannot be read, and 2 where the command is not understood.
