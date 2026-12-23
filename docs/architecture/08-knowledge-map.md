@@ -2026,8 +2026,8 @@ because `build` stops without it, and so is the hook of step 2 below, which is w
      neutral tone's cell or on its rim finds that cell, and one that begins in a quarter
      with no built sound, off such a cell, finds nothing. In the furthest view as in the
      nearest, a touch finds a cell, a rest of `look_ms` plays its sound and a press
-     selects it (4.5). A selected cell is Azurite, with its pitch shape and its spelling
-     in Blank, and "hear" plays its sound.
+     selects it (4.5). A cell so selected is Azurite, with its pitch shape and its
+     spelling in Blank, and "hear" plays its sound.
    - A second finger puts the line back where it was when the touch began, closes a card
      that the touch brought, and leaves a selection that a press made during the touch.
      Two fingers slide the sheet, and with nothing selected and the line on no tile a
