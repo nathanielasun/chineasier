@@ -2263,6 +2263,11 @@ of the run as a whole is held on the log **as written**: its `window` and `stray
 `tap` lines' `seq` run from 1 with none missing, and that `pad.jsonl` has a `tap` line for each `tap` line. The reckoning, and the
 tests of statements 17, 20 and 22, read so.
 
+A line that a try writes before its `leg` line stands before the lines that an `again` line leaves out, so that it stays,
+and it stands once for each try: the `shader-tiles` line of `shader-check` (a line that this form does not otherwise
+list) and the `stage` line that `most-wide` writes as it lays out its stage of 1,400 by 813 px. No reader counts them:
+the reckoning takes of the `stage` lines only the last before a `leg` line, and reads no `shader-tiles` line.
+
 **The word `F6_HIDE_IN=<leg>:<ms>`**, a variable of the environment, makes a hidden page in a scripted run, so that the running
 again can be tried. `<leg>` is of lower-case letters, digits and hyphens, and `<ms>` a whole number from 1 to 5000. In the first
 try of the leg named, once in a run and at its first standing, at the first frame whose `at` is 500 or more and is not the leg's
