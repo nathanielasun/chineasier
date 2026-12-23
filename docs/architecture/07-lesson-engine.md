@@ -3187,9 +3187,10 @@ could not be asked is owed as unasked once it can be.
     `spelled` event, and a neutral sound without a met carrier gives no such offer. A
     spelling appears under its pitch shape, syllable by syllable, and nowhere in a loop or
     in review of another skill. 哪儿 has one shape and one spelling over its two characters.
-    The lesson on written tones shows no sentence of explanation. A `spell` question has
-    the context `review`. The candidate bar numbers its candidates and underlines the
-    highlighted one. A `spell` attempt has a `guess_chance` of 0.001, whatever its context.
+    The lesson on written tones shows no sentence of explanation. A `spell` question of a
+    spelling lesson has the context `review`. The candidate bar numbers its candidates and
+    underlines the highlighted one. A `spell` attempt has a `guess_chance` of 0.001,
+    whatever its context.
 
 ## 9. Carried forward
 
