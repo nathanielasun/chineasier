@@ -150,10 +150,11 @@ tests, the gate runner makes that run.
 | Join | Lead | The unit is merged into its stage's branch. | The gate passes on the merged whole |
 
 **Where the tests live.** A unit's acceptance tests, with its numbered list of statements,
-are kept in a folder apart from its code, and no builder's `writes` includes it (until a
-feasibility test is finished, below). The test writer returns the commit that holds them.
-The gate is run with that commit, and fails if the folder differs from it. A builder that
-thinks a test wrong says so, and the lead decides.
+are kept in a folder apart from its code, and no builder's `writes` includes it. The test
+writer returns the commit that holds them. The gate is run with that commit, and fails if
+the folder differs from it. A builder that thinks a test wrong says so, and the lead
+decides. A feasibility test that is finished is the one exception: its tests leave the
+tree, and its list moves into its harness's folder (below).
 
 **A check by hand, and a long job.** Some statements no test can try: the owner has to
 hold the trackpad, listen or speak. A unit with such a statement is marked `by hand`. It
