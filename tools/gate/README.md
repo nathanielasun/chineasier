@@ -95,9 +95,6 @@ one line, which names what was raised and where (`errors.py`), and no traceback.
 call it from `check` in the file it belongs to, and give `selftest.py` one case with a
 fault that it must find and one without.
 
-**The records are not checked.** The files that rule 6 of `AGENTS.md` leaves as they are
-say what was true of an earlier text.
-
 **Two tables in `documents.py` hold what the checks cannot read from the documents.**
 `FAMILIES` gives the file that owns each family of commands, by the prefix of their
 names. `ELSEWHERE` lists the names that begin as a family's do and belong to another

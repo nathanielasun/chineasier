@@ -18,9 +18,12 @@ These apply to every author, person or model.
    place outside a branch. Do not edit another author's open branch: comment on it.
 5. **One author edits a file at a time.** If a branch is open on a file, wait for it or
    build on top of it.
-6. **Records are left as they are.** `final-consistency-check.md`,
-   `01-07-consistency-check.md`, `archived-checks/` and `history-before-git.md` are not
-   edited. A new check is a branch and its description, not a new file in this folder.
+6. **The folder holds the text in force, and no records.** The checks made before the
+   build and the change logs kept before git were taken out of the tree and stand as they
+   were at commit `7acc83d` (`git show 7acc83d:docs/architecture/final-consistency-check.md`,
+   and likewise `01-07-consistency-check.md`, `history-before-git.md` and the two files of
+   `archived-checks/`). A new check is a branch and its description, not a new file in this
+   folder.
 7. **Subtract before adding.** A rule has one home, and other files refer to it. Before
    writing a rule or an exception, find the place that already states it. A rare case
    whose answer will be found by building is noted in one line for the build, not

@@ -128,8 +128,7 @@ Template for every module file:
    not repeated.
 
 A file keeps no change log of its own. What changed and why is in the commit history
-(`git log -- <file>`). The logs the files carried before 5 December 2026 are in
-[history-before-git.md](history-before-git.md).
+(`git log -- <file>`).
 
 ### Shared contracts
 
@@ -810,15 +809,6 @@ for any code, and the feasibility tests begin after it.
 | [07-lesson-engine.md](07-lesson-engine.md) | Written. |
 | [08-knowledge-map.md](08-knowledge-map.md) | Written. |
 | [09-fields-and-texts.md](09-fields-and-texts.md) | Written. |
-
-Records, which change no rule:
-
-| File | Holds |
-|---|---|
-| [final-consistency-check.md](final-consistency-check.md) | The from-scratch check of 5 December 2026 that led to the consolidation. |
-| [01-07-consistency-check.md](01-07-consistency-check.md) | The second reviewer's check of 3 December 2026. |
-| [archived-checks/](archived-checks/) | The earlier checks of files 00 to 04 and of files 05 and 06. |
-| [history-before-git.md](history-before-git.md) | The change logs the files carried before git. |
 
 Code starts only after the full set is accepted.
 
