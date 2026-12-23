@@ -24,12 +24,22 @@ Round eight (R8) adds no start: the log of the whole rehearsal is read for the k
 taken as full is kept at a Return, and the page's redraw is logged) and for forces from 0 to 400. As statement 22 is, it is slow and is run with the
 display awake and the screen unlocked (N17).
 
+After the stage's slow gate (SESSION.md, "A rehearsal's window stands aside") a rehearsal's window stands aside, so that the
+owner's windows cannot cover it. No start is added: the two tests of statement 22 read in the log of their own rehearsal that
+each start wrote the `window_aside` line of its placing, before any line of a part other than 0, that every `window_aside` line
+reads back a window that takes no key, floats on every Space and has no title bar, with a `seen` above 0 and not over the bound,
+that none says `moved` or `refused`, that there is one after a change of size, that no `stray` line is of a key, and, in the
+whole rehearsal, that the move of part 16 was played. A page that was hidden does not fail a test by itself; but where the log
+holds a `page_hidden` line, every failure of each of the three tests that make a rehearsal says so first, since such a failure
+alone does not say that the harness is at fault.
+
 The output of a start goes to files, not to pipes: the watcher is a process of its own that outlives a
 killed application, and would hold a pipe open.
 """
 
 from __future__ import annotations
 
+import functools
 import json
 import os
 import shutil
@@ -48,9 +58,52 @@ LIMIT = 4 * 60  # seconds, for each start
 MOST = 5  # starts in all, those that found the lock held after a planned kill not counted
 RETRIES = 10  # for each end by a signal
 RETRY_AFTER = 1  # second
+CORNER_BOUND = 26  # points: neither side of `seen` is over it (SESSION.md, "A rehearsal's window stands aside")
+
+
+def hidden_sentence(log_file: Path | None) -> str:
+    """What a failure says first where the rehearsal's page was hidden: how often, and in which part first. Empty where the
+    log holds no `page_hidden` line, or there is no log to read. A line that cannot be read is passed over here: the test that
+    reads the log says so itself."""
+    if log_file is None or not log_file.is_file():
+        return ""
+    hidden = []
+    for text in log_file.read_text(errors="replace").splitlines():
+        try:
+            line = json.loads(text)
+        except ValueError:
+            continue
+        if isinstance(line, dict) and line.get("kind") == "diag" and line.get("name") == "page_hidden":
+            hidden.append(line)
+    if not hidden:
+        return ""
+    return (
+        f"THE PAGE WAS HIDDEN {len(hidden)} time(s), first in part {hidden[0].get('part')} (tag {hidden[0].get('tag', '')!r}): "
+        "make the rehearsal again with the display on and the screen unlocked. This alone does not say that the harness is at "
+        "fault."
+    )
+
+
+def hidden_said_first(test):
+    """Puts `hidden_sentence` at the head of every failure of a test that makes a rehearsal; the test names the log it reads
+    in `self.rehearsal_log`."""
+
+    @functools.wraps(test)
+    def run(self: unittest.TestCase) -> None:
+        self.rehearsal_log = None
+        try:
+            test(self)
+        except self.failureException as error:
+            head = hidden_sentence(self.rehearsal_log)
+            if head:
+                error.args = (f"{head}\n{error}",)
+            raise
+
+    return run
 
 
 class Rehearsal(unittest.TestCase):
+    @hidden_said_first
     def test_s022_a_rehearsal_goes_through_every_part_and_the_reckoning_judges_all_nineteen(self) -> None:
         built()  # fails here if the build fails
         plan = start("--plan", "--rehearse", trap=True)
@@ -62,6 +115,7 @@ class Rehearsal(unittest.TestCase):
         holder = Path(tempfile.mkdtemp(prefix="chineasier-f1-rehearsal-"))
         self.addCleanup(shutil.rmtree, holder, True)
         name = f"rehearsal-test-{os.getpid()}"
+        self.rehearsal_log = tree() / "data" / "harness" / "F.1" / name / "log.jsonl"
         statuses: list[int] = []
         said = ""
         counted = 0  # starts that count among the five
@@ -124,6 +178,7 @@ class Rehearsal(unittest.TestCase):
         written = [p for p in results.rglob("*") if p.is_file()] if results.exists() else []
         self.assertEqual(written, [], "the reckoning wrote a file for a rehearsal\n" + reckoned)
         lines = [json.loads(line) for line in (session / "log.jsonl").read_text().splitlines() if line.strip()]
+        self.window_aside_held(lines, reckoned, whole=True)
         self.round7_part_19(lines, reckoned)
         self.round8_the_force_taken_as_full(lines, reckoned)
         self.round7_one_rule(session, holder, reckoned)
@@ -213,6 +268,89 @@ class Rehearsal(unittest.TestCase):
         self.assertTrue(result.is_file(), "the copy's reckoning wrote no s023.json\n" + done.stdout[-2000:] + said)
         self.assertEqual(json.loads(result.read_text())["numbers"]["g_mismatch"], 0, "the application's g and the reckoning's differ\n" + said)
 
+    def window_aside_held(self, lines: list[dict], said: str, whole: bool) -> None:
+        """Statement 22's clause on the window (SESSION.md, "A rehearsal's window stands aside" and "The lines of a
+        rehearsal's window and page"), read in the log of a rehearsal that the test already makes. Each start has one line of
+        the placing, between its `start` line and the next, before the first line of a part other than 0; every `window_aside`
+        line reads back the window as it is to be and a `seen` above 0 and not over the bound; none says `moved` or `refused`;
+        at least one follows a change of size; no `stray` line is of a key; and in a `whole` rehearsal the move of part 16 is
+        played, with the pointer parked again after it. A failure names the line of the log, counted from 1, and prints it."""
+        of = lambda name: [(i, line) for i, line in enumerate(lines) if line.get("kind") == "diag" and line.get("name") == name]  # noqa: E731
+        printed = lambda i: f"line {i + 1} of the log: {json.dumps(lines[i], sort_keys=True, ensure_ascii=False)[:600]}"  # noqa: E731
+        number = lambda value: isinstance(value, (int, float)) and not isinstance(value, bool)  # noqa: E731
+
+        asides = of("window_aside")
+        self.assertTrue(asides, "the log has no `window_aside` line: no start wrote that its window stood aside\n" + said)
+        for i, line in asides:
+            self.assertNotIn(
+                line.get("placed"), ("moved", "refused"),
+                f"the window was moved by something else than the harness, or refused\n{printed(i)}\n{said}",
+            )
+            self.assertIn(line.get("placed"), ("aside", "kept"), f"`placed` is none of the four of the form\n{printed(i)}\n{said}")
+            for field, wanted in (("level", "floating"), ("focusable", 0), ("spaces", "all"), ("titled", 0)):
+                value = line.get(field)
+                self.assertTrue(
+                    value == wanted and not isinstance(value, bool),
+                    f"`{field}` is read back as {value!r}, not {wanted!r}\n{printed(i)}\n{said}",
+                )
+            for field in ("left", "top", "width", "height"):
+                self.assertTrue(number(line.get(field)), f"the line has no number `{field}`\n{printed(i)}\n{said}")
+            for field in ("seen_width", "seen_height"):
+                value = line.get(field)
+                self.assertTrue(
+                    number(value) and 0 < value <= CORNER_BOUND,
+                    f"`{field}` is {value!r}: `seen` is to be above 0 and at most {CORNER_BOUND} on each side\n{printed(i)}\n{said}",
+                )
+
+        starts = [i for i, _ in of("start")]
+        self.assertTrue(starts, "the log has no first line of a start\n" + said)
+        self.assertEqual(starts[0], 0, f"the log's first line is not the first line of a start\n{printed(0)}\n{said}")
+        for start_at, end in zip(starts, [*starts[1:], len(lines)]):
+            placings = [i for i, line in asides if start_at < i < end and line.get("placed") == "aside"]
+            self.assertEqual(
+                len(placings), 1,
+                f"{len(placings)} lines of a placing, not one, between this start's first line and the next start's\n"
+                f"{printed(start_at)}\n" + "".join(printed(i) + "\n" for i in placings) + said,
+            )
+            placing = placings[0]
+            self.assertEqual(lines[placing].get("part"), 0, f"the line of the placing is not of part 0\n{printed(placing)}\n{said}")
+            earlier = [i for i, _ in asides if start_at < i < placing]
+            self.assertFalse(earlier, f"a `window_aside` line stands before the placing's\n{printed(earlier[0] if earlier else 0)}\n{said}")
+            other = next((i for i in range(start_at, end) if lines[i].get("part") not in (None, 0)), None)
+            if other is not None:
+                self.assertLess(
+                    placing, other,
+                    f"a line of a part other than 0 stands before the line of the placing\n{printed(other)}\n{printed(placing)}\n{said}",
+                )
+
+        self.assertTrue(
+            any(line.get("placed") == "kept" for _, line in asides),
+            "no `window_aside` line with `placed` `kept`: the window was not read again after a change of its size\n" + said,
+        )
+        for i, line in of("stray"):
+            self.assertNotEqual(
+                line.get("input"), "key",
+                f"a real key reached the page: the window was to take none\n{printed(i)}\n{said}",
+            )
+        if not whole:
+            return
+        event = lambda i, name: lines[i].get("kind") == "event" and lines[i].get("name") == name  # noqa: E731
+        moves = [i for i in range(len(lines)) if event(i, "window_changed") and lines[i].get("change") == "move"]
+        self.assertTrue(moves, "no `window_changed` line of the move of part 16\n" + said)
+        for i in moves:
+            value = lines[i].get("played")
+            self.assertTrue(
+                value == 1 and not isinstance(value, bool),
+                f"the move was not played: its `window_changed` line has no `played` 1\n{printed(i)}\n{said}",
+            )
+            self.assertTrue(
+                any(
+                    event(j, "reparked") and lines[j].get("why") == "moved" and lines[j].get("tag") == "move"
+                    for j in range(i + 1, len(lines))
+                ),
+                f"no `reparked` line (`why` `moved`, tag `move`) follows the played move\n{printed(i)}\n{said}",
+            )
+
     def round5_trial_and_table(self, lines: list[dict], said: str) -> None:
         """X11, one check each for W9 and W10, read in the log of the rehearsal that the test already makes (SESSION.md, the
         row for `diag`). W9: the trial writes one `trial_touch` line with the count `not_judged` of the touches that began
@@ -248,6 +386,7 @@ class Rehearsal(unittest.TestCase):
             "the table of touches was not emptied, and said so, at every end of write mode\n" + said,
         )
 
+    @hidden_said_first
     def test_s022_w2_a_rehearsal_of_chosen_parts_writes_only_those_parts(self) -> None:
         """W2: `--rehearse --parts 5,3,12`: after the trial the parts named, in the sheet's order, and a part not named
         writes no line; `build.json` has `parts`; the reckoning gives a verdict for the statements whose parts are all
@@ -256,6 +395,7 @@ class Rehearsal(unittest.TestCase):
         and one of statement 20's (of part 19), a start that found the lock held and was made again not counted."""
         built()  # fails here if the build fails
         flags = ["--rehearse", "--parts", "5,3,12", "--session", f"rehearsal-parts-test-{os.getpid()}"]
+        self.rehearsal_log = tree() / "data" / "harness" / "F.1" / flags[-1] / "log.jsonl"
         plan = start("--plan", *flags, trap=True)
         if plan.stdout.strip() != "rehearsal" or plan.returncode != 0:
             self.fail(
@@ -292,6 +432,7 @@ class Rehearsal(unittest.TestCase):
         self.assertIs(build.get("rehearsal"), True)
         self.assertEqual(sorted(build.get("parts", [])), [3, 5, 12], "build.json lacks the list of parts given")
         lines = [json.loads(line) for line in (session / "log.jsonl").read_text().splitlines() if line.strip()]
+        self.window_aside_held(lines, said, whole=False)
         parts_written = {line["part"] for line in lines if isinstance(line.get("part"), int)}
         self.assertLessEqual(parts_written, {0, 3, 5, 12}, "a part that was not named wrote a line\n" + said)
         self.assertEqual({3, 5, 12} & parts_written, {3, 5, 12}, "a part that was named wrote no line\n" + said)
@@ -356,6 +497,7 @@ class Rehearsal(unittest.TestCase):
         self.assertEqual(written, [], "the reckoning wrote a file for a rehearsal\n" + text)
 
 
+    @hidden_said_first
     def test_s020_n10_a_rehearsal_of_part_19_ends_with_the_session_folders_full_path_as_its_last_line(self) -> None:
         """N10: the last line of the application's standard output at its own exit is the session folder's absolute path and
         nothing else. A rehearsal of part 19 alone (no part 18, so no kill) is the start; it ends with 0 and its session is
@@ -363,6 +505,7 @@ class Rehearsal(unittest.TestCase):
         built()  # fails here if the build fails
         name = f"rehearsal-n10-test-{os.getpid()}"
         flags = ["--rehearse", "--parts", "19", "--session", name]
+        self.rehearsal_log = tree() / "data" / "harness" / "F.1" / name / "log.jsonl"
         plan = start("--plan", *flags, trap=True)
         if plan.stdout.strip() != "rehearsal" or plan.returncode != 0:
             self.fail(f"no start was made, since `--plan --rehearse --parts 19` printed {plan.stdout.strip()[:200]!r} and ended with {plan.returncode}")
