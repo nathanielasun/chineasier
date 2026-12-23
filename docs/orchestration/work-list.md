@@ -529,7 +529,7 @@ has shown how much one builder holds.
 
 ### `03.1` Capture layer
 
-- reads: 03: 3.1, 4.1, 4.2, 4.4, 5, 6
+- reads: 03: 3.1, 4.1, 4.2, 4.4, 4.11, 5, 6
 - builds: `pad_enter`, `pad_leave`, `pad_stream`, `pad_knock`
 - writes: `crates/trackpad/`, `src-tauri/`, `harness/03.1/`
 - needs: `F.1`
@@ -602,7 +602,7 @@ has shown how much one builder holds.
 
 ### `07.1` The stage and touch
 
-- reads: 07: 2.1, 3.1, 3.2, 4.1, 4.3, 4.22, 4.23, 5, 6; 00: 8; 03: 3.1, 4.2, 4.4
+- reads: 07: 2.1, 3.1, 3.2, 4.1, 4.3, 4.22, 4.23, 5, 6; 00: 8; 03: 3.1, 4.1, 4.2, 4.4
 - builds: `lesson_start`, `lesson_step`, `lesson_shown`, `lesson_pick`, `lesson_clock`,
   `settings_get`, `settings_set`, `lesson:step`
 - calls: 03: `pad_enter`, `pad_leave`, `pad_stream`
@@ -722,7 +722,7 @@ has shown how much one builder holds.
 
 ### `07.20` The look
 
-- reads: 07: 2.4, 4.19, 4.20, 5, 6; 00: 12
+- reads: 07: 2.4, 4.19, 4.20, 5, 6; 00: 12; 03: 3.2, 4.6
 - writes: `app/`, `harness/07.20/`
 - needs: `07.1`, `07.6a`
 - waits: `07.6b`
@@ -809,7 +809,7 @@ has shown how much one builder holds.
 
 ### `03.5` Ink
 
-- reads: 03: 2.3, 3.1, 3.2, 4.6, 4.11, 5; 02: 3.2
+- reads: 03: 2.3, 3.1, 3.2, 4.6, 4.8, 4.11, 5; 02: 3.2
 - calls: 02: `learner_preference_get`
 - writes: `app/`
 - needs: `02.14`, `03.1`, `03.3`, `03.6a`
@@ -885,7 +885,7 @@ has shown how much one builder holds.
 
 ### `03.13` Force reader
 
-- reads: 03: 2.1, 3.1, 4.1, 4.6, 4.11, 5, 6, 7
+- reads: 03: 2.1, 3.1, 4.1, 4.6, 4.8, 4.11, 5, 6, 7
 - writes: `crates/trackpad/`, `src-tauri/`, `harness/03.13/`
 - needs: `F.1`, `03.3`, `03.5`, `03.6b`, `03.11`
 - class: hard, by hand
@@ -936,8 +936,8 @@ has shown how much one builder holds.
 
 ### `08.3` The sheet, drawn
 
-- reads: 08: 2.2, 3.2, 3.3, 3.4, 4.1, 4.2, 4.5, 4.6, 4.7, 4.15, 4.16, 4.17, 4.18, 5, 7;
-  01: 3.2; 02: 4.8, 4.9; 04: 4.11; 07: 4.1, 4.15, 4.20
+- reads: 08: 2.2, 3.2, 3.3, 3.4, 4.1, 4.2, 4.5, 4.6, 4.7, 4.8, 4.15, 4.16, 4.17, 4.18, 5,
+  7; 01: 3.2; 02: 4.8, 4.9; 04: 4.11; 07: 4.1, 4.15, 4.20
 - builds: `map_sheet`, `map_spelled`, `regions`, `layout`
 - calls: 01: `content_version`, `node`, `meanings`, `assets`, `prerequisites`, `sounds`,
   `words_said_with`, `pinyin`, `graph_get_strokes`, `graph_get_assets`; 02:
@@ -950,8 +950,8 @@ has shown how much one builder holds.
 
 ### `08.4` The hand
 
-- reads: 08: 2.3, 3.2, 3.4, 4.1, 4.3, 4.5, 4.6, 4.7, 4.8, 4.15, 4.16, 4.18, 6, 7; 02: 3.2;
-  03: 3.1, 4.1, 4.2; 07: 4.1, 4.2, 4.20
+- reads: 08: 2.3, 3.2, 3.4, 4.1, 4.3, 4.5, 4.6, 4.7, 4.8, 4.12, 4.14, 4.15, 4.16, 4.18,
+  6, 7; 02: 3.2; 03: 3.1, 4.1, 4.2; 07: 4.1, 4.2, 4.20
 - builds: `map_enter`, `map_leave`
 - calls: 02: `learner_preference_get`, `learner_preference_set`; 03: `pad_enter`,
   `pad_leave`, `pad_stream`, `pad_knock`
@@ -973,8 +973,8 @@ has shown how much one builder holds.
 
 ### `08.6` The detail view
 
-- reads: 08: 3.2, 3.4, 4.6, 4.9, 4.10; 00: 4; 01: 3.3; 02: 3.5, 4.8; 04: 3.2, 4.9; 07:
-  4.3, 4.18, 4.20
+- reads: 08: 3.2, 3.4, 4.6, 4.8, 4.9, 4.10, 4.11, 4.12; 00: 4; 01: 3.3; 02: 3.5, 4.8; 04:
+  3.2, 4.9; 07: 4.3, 4.18, 4.20
 - calls: 01: `graph_get_strokes`, `graph_get_assets`; 02: `learner_confidence`,
   `learner_confidence_map`, `learner_route`, `learner_flag`; 04: `spell_show`
 - writes: `app/`, `src-tauri/`
@@ -984,7 +984,8 @@ has shown how much one builder holds.
 
 ### `08.7` Trying
 
-- reads: 08: 3.2, 4.6, 4.8, 4.9, 4.10, 4.11, 4.12, 4.18; 00: 4; 02: 3.2; 07: 3.1, 4.13
+- reads: 08: 3.2, 4.6, 4.8, 4.9, 4.10, 4.11, 4.12, 4.18; 00: 4; 02: 3.2; 07: 3.1, 4.11,
+  4.13
 - builds: `map_try`
 - calls: 02: `learner_confidence`, `learner_route`, `learner_confidence_map`; 03:
   `pad_enter`, `pad_leave`; 07: `lesson_start`
@@ -1004,7 +1005,7 @@ has shown how much one builder holds.
 
 ### `08.9` Starting over
 
-- reads: 08: 3.2, 4.13; 02: 3.2, 4.16
+- reads: 08: 3.2, 4.6, 4.13; 02: 3.2, 4.16
 - calls: 02: `learner_restart`, `learner_cancel_restart`, `learner_confidence`
 - writes: `app/`
 - needs: `02.3`, `02.10`, `08.6`
