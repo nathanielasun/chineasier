@@ -170,9 +170,6 @@ class AtOnce(Runs):
                 self.assertEqual(set(range(1, files + 1)), self.failed(lines), f"{lines}")
 
     def test_s052_a_variable_that_is_no_whole_number_of_at_least_one_fails_the_folder(self) -> None:
-        together = min(2, default_bound())
-        met = self.made(meeting(2, together, COMES), 2)
-        self.assertEqual((0, []), self.gate_at(met, ""), "an empty value is not as an unset one")
         passing = marked("ran", "one")
         two = {
             "tool/test_a.py": a_tool_test(passing, "test_s001_a"),
@@ -188,6 +185,10 @@ class AtOnce(Runs):
                     self.assertTrue(told, f"no line names {AT_ONCE}: {lines}")
                     self.assertIn(f"`{value}`", told[0], "the line does not give the value")
                     self.assertEqual({}, marks(made[0], "ran"), "tests were run with a value that means nothing")
+        # An empty value is as an unset one, so two files are run together.
+        together = min(2, default_bound())
+        met = self.made(meeting(2, together, COMES), 2)
+        self.assertEqual((0, []), self.gate_at(met, ""), "an empty value is not as an unset one")
 
     def test_s052_the_tests_see_the_variable_as_the_gate_was_given_it(self) -> None:
         def file(letter: str) -> str:
