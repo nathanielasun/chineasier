@@ -374,6 +374,13 @@ class AtOnce(Runs):
                 if then == KILLED:
                     self.assert_dead(lines, "test_a.py")
 
+    def test_s052_the_dead_process_of_a_folder_with_one_file_is_named_too(self) -> None:
+        made = self.made({"tool/test_a.py": a_tool_test(KILLED, "test_s001_a")}, 1)
+        status, lines = self.gate_at(made, None)
+        self.assertEqual(1, status, f"{lines}")
+        self.assert_dead(lines, "test_a.py")
+        self.assertIn("the tests under `tool/` could not be run", lines[0]["message"])
+
     def assert_dead(self, lines: list[dict], file: str) -> None:
         """A line names the file as that of a process that ended without saying."""
         told = [line["message"] for line in lines if f"`{file}`" in line["message"] and ENDED in line["message"]]

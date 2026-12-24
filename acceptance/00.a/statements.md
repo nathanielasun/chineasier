@@ -175,7 +175,10 @@
     test and take the worse outcome, across two files as within one. A file that cannot be
     loaded, and a class whose set-up fails, are told as before, and the statements that are
     left out are left out in every file. The runner's time is one figure for the folder. A
-    folder with one file of tests behaves as it did.
+    folder with one file of tests behaves as it did, save for what is said above of the
+    variable's value and, where its process ends without saying what became of its tests,
+    that the line, which still says that the tests under `tool/` could not be run, holds
+    the file's name and the words that are said below.
     The file that keeps what the runner printed (statement 50) holds what every process
     printed, on standard output and on standard error, whole. The parts stand in the order
     of the files' paths from the folder, each under a line of its own that names its file,
