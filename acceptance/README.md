@@ -124,11 +124,13 @@ which is not joined yet, a slow test whose result is not there, a check by hand 
 result is not there, only under `--no-data`, a test that skipped for a fetched file which
 is not there, and, only under `--unit`, each other unit's tests that the run did not run
 (statement 54 of `00.a`). Once the unit is joined the test is run like any other, and once a
-result is there the gate reads its verdict. A slow test's result counts only for the tree
-it was made on. The test is owed again where anything outside `tools/gate/results/`
-differs between the commit that the result names and the tree as it stands, or where the
-repository does not know that commit. So the slow part is run on the head that a stage's
-pull request offers, and its results are committed last.
+result is there the gate reads its verdict. One kind of test is run before its unit is
+joined: under `--unit UNIT` a test that waits for `UNIT` is run though `UNIT` is not
+joined, keeps its owed line, and fails the run where it fails (statement 53 of `00.a`). A
+slow test's result counts only for the tree it was made on. The test is owed again where
+anything outside `tools/gate/results/` differs between the commit that the result names and
+the tree as it stands, or where the repository does not know that commit. So the slow part
+is run on the head that a stage's pull request offers, and its results are committed last.
 
 **Before the unit has code**, the gate is asked with `--empty 02.14` whether the tests
 are fit to build against: each must fail, unless its statement is marked as passing on
