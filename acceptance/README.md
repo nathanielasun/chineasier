@@ -114,10 +114,10 @@ make. A unit's gate and a join are never run with it (the outline's section 4), 
 that needs a file is always run before its unit is joined. A skip for any other cause
 fails with the option as without it.
 
-**The gate of one unit.** In the phases of one unit the gate is run with `--unit 02.14`,
-which runs, of the tests, those of `02.14` and those of other units that wait for it
-(statement 53 of `00.a`). At a join the gate is run without the option, so no unit's tests
-are left out there.
+**The gate of one unit.** In a unit's phases before its join the gate is run with
+`--unit 02.14`, which runs, of the tests, those of `02.14` and those of other units that
+wait for it (statement 53 of `00.a`). At a join the gate is run without the option, so no
+unit's tests are left out there. The outline's section 6 says how a repair is gated.
 
 **Owed.** Five things are reported as owed and fail nothing: a test that waits for a unit
 which is not joined yet, a slow test whose result is not there, a check by hand whose
