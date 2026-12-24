@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "The content pipeline: open datasets imported, the graph built, and audio and images prepared, all on this machine."
 license = "MIT"
 requires-python = "==3.15.*"
-dependencies = []
+dependencies = ["jieba==0.42.1", "pypinyin==0.56.0"]
 
 [project.scripts]
 pipeline = "pipeline.cli:main"

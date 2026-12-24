@@ -13,19 +13,21 @@ import json
 import subprocess
 import sys
 import tempfile
+import venv
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
 import documents
+import english
 import errors
 import kept_out
 import licences
 import network
-import owed
 import progress
 import roles
+import seams
 import toolchain
 import units
 import worklist
@@ -397,27 +399,6 @@ def uncommitted_after(changes: dict[str, str]) -> list[Failure]:
     return [Failure("trial", "", 0, reason)] if reason is not None else []
 
 
-# An outline whose section 6 names the two checks that the gate does not do yet, and
-# whose section 7 names the seams again, where they are not looked for.
-OWED_OUTLINE = (
-    "# Outline\n\n## 6. The gate\n\n"
-    "- **The tests**: each unit's own.\n"
-    "- **The seams**: every command that a joined unit builds exists.\n"
-    "- **The standing rules**: no English for an everyday word passes the boundary.\n\n"
-    "## 7. Afterwards\n\n- **The seams** again.\n"
-)
-
-
-def owed_by_the_gate(outline: str | None) -> list[Failure]:
-    """What the gate owes of section 6, in a tree whose outline is this, or has none."""
-    with tempfile.TemporaryDirectory() as folder:
-        root = Path(folder)
-        if outline is not None:
-            (root / owed.OUTLINE).parent.mkdir(parents=True)
-            (root / owed.OUTLINE).write_text(outline)
-        return owed.check(root)
-
-
 def with_nothing(check: Callable[[Path], list[Failure]]) -> list[Failure]:
     """Runs a whole check on a folder that holds none of the files it reads."""
     with tempfile.TemporaryDirectory() as folder:
@@ -476,6 +457,7 @@ def tried(
     links: dict[str, str] | None = None,
     run: units.Runner = units.run_tests,
     told: bool = False,
+    no_data: bool = False,
 ) -> list[Failure]:
     """Runs the checks of the acceptance tests on a small repository made for the trial.
 
@@ -547,6 +529,7 @@ def tried(
             slow,
             run,
             lines.append,
+            no_data,
         )
         found = report.failures + report.owed
         if told:
@@ -565,9 +548,14 @@ def listed_as(text: str, **more: object) -> list[Failure]:
 
 def read_by(reader: Callable[[str], units.Outcome], text: str) -> list[Failure]:
     """What a reader of a runner's report makes of a text: a failure for each test that did
-    not pass, and one for the error."""
+    not pass, which says for one that skipped which files it skipped for, and one for the
+    error."""
     outcomes, error = reader(text)
     found = [Failure("trial", name, 0, "did not pass") for name, good in outcomes.items() if not good]
+    for name, good in outcomes.items():
+        if isinstance(good, units.Skipped):
+            named = ", ".join(sorted(good.paths)) or "no file"
+            found.append(Failure("trial", name, 0, f"skipped for {named}{', and otherwise' if good.other else ''}"))
     return found + ([Failure("trial", "report", 0, error)] if error is not None else [])
 
 
@@ -588,6 +576,46 @@ def ended_with(status: int, passes: bool) -> units.Runner:
         return {"test_s001_same_state": passes}, error
 
     return run
+
+
+def skipped_case(name: str, reason: str, kind: str = "pytest.skip") -> str:
+    """A case of pytest's report that was skipped with this reason, as pytest writes one."""
+    return f'<testcase name="{name}"><skipped type="{kind}" message="{reason}">{reason}</skipped></testcase>'
+
+
+def reported(*cases: str) -> list[Failure]:
+    """What `read_junit` makes of a report of these cases."""
+    return read_by(units.read_junit, f"<testsuite>{''.join(cases)}</testsuite>")
+
+
+def skipped_for(*paths: str, other: bool = False, slow: bool = False, **more: object) -> list[Failure]:
+    """The faultless unit, whose one test skipped itself for these files, as a runner that
+    stands in for pytest says it did."""
+
+    def run(root: Path, unit: str, runner: str, left_out: list[int]) -> units.Outcome:
+        return {"test_s001_same_state": units.Skipped(frozenset(paths), other)}, None
+
+    if slow:
+        more["files"] = {"02.14/statements.md": STATEMENTS.replace("- test", "- test, slow")}
+    return tried(run=run, slow=slow, **more)  # type: ignore[arg-type]
+
+
+def own_skipped(*cases: str, there: tuple[str, ...] = (), no_data: bool = False) -> list[Failure]:
+    """What `skipped_in` finds in a report of these cases of the package `speech`, on a tree
+    that holds the files `there` and the module `tests/test_model.py`, less what `--no-data`
+    leaves out where `no_data` says so."""
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        for name in ("speech/tests/test_model.py", *there):
+            (root / name).parent.mkdir(parents=True, exist_ok=True)
+            (root / name).write_text("there\n")
+        found = toolchain.skipped_in(root, "speech", f"<testsuite>{''.join(cases)}</testsuite>")
+    return [line for line in found if not (no_data and isinstance(line, toolchain.Unfetched))]
+
+
+def own_case(name: str, reason: str, kind: str = "pytest.skip") -> str:
+    """A skipped case of a report of a package's own tests."""
+    return skipped_case(name, reason, kind).replace("<testcase ", '<testcase classname="tests.test_model" ')
 
 
 def status_read(status: int) -> list[Failure]:
@@ -1110,6 +1138,155 @@ def chained() -> list[Failure]:
     names = {"a": "app", "t": "tauri", "r": "reqwest", "s": "serde"}
     requires = {"a": ["s", "t"], "t": ["r", "s"], "r": [], "s": []}
     return [Failure("trial", "", 0, " → ".join(network.chain(names, requires, ["a"], "reqwest")))]
+
+
+# ---------------------------------------------------------------------------------------
+# The seams
+# ---------------------------------------------------------------------------------------
+
+# A file whose section 3.1 gives commands of the pipeline and whose section 3.2 a function
+# of a crate; a file whose section 3.1 gives commands of the Rust core; and a file of the
+# speech package, which writes `track` with its arguments across two lines, and later with
+# fewer.
+SEAMS_01 = (
+    "# Graph\n\n## 3. Interfaces\n\n"
+    "### 3.1 Pipeline commands (developer-facing)\n\n"
+    "| Command | Does |\n|---|---|\n"
+    "| `fetch` | Fetches. |\n"
+    "| `clips check` / `clips ingest VOICE` | Work on clips. |\n"
+    "| `review clips --speaker` | Shows the clips to a speaker. |\n"
+    "| `texts prove MODEL [DIR]` | Proves a reviewer. |\n"
+    "| The `layout` hook | Runs inside `build`. |\n\n"
+    "### 3.2 The crate\n\n"
+    "| Function | Returns |\n|---|---|\n| `node(id)` | A node. |\n\n"
+    "## 4. Design\n"
+)
+SEAMS_04 = (
+    "# Building\n\n## 3. Interfaces\n\n### 3.1 Spelling\n\n"
+    "| Command | Does |\n|---|---|\n| `spell_next` | Gives the next letter. |\n\n## 4. Design\n"
+)
+SEAMS_06 = (
+    "# Speech\n\n## 3. Interfaces\n\n"
+    "The package has the function `track(audio,\nrange)`, and `track(audio)` takes the usual range. "
+    "`judge(curve)` judges.\nOperations: `ping`, and `clip_tone`. `speech install` installs.\n\n"
+    "## 4. Design\n"
+)
+# The units of the trials of the seams. `01.1` builds each form of a sub-command. The `builds`
+# of the first unit stands on line 5 of the list, and that of each one after it 5 lines on.
+SEAMS_LIST = "## Stage 1\n\n" + "\n".join(
+    f"### `{name}` A unit\n\n- builds: {builds}\n- writes: {writes}\n"
+    for name, builds, writes in (
+        ("01.1", "`fetch`, `clips ingest`, `review clips --speaker`, `texts prove`", "`pipeline/`"),
+        ("01.2", "`layout hook`", "`pipeline/`"),
+        ("01.3", "`node`", "`crates/graph/`"),
+        ("01.4", "`fetch`, `node`", "`pipeline/`, `src-tauri/`"),
+        ("06.1", "`track`", "`speech/`, `harness/06.1/`"),
+        ("06.2", "`ping`, `clip_tone`", "`speech/`"),
+        ("06.3", "`speech install`", "`speech/`"),
+        ("06.4", "`judge`", "`speech/`, `src-tauri/`"),
+        ("04.9", "`spell_next`", "`crates/lesson/`, `pipeline/`"),
+    )
+)
+HELP = seams.Argument("HELP", ("-h", "--help"), False)
+GROUP = [HELP, seams.Argument("COMMAND", (), False, steps=True)]
+# What the parser of a pipeline gives in which every sub-command of `01.1` is there, one with
+# an argument and an option more that a call may leave out.
+SUBCOMMANDS = {
+    "": GROUP,
+    "fetch": [HELP],
+    "clips": GROUP,
+    "clips ingest": [
+        HELP,
+        seams.Argument("VOICE"),
+        seams.Argument("LIMIT", (), False),
+        seams.Argument("AGAIN", ("--again",), False),
+    ],
+    "review": GROUP,
+    "review clips": [HELP, seams.Argument("SPEAKER", ("--speaker",), False)],
+    "texts": GROUP,
+    "texts prove": [HELP, seams.Argument("MODEL"), seams.Argument("DIR", (), False)],
+}
+PITCH = "speech/src/speech/pitch.py"
+# A speech package in which the function of `06.1` and the operations of `06.2` are there.
+SPEECH = {
+    PITCH: "def track(audio, range, step=10, *, quiet=False):\n    return []\n",
+    seams.SERVICE: 'OPERATIONS: dict[str, object] = {\n    "ping": len,\n    "clip_tone": len,\n}\n',
+}
+
+
+def seamed(
+    *looked_at: str,
+    commands: dict[str, list[seams.Argument]] | None = SUBCOMMANDS,
+    modules: dict[str, str] = SPEECH,
+) -> list[Failure]:
+    """The check of the seams for these units, with the parser's sub-commands and the speech
+    package's modules as given. With no `commands` the parser cannot be made."""
+    texts = {"01": SEAMS_01, "04": SEAMS_04, "06": SEAMS_06}
+    found = {key: Document(key, f"{key}.md", text) for key, text in texts.items()}
+    listed = Document("list.md", "list.md", SEAMS_LIST)
+
+    def made() -> dict[str, list[seams.Argument]]:
+        if commands is None:
+            raise seams.NoParser("ImportError: a trial")
+        return commands
+
+    return seams.check_seams(seams.read_seams(found, listed, looked_at), made, modules)
+
+
+def subcommanded(path: str, *arguments: seams.Argument) -> list[Failure]:
+    """The seams of `01.1` where the sub-command at `path` takes these arguments."""
+    return seamed("01.1", commands={**SUBCOMMANDS, path: list(arguments)})
+
+
+def small_package(folder: Path, files: dict[str, str]) -> None:
+    """Makes `folder` a small project `pipeline` that holds these files, with an environment
+    of the Python that runs the trial, where what is under `src/` is installed as uv installs
+    the pipeline: by its path. Nothing is fetched."""
+    files = {"pyproject.toml": '[project]\nname = "pipeline"\nversion = "0"\nrequires-python = ">=3.11"\n', **files}
+    for name, text in files.items():
+        (folder / name).parent.mkdir(parents=True, exist_ok=True)
+        (folder / name).write_text(text)
+    venv.EnvBuilder(symlinks=True, with_pip=False).create(folder / ".venv")
+    installed = next((folder / ".venv").glob("lib/python*/site-packages"))
+    (installed / "pipeline.pth").write_text(f"{folder / 'src'}\n")
+
+
+def parser_printed(cli: str, beside: dict[str, str] | None = None, tool: str | None = None) -> list[Failure]:
+    """What the gate reads of the parser of a small package `pipeline` whose `cli.py` is this:
+    a failure for each argument of each sub-command, or one for the reason why the parser
+    cannot be made. `beside` are further files of the project's folder. The package's Python
+    is started as the gate starts it, or with `tool`."""
+    with tempfile.TemporaryDirectory() as folder:
+        small_package(Path(folder), {"src/pipeline/cli.py": cli, **(beside or {})})
+        try:
+            commands = seams.read_commands(Path(folder), *([(tool,)] if tool is not None else []))
+        except seams.NoParser as error:
+            return [Failure("trial", "", 0, f"no parser: {error}")]
+    found: list[Failure] = []
+    for path, arguments in commands.items():
+        for argument in arguments:
+            if argument.name != "HELP":
+                said = [argument.name, *argument.options, "required" if argument.required else "free"]
+                said += ["sub-command"] if argument.steps else []
+                said += [f"group {argument.one_of}"] if argument.one_of else []
+                found.append(Failure("trial", path, 0, " ".join(said) + "."))
+    return found
+
+
+def seams_of_a_repository(cli: str) -> list[Failure]:
+    """The whole check of the seams on a repository where `01.4`, a unit that writes in
+    `pipeline/`, is in flight, and whose pipeline is a small package with this `cli.py`."""
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        tracking(root)
+        for name, text in {
+            "docs/orchestration/work-list.md": SEAMS_LIST,
+            "docs/architecture/01-graph.md": SEAMS_01,
+        }.items():
+            (root / name).parent.mkdir(parents=True)
+            (root / name).write_text(text)
+        small_package(root / "pipeline", {"src/pipeline/cli.py": cli})
+        return seams.check(root, {"01.4"})
 
 
 @dataclass(frozen=True)
@@ -2798,6 +2975,105 @@ CASES = [
         ("test_s001_a", "test_s002_b"),
     ),
     Case(
+        "tests: a report of pytest with tests that skipped themselves for files, one in two cases beside one that passed",
+        lambda: reported(
+            skipped_case("test_s001_a[1]", "needs data: data/b.bin"),
+            '<testcase name="test_s001_a[2]" />',
+            skipped_case("test_s001_a[3]", "needs data: data/a/a_1-2.bin"),
+        ),
+        ("test_s001_a:0: trial: skipped for data/a/a_1-2.bin, data/b.bin",),
+    ),
+    Case(
+        "tests: a report of pytest with a test of which a case failed and a case skipped for a file, in either order",
+        lambda: reported(
+            skipped_case("test_s001_a[1]", "needs data: data/b.bin"),
+            '<testcase name="test_s001_a[2]"><failure /></testcase>',
+            '<testcase name="test_s002_b[1]"><failure /></testcase>',
+            skipped_case("test_s002_b[2]", "needs data: data/b.bin"),
+        ),
+        ("test_s001_a:0: trial: did not pass", "test_s002_b:0: trial: did not pass"),
+    ),
+    Case(
+        "tests: a report of pytest with skips for no file under data/, and an expected failure",
+        lambda: reported(
+            skipped_case("test_s001_a", "needs data: data/b.bin, and more"),
+            skipped_case("test_s002_b", "needs data: data/../b.bin"),
+            skipped_case("test_s003_c", "needs data: /data/b.bin"),
+            skipped_case("test_s004_d", "needs data: other/b.bin"),
+            skipped_case("test_s005_e", "needs data: data/b.bin", "pytest.xfail"),
+        ),
+        (
+            *(f"test_s00{n}:0: trial: skipped for no file, and otherwise" for n in ("1_a", "2_b", "3_c", "4_d")),
+            "test_s005_e:0: trial: did not pass",
+        ),
+    ),
+    Case(
+        "tests: a test that skipped itself for a file that is not there fails",
+        lambda: skipped_for("data/b.bin", "data/a.bin"),
+        ("statement 1: `test_s001_same_state` skipped for a file that is not there, `data/a.bin`, `data/b.bin`: the gate may be told with `--no-data`",),
+    ),
+    Case(
+        "tests: with `--no-data`, a test that skipped itself for a file that is not there is owed",
+        lambda: skipped_for("data/b.bin", "data/a.bin", no_data=True),
+        ("owed: statement 1: it needs what has not been fetched: `data/a.bin`, `data/b.bin`",),
+    ),
+    Case(
+        "tests: with `--no-data`, a test that skipped itself for a file that is there fails",
+        lambda: skipped_for("data/a.bin", "data/b.bin", no_data=True, later={"data/b.bin": "there\n"}),
+        ("statement 1: `test_s001_same_state` skipped for a file that is there, `data/b.bin`",),
+    ),
+    Case(
+        "tests: with `--no-data`, a test with a case that skipped for another reason fails",
+        lambda: skipped_for("data/a.bin", other=True, no_data=True),
+        ("statement 1: `test_s001_same_state` fails",),
+    ),
+    Case(
+        "tests: before the unit has code, a test that skipped has not failed",
+        lambda: skipped_for(other=True, empty=True),
+        ("statement 1: `test_s001_same_state` did not run, so it has not failed on empty code: it skipped",),
+    ),
+    Case(
+        "tests: before the unit has code, a test that skipped for a file that is not there has not failed",
+        lambda: skipped_for("data/a.bin", empty=True),
+        ("statement 1: `test_s001_same_state` did not run, so it has not failed on empty code: it skipped for a file that is not there",),
+    ),
+    Case(
+        "tests: before the unit has code, with `--no-data`, such a test is owed",
+        lambda: skipped_for("data/a.bin", empty=True, no_data=True),
+        ("owed: statement 1: it needs what has not been fetched: `data/a.bin`",),
+    ),
+    Case(
+        "tests: with `--no-data`, the slow part writes no result for a test that skipped for a file that is not there",
+        lambda: skipped_for("data/a.bin", slow=True, no_data=True, lacks=f"{units.RESULTS}/02.14/s001.json"),
+        ("owed: statement 1: it needs what has not been fetched: `data/a.bin`",),
+    ),
+    Case(
+        "speech: a package's own test that skipped, for a file or for another reason, one line for its cases",
+        lambda: own_skipped(
+            own_case("test_a[1]", "needs data: data/a.bin"),
+            own_case("test_a[2]", "needs data: data/a.bin"),
+            own_case("test_b", "needs data: data/b.bin"),
+            own_case("test_c", "no model"),
+            own_case("test_d", "no model", "pytest.xfail"),
+            there=("data/b.bin",),
+        ),
+        (
+            "speech/tests/test_model.py:0: speech: the test `test_a` skipped for a file that is not there, `data/a.bin`",
+            "the test `test_b` skipped for a file that is there, `data/b.bin`",
+            "the test `test_c` skipped, and a package's own test may skip only",
+        ),
+    ),
+    Case(
+        "speech: with `--no-data`, a package's own skip for a file that is not there is passed over, and no other",
+        lambda: own_skipped(
+            own_case("test_a", "needs data: data/a.bin"),
+            own_case("test_b", "needs data: data/b.bin"),
+            there=("data/b.bin",),
+            no_data=True,
+        ),
+        ("the test `test_b` skipped for a file that is there",),
+    ),
+    Case(
         "tests: a report of vitest that was cut off",
         lambda: read_by(units.read_vitest, '{"testResults": [{"assertionResults": [{"title": "s001 a"'),
         ("the report that vitest left could not be read",),
@@ -3959,23 +4235,358 @@ CASES = [
             }
         ),
     ),
-    # What the outline asks of the gate, and the gate does not do yet.
+    # The English that may not reach the web view.
     Case(
-        "owed: the two checks of section 6 that are not built, on the lines that name them",
-        lambda: owed_by_the_gate(OWED_OUTLINE),
+        "english: the two columns, by their own names and as the bindings give them, in code and in a comment",
+        lambda: sources_holding(
+            {
+                "app/src/lib/bindings.ts": "export type Concept = {\n  id: string,\n  labelEn: string,\n};\n",
+                "app/src/lib/Card.svelte": "<!-- word.gloss_en -->\n<p>{word.glossEn}</p>\n",
+                "app/src/routes/map.ts": 'const column = "label_en";\n',
+            },
+            english.check,
+        ),
         (
-            "docs/orchestration/README.md:6: owed: section 6 gives the gate a check of the seams",
-            "docs/orchestration/README.md:7: owed: section 6 gives the gate a check that no English for an everyday word",
+            "app/src/lib/bindings.ts:3: english: `labelEn` names `concept.label_en`, which the Rust core never sends",
+            "app/src/lib/Card.svelte:1: english: `gloss_en` names `word.gloss_en`, of which the Rust core sends",
+            "app/src/lib/Card.svelte:2: english: `glossEn` names `word.gloss_en`",
+            "app/src/routes/map.ts:1: english: `label_en` names `concept.label_en`",
         ),
     ),
     Case(
-        "owed: the two checks, where there is no outline to find their lines in",
-        lambda: owed_by_the_gate(None),
-        (
-            "docs/orchestration/README.md:0: owed: section 6 gives the gate a check of the seams",
-            "docs/orchestration/README.md:0: owed: section 6 gives the gate a check that no English",
+        "english: the shown English of a technical word, other names, and the columns outside the web view",
+        lambda: sources_holding(
+            {
+                "app/src/lib/term.ts": "export const shown = [term.english, term.unmarked, item.shown_english];\n",
+                "app/src/lib/other.ts": "const gloss_english = 1, labelEnd = 2, my_label_en = 3;\n",
+                "app/notes.ts": "// label_en stays in the core.\n",
+                "crates/graph/src/lib.rs": "pub struct Concept { label_en: String }\n",
+                "pipeline/src/pipeline/review.py": 'COLUMN = "gloss_en"\n',
+            },
+            english.check,
         ),
     ),
+    Case(
+        "english: a file that is not UTF-8, with a column after the stray byte, and a picture, which is not read",
+        lambda: sources_holding(
+            {
+                "app/src/lib/odd.ts": b"// \xff\nword.gloss_en;\n",
+                "app/src/lib/assets/mark.png": b"\x89PNG\xff label_en",
+            },
+            english.check,
+        ),
+        ("app/src/lib/odd.ts:1: english: the file is not UTF-8", "app/src/lib/odd.ts:2: english: `gloss_en` names"),
+    ),
+    # The seams: the sub-commands of the pipeline.
+    Case("seams: units whose commands are all there", lambda: seamed("01.1", "06.1", "06.2")),
+    Case(
+        "seams: units that are neither joined nor in flight are left alone",
+        lambda: seamed("06.1", commands=None, modules={PITCH: SPEECH[PITCH]}),
+    ),
+    Case(
+        "seams: a sub-command that is missing",
+        lambda: seamed("01.1", commands={path: SUBCOMMANDS[path] for path in SUBCOMMANDS if path != "fetch"}),
+        (
+            "docs/orchestration/work-list.md:5: seams: `01.1` builds `fetch`, and the parser of "
+            "`pipeline/src/pipeline/cli.py` has no such sub-command: under `pipeline` it has `clips`, `review`, `texts`",
+        ),
+    ),
+    Case(
+        "seams: a sub-command under another name",
+        lambda: seamed(
+            "01.1", commands={path.replace("ingest", "take"): arguments for path, arguments in SUBCOMMANDS.items()}
+        ),
+        (
+            "`01.1` builds `clips ingest`, and the parser of `pipeline/src/pipeline/cli.py` has no such sub-command: "
+            "under `pipeline clips` it has `take`",
+        ),
+    ),
+    Case(
+        "seams: a sub-command whose group is missing too",
+        lambda: seamed("01.1", commands={path: SUBCOMMANDS[path] for path in SUBCOMMANDS if "texts" not in path}),
+        ("has no such sub-command: under `pipeline` it has `fetch`, `clips`, `review`",),
+    ),
+    Case(
+        "seams: a sub-command with an argument missing",
+        lambda: subcommanded("clips ingest", HELP),
+        ("the text gives it the arguments by place `VOICE`, in that order, where the parser of `pipeline/src/pipeline/cli.py` gives `clips ingest` none",),
+    ),
+    Case(
+        "seams: a sub-command with its arguments in another order",
+        lambda: subcommanded("texts prove", seams.Argument("DIR"), seams.Argument("MODEL")),
+        ("the arguments by place `MODEL`, `DIR`, in that order, where the parser of `pipeline/src/pipeline/cli.py` gives `texts prove` `DIR`, `MODEL`",),
+    ),
+    Case(
+        "seams: a sub-command with an argument more that is required",
+        lambda: subcommanded("fetch", HELP, seams.Argument("SOURCE")),
+        ("requires `SOURCE` of `pipeline fetch`, which a call may leave out as the text writes the command",),
+    ),
+    Case(
+        "seams: a sub-command that requires an argument that the text puts in brackets",
+        lambda: subcommanded("texts prove", seams.Argument("MODEL"), seams.Argument("DIR")),
+        ("requires `DIR` of `pipeline texts prove`",),
+    ),
+    Case(
+        "seams: a sub-command that requires an option that the text does not give",
+        lambda: subcommanded("clips ingest", seams.Argument("VOICE"), seams.Argument("PACE", ("-p", "--pace"))),
+        ("requires `--pace` of `pipeline clips ingest`",),
+    ),
+    Case(
+        "seams: a group of sub-commands that requires an option",
+        lambda: subcommanded("clips", *GROUP, seams.Argument("STORE", ("--store",))),
+        ("requires `--store` of `pipeline clips`",),
+    ),
+    Case(
+        "seams: a sub-command that requires one of a group of options, and another option",
+        lambda: subcommanded(
+            "fetch",
+            seams.Argument("ALL", ("--all",), False, one_of=1),
+            seams.Argument("ONE", ("--one",), False, one_of=1),
+            seams.Argument("STORE", ("--store",)),
+        ),
+        ("requires `--store` and one of `--all`, `--one` of `pipeline fetch`, which a call may leave out",),
+    ),
+    Case(
+        "seams: a sub-command that requires one of a group, where the text gives one of them",
+        lambda: subcommanded(
+            "review clips",
+            seams.Argument("SPEAKER", ("--speaker",), False, one_of=1),
+            seams.Argument("LEARNER", ("--learner",), False, one_of=1),
+        ),
+    ),
+    Case(
+        "seams: a group of sub-commands that requires one of a group of options",
+        lambda: subcommanded("clips", *GROUP, seams.Argument("ALL", ("--all",), False, one_of=1)),
+        ("requires one of `--all` of `pipeline clips`",),
+    ),
+    Case(
+        "seams: a group of sub-commands that takes an argument by place, which it requires",
+        lambda: subcommanded("clips", HELP, seams.Argument("STORE"), *GROUP[1:]),
+        ("`01.1` builds `clips ingest`, and the parser of `pipeline/src/pipeline/cli.py` has `pipeline clips` take `STORE` by place",),
+    ),
+    Case(
+        "seams: a group of sub-commands that takes an argument by place, which a call may leave out",
+        lambda: subcommanded("clips", HELP, seams.Argument("STORE", (), False), *GROUP[1:]),
+        ("has `pipeline clips` take `STORE` by place beside the sub-command, where the text writes no such word",),
+    ),
+    Case(
+        "seams: a command `pipeline` that takes an argument by place before every sub-command",
+        lambda: subcommanded("", HELP, seams.Argument("STORE"), *GROUP[1:]),
+        ("has `pipeline` take `STORE` by place beside the sub-command",) * 4,
+    ),
+    Case(
+        "seams: a sub-command that requires a sub-command of its own",
+        lambda: subcommanded("fetch", HELP, seams.Argument("COMMAND", steps=True)),
+        ("requires `COMMAND` of `pipeline fetch`",),
+    ),
+    Case(
+        "seams: an option of the name that a parser above requires as well",
+        lambda: subcommanded("review", *GROUP, seams.Argument("SPEAKER", ("--speaker",))),
+        ("requires `--speaker` of `pipeline review`",),
+    ),
+    Case(
+        "seams: a sub-command without the option of its name",
+        lambda: subcommanded("review clips", HELP),
+        ("gives `review clips` no option `--speaker`: it has `-h`, `--help`",),
+    ),
+    Case(
+        "seams: a sub-command that requires the option of its name",
+        lambda: subcommanded("review clips", seams.Argument("SPEAKER", ("--speaker",))),
+    ),
+    Case(
+        "seams: the parser cannot be made, which is said once for all the commands of two units",
+        lambda: seamed("01.1", "01.4", commands=None),
+        (
+            "pipeline/src/pipeline/cli.py:0: seams: the parser of the command `pipeline` cannot be made, so no "
+            "sub-command can be looked for: ImportError: a trial",
+            "`01.4` builds `node`, and the check has not been taught",
+        ),
+    ),
+    Case(
+        "seams: what is printed of a parser",
+        lambda: parser_printed(
+            "import argparse\n\n\ndef parser():\n"
+            "    made = argparse.ArgumentParser(prog='pipeline')\n"
+            "    first = made.add_subparsers(dest='command', metavar='COMMAND')\n"
+            "    flags = first.add_parser('flags')\n"
+            "    flags.add_argument('path', metavar='FILE')\n"
+            "    second = first.add_parser('clips').add_subparsers(dest='clips', required=True)\n"
+            "    ingest = second.add_parser('ingest')\n"
+            "    ingest.add_argument('voice')\n"
+            "    ingest.add_argument('limit', nargs='?')\n"
+            "    ingest.add_argument('-p', '--pace', required=True)\n"
+            "    ingest.add_mutually_exclusive_group().add_argument('--dry')\n"
+            "    group = ingest.add_mutually_exclusive_group(required=True)\n"
+            "    group.add_argument('--all', action='store_true')\n"
+            "    group.add_argument('--one')\n"
+            "    return made\n"
+        ),
+        (
+            ":0: trial: COMMAND free sub-command.",
+            "flags:0: trial: FILE required.",
+            "clips:0: trial: CLIPS required sub-command.",
+            "clips ingest:0: trial: VOICE required.",
+            "clips ingest:0: trial: LIMIT free.",
+            "clips ingest:0: trial: PACE -p --pace required.",
+            "clips ingest:0: trial: DRY --dry free.",
+            "clips ingest:0: trial: ALL --all free group 1.",
+            "clips ingest:0: trial: ONE --one free group 1.",
+        ),
+    ),
+    Case(
+        "seams: files in the package's folder that have the names of the package and of Python's modules",
+        lambda: parser_printed(
+            "import argparse\n\n\ndef parser():\n"
+            "    made = argparse.ArgumentParser()\n    made.add_argument('--installed')\n    return made\n",
+            beside={
+                "pipeline/__init__.py": "",
+                "pipeline/cli.py": "raise RuntimeError('the folder of the package')\n",
+                "json.py": "raise RuntimeError('the file json.py')\n",
+                "argparse.py": "raise RuntimeError('the file argparse.py')\n",
+            },
+        ),
+        (":0: trial: INSTALLED --installed free.",),
+    ),
+    Case(
+        "seams: a package that asks for a line as it is imported",
+        lambda: parser_printed("input()\n"),
+        ("no parser: EOFError",),
+    ),
+    Case(
+        "seams: a package whose import fails",
+        lambda: parser_printed("import nothing_of_this_name\n"),
+        ("no parser: ModuleNotFoundError: No module named 'nothing_of_this_name'",),
+    ),
+    Case(
+        "seams: a parser that raises",
+        lambda: parser_printed("def parser():\n    raise ValueError('two of one name')\n"),
+        ("no parser: ValueError: two of one name",),
+    ),
+    Case(
+        "seams: a package that ends the process before anything is printed",
+        lambda: parser_printed("raise SystemExit(0)\n"),
+        ("no parser: it printed nothing",),
+    ),
+    Case(
+        "seams: a parser that ends the process with a line of its own printed",
+        lambda: parser_printed("def parser():\n    print(0)\n    raise SystemExit(0)\n"),
+        ("no parser: 0",),
+    ),
+    Case(
+        "seams: the tool that starts the package's Python is not there",
+        lambda: parser_printed("", tool="no-tool-of-this-name"),
+        ("no parser: `no-tool-of-this-name` could not be run",),
+    ),
+    # The seams: the functions of the speech package.
+    Case(
+        "seams: a function under another name, and one of the name that is a method",
+        lambda: seamed("06.1", modules={PITCH: "def follow(audio, range):\n    pass\n\n\nclass Pitch:\n    def track(self):\n        pass\n"}),
+        (
+            "docs/orchestration/work-list.md:25: seams: `06.1` builds `track`, and no module under "
+            "`speech/src/speech/` defines a function of that name at its top level",
+        ),
+    ),
+    Case(
+        "seams: a function looked for where a module cannot be read as Python",
+        lambda: seamed("06.1", modules={PITCH: "def track(audio, range:\n"}),
+        ("defines a function of that name at its top level, and `speech/src/speech/pitch.py` cannot be read as Python",),
+    ),
+    Case(
+        "seams: a function with a parameter missing",
+        lambda: seamed("06.1", modules={PITCH: "def track(audio):\n    pass\n"}),
+        ("the text gives it the parameters `audio`, `range`, in that order, where `speech/src/speech/pitch.py` line 1 gives it `audio`",),
+    ),
+    Case(
+        "seams: a function with its parameters in another order",
+        lambda: seamed("06.1", modules={PITCH: "def track(range, audio):\n    pass\n"}),
+        ("where `speech/src/speech/pitch.py` line 1 gives it `range`, `audio`",),
+    ),
+    Case(
+        "seams: a function with parameters more that have no default, one of them given by name",
+        lambda: seamed("06.1", modules={PITCH: "def track(audio, range, step, *, quiet, loud=1):\n    pass\n"}),
+        ("gives it `step`, `quiet` with no default, so the call that the text writes is not a whole one",),
+    ),
+    Case(
+        "seams: a function that is there as `async def`",
+        lambda: seamed("06.1", modules={PITCH: "async " + SPEECH[PITCH]}),
+        ("`06.1` builds `track`, and `speech/src/speech/pitch.py` line 1 defines it with `async def`, so that a plain call",),
+    ),
+    Case(
+        "seams: two functions of one name",
+        lambda: seamed("06.1", modules={**SPEECH, "speech/src/speech/other.py": "\n" + SPEECH[PITCH]}),
+        ("2 functions of that name are defined under `speech/src/speech/`, where one is looked for: `speech/src/speech/pitch.py` line 1, `speech/src/speech/other.py` line 2",),
+    ),
+    # The seams: the operations of the speech service.
+    Case(
+        "seams: an operation that is not in the table, and one whose key is no plain string",
+        lambda: seamed("06.2", modules={seams.SERVICE: 'TONE = "clip_tone"\nOPERATIONS = {TONE: len, "score": len}\n'}),
+        (
+            "docs/orchestration/work-list.md:30: seams: `06.2` builds `ping`, and `OPERATIONS` of "
+            "`speech/src/speech/service.py` line 2 has no key of that name written as a plain string: it has `score`",
+            "`06.2` builds `clip_tone`, and `OPERATIONS`",
+        ),
+    ),
+    Case(
+        "seams: a table of operations that is not written out in place",
+        lambda: seamed("06.2", modules={seams.SERVICE: "OPERATIONS = dict(ping=len, clip_tone=len)\n"}),
+        ("`OPERATIONS` of `speech/src/speech/service.py` line 1 is no dictionary written out in place",) * 2,
+    ),
+    Case(
+        "seams: a service with no table of operations at its top level",
+        lambda: seamed("06.2", modules={seams.SERVICE: 'def main():\n    OPERATIONS = {"ping": len, "clip_tone": len}\n'}),
+        ("`speech/src/speech/service.py` assigns no `OPERATIONS` at its top level",) * 2,
+    ),
+    Case(
+        "seams: a service that cannot be read as Python",
+        lambda: seamed("06.2", modules={seams.SERVICE: "OPERATIONS = {\n"}),
+        ("`speech/src/speech/service.py`, whose table `OPERATIONS` would hold the operation, cannot be read as Python",) * 2,
+    ),
+    Case(
+        "seams: no service",
+        lambda: seamed("06.2", modules={PITCH: SPEECH[PITCH]}),
+        ("there is no `speech/src/speech/service.py`",) * 2,
+    ),
+    # The seams: the kinds that are not taught, and the whole check.
+    Case(
+        "seams: kinds of command that the check has not been taught",
+        lambda: seamed("01.2", "01.3", "01.4", "04.9", "06.3", "06.4"),
+        (
+            "docs/orchestration/work-list.md:10: seams: `01.2` builds `layout hook`, and the check has not been taught "
+            "where to find a command of this kind, of a unit that writes in `pipeline/`",
+            "`01.3` builds `node`, and the check has not been taught",
+            "`01.4` builds `node`, and the check has not been taught where to find a command of this kind, of a unit "
+            "that writes in `pipeline/`, `src-tauri/`",
+            "`04.9` builds `spell_next`, and the check has not been taught where to find a command of this kind, of a "
+            "unit that writes in `crates/lesson/`, `pipeline/`",
+            "`06.3` builds `speech install`, and the check has not been taught",
+            "`06.4` builds `judge`, and the check has not been taught",
+        ),
+    ),
+    Case(
+        "seams: a joined unit and one in flight, read from a repository",
+        lambda: sources_holding(
+            {
+                "docs/orchestration/work-list.md": SEAMS_LIST,
+                "docs/architecture/06-speech.md": SEAMS_06,
+                "acceptance/joined.tsv": f"06.1\t{'0' * 40}\n",
+                PITCH: "def track(audio):\n    pass\n",
+                seams.SERVICE: 'OPERATIONS = {"ping": len}\n',
+            },
+            lambda root: seams.check(root, {"06.2"}),
+        ),
+        ("`06.1` builds `track`, and the text gives it", "`06.2` builds `clip_tone`, and `OPERATIONS`"),
+    ),
+    Case(
+        "seams: a unit of the pipeline in flight, held to the parser of the repository's own package",
+        lambda: seams_of_a_repository(
+            "import argparse\n\n\ndef parser():\n"
+            "    made = argparse.ArgumentParser()\n"
+            "    made.add_subparsers().add_parser('fetch').add_argument('source')\n"
+            "    return made\n"
+        ),
+        ("requires `SOURCE` of `pipeline fetch`", "`01.4` builds `node`, and the check has not been taught"),
+    ),
+    Case("seams: nothing to read", lambda: with_nothing(seams.check)),
     # An error inside the gate.
     Case(
         "errors: an exception raised in one of the gate's files",

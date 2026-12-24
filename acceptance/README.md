@@ -72,7 +72,8 @@ needs.
 
 A test fails on code that does not do what its statement says. A test that needs a
 network is a fault of the tests: the gate is meant to be run with the network unused. A
-test that skips itself counts as one that failed. So does a test under `tool/` that is a
+test that skips itself counts as one that failed, and the next paragraph has the one case
+where the gate can be told otherwise. So does a test under `tool/` that is a
 generator, or a coroutine outside a class made to run one
 (`unittest.IsolatedAsyncioTestCase`): its body would never run. In one file of tests a
 name is used once, since the second test of a name would stand in place of the first.
@@ -100,9 +101,23 @@ file.
 - **Nothing else is in the folder.** It holds the list and the folders of tests, and no
   link, since what a link points at could change unseen. The folder is no link either.
 
-**Owed.** Three things are reported as owed and fail nothing: a test that waits for a unit
-which is not joined yet, a slow test whose result is not there, and a check by hand whose
-result is not there. Once the unit is joined the test is run like any other, and once a
+**A test that needs a fetched file.** Nothing under `data/` is in git: what is there was
+brought by `pipeline fetch`. A test under `pipeline/` or `speech/` that needs such a file
+looks for it first and, where it is not there, skips itself with the reason `needs data: `
+and the file's path from the top of the tree, as in `needs data:
+data/speech/models/swift_f0.onnx`. The gate fails that test like any other that skipped,
+and its line names the path. The option `--no-data` tells the gate that the tree has
+nothing fetched: the gate then looks for the path itself, reports the test's statement as
+owed where the path is not there, and still fails the test where it is. The option is for
+a tree that cannot have the files, such as the fresh copies that the slow tests of `00.a`
+make. A unit's gate and a join are never run with it (the outline's section 4), so a test
+that needs a file is always run before its unit is joined. A skip for any other cause
+fails with the option as without it.
+
+**Owed.** Four things are reported as owed and fail nothing: a test that waits for a unit
+which is not joined yet, a slow test whose result is not there, a check by hand whose
+result is not there, and, only under `--no-data`, a test that skipped for a fetched file
+which is not there. Once the unit is joined the test is run like any other, and once a
 result is there the gate reads its verdict. A slow test's result counts only for the tree
 it was made on. The test is owed again where anything outside `tools/gate/results/`
 differs between the commit that the result names and the tree as it stands, or where the
@@ -118,7 +133,10 @@ part is asked for as well. Otherwise it is reported as owed.
 
 `joined.tsv` has a line for each joined unit, in the order they were joined: the unit's
 name, a tab, and the git tree of its folder here as it was joined
-(`git rev-parse HEAD:acceptance/02.14`). The lead adds the line as it joins the unit, and
+(`git rev-parse unit/02.14:acceptance/02.14` at the join, read from the unit's branch
+since the line is written before the join is committed, and
+`git rev-parse HEAD:acceptance/02.14` on the stage's branch once a later proof is
+committed there). The lead adds the line as it joins the unit, and
 writes it again when a proof adds a test to a joined unit's folder. A unit is joined, for
 the gate, exactly when it has a line. A feasibility test that is finished has none, and
 counts as joined for the units that need it (the outline's section 4).
