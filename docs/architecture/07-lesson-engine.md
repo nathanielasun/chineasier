@@ -2842,6 +2842,8 @@ could not be asked is owed as unasked once it can be.
      `field_near_max`.
    - 他 and 她 never stand in one field for `hear_pick`.
    - Three pictures shown give a `guess_chance` of 0.333. Eight give 0.125.
+   - A field of strips, for a `phrase_pick`, and a field of tiles, for a `sound_pick`,
+     give a `guess_chance` of one over the number of strips or tiles shown.
    - Where only one picture could be shown, the question is not asked, and review
      returns its skill as unasked once the learner has met something more.
    - The places are the same on each try of a question and differ between questions.
@@ -3103,6 +3105,7 @@ could not be asked is owed as unasked once it can be.
     - With `lesson.grid` on, the square shows the practice grid.
     - For `gap_write`, a phrase of fourteen characters stands in the left wing in two
       columns, the second to the left of the first.
+    - A `write` or `gap_write` attempt has a `guess_chance` of 0.001.
 17. **Speech joins** (step 6).
     - For `echo` the microphone opens when the clip ends. For `picture_say` it opens
       when the picture is shown, and the attempt's prompt names as `reference` the clip
@@ -3147,6 +3150,7 @@ could not be asked is owed as unasked once it can be.
     character before its first written question. `build_begin` is called once for a
     question, and the second try's tiles and diagrams are the first's. For `gap_build` the
     phrase stands at the centre, and it is not asked of a character that cannot be built.
+    A `build` or `gap_build` attempt has the `guess_chance` that `build_begin` returned.
 19. **Settings and credits** (step 3; the speaking controls at step 6). Each control
     changes its preference through file 02, which records the change, or, for a setting of
     the installation, through `settings_set`. `speech.sounds` cannot be switched on while
@@ -3183,9 +3187,10 @@ could not be asked is owed as unasked once it can be.
     `spelled` event, and a neutral sound without a met carrier gives no such offer. A
     spelling appears under its pitch shape, syllable by syllable, and nowhere in a loop or
     in review of another skill. 哪儿 has one shape and one spelling over its two characters.
-    The lesson on written tones shows no sentence of explanation. A `spell` question has
-    the context `review`. The candidate bar numbers its candidates and underlines the
-    highlighted one.
+    The lesson on written tones shows no sentence of explanation. A `spell` question of a
+    spelling lesson has the context `review`. The candidate bar numbers its candidates and
+    underlines the highlighted one. A `spell` attempt has a `guess_chance` of 0.001,
+    whatever its context.
 
 ## 9. Carried forward
 

@@ -2506,11 +2506,15 @@ for connected speech.
     - A wrong one changes no `state` row. Each of those words that is not firm is at the
       front of the review stream with the purpose `passage`, and leaves it after its next
       first try.
+    - A `passage_pick` attempt has a `guess_chance` of 0.25.
     - A `sentence_say` on a sentence of three asked words gives one attempt and two parts
       with `whole` 1, each right word graded `good` with no observation of pace, and
       returns no follow-up. A word that file 06's rule cannot tell gives no part and no
       syllable parts, and one with a syllable judged wrong is wrong whatever its other
       syllables were.
+    - In a `sentence_say`, each word in `said` has the `guess_chance` that file 07 section
+      4.4 works out from that word's own syllables, and the attempt's own is the first
+      word's.
     - Replay of the record rebuilds the same state.
 12. **Cards.**
     - A touch on an everyday word firm for `read` opens nothing. On one not firm it opens
