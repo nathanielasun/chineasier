@@ -125,6 +125,7 @@ class Outcomes(unittest.TestResult):
                 print(f"\n{'=' * 70}\n{word}: {test}\n{'-' * 70}\n{traceback}")
 
 
+# A package that defines `load_tests` is not handled, and no folder of tests has one.
 class OneFile(unittest.TestLoader):
     """The discovery of one file's tests. Discovery by the file's bare name would also load a
     file of that name in each package below, and the tests written in the `__init__.py` of
