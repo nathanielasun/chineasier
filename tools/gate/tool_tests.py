@@ -284,7 +284,8 @@ def how(status: int) -> str:
 
 def interrupted(number: int, frame: object) -> None:
     """Ctrl-C, or the runner's asking a file's process to stop. It is raised once, so that a
-    second does not cut short what the tests clean up as they end."""
+    second does not cut short the `finally` blocks and the functions run at exit, which are
+    all that runs of what the tests clean up: `unittest` lets it pass by `tearDown`."""
     signal.signal(signal.SIGINT, signal.SIG_IGN)
     raise KeyboardInterrupt
 
