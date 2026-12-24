@@ -160,8 +160,8 @@
     is half the processors that `os.cpu_count()` counts, rounded down, and at least 1 and
     at most 4. Why four at most:
     on the machine of eight processors, with the owner at work on it, the folder's quick
-    tests took 166 s in one process, 88 s at a bound of 2, 68 to 70 s at 4 and 68 to 70 s
-    at all eight files at once, where one file alone takes nearly all of that time. Why half
+    tests as they stood at `b2298bb`, nine files of them, took 218 s in one process, 114 s
+    at a bound of 2, 81 to 89 s at 4 in five runs and 82 s with all nine at once. Why half
     the processors: the processes slow each other, and the machine is used for other work
     meanwhile. `GATE_TOOL_JOBS=1` runs the files one after another, each still in a process
     of its own, for a machine short of memory and for looking into a failure that comes only
