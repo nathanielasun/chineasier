@@ -18,7 +18,8 @@ failures, as lines whose check is `owed`: the tests of the units that are owed.
 
 With `--unit UNIT` the gate runs, of the acceptance tests, those of that unit and those that
 wait for it, and everything else as without it, and says on standard error how many other
-units' tests it did not run (`units.py`). With `--slow` it is refused, as no verdict.
+units' tests it did not run (`units.py`). With `--slow`, or with `--empty` of another unit,
+it is refused, as no verdict.
 
 A test that skips itself for a fetched file fails, unless `--no-data` says that the tree has
 nothing fetched and the file is not there (`units.py`).
@@ -162,6 +163,14 @@ def gate(arguments: list[str] | None, told: progress.Progress) -> int:
         print(
             "gate: no verdict is given: --unit is not taken with --slow: the slow part is of the whole tree, "
             "and its results name the commit",
+            file=sys.stderr,
+        )
+        return 2
+    others = [unit for unit in options.empty if unit != alone]
+    if alone is not None and others:
+        print(
+            "gate: no verdict is given: --unit %s is not taken with --empty %s: the tests of %s itself would "
+            "not be run" % (alone, others[0], others[0]),
             file=sys.stderr,
         )
         return 2
