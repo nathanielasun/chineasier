@@ -17,6 +17,7 @@ import json
 import os
 import re
 import shutil
+import sys
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -90,7 +91,9 @@ def meeting(files: int, wanted: int, wait: float) -> dict[str, str]:
     """That many files of tests, `tool/test_a.py` and on, each with one test of its own
     statement that waits for `wanted` of them to run together."""
     return {
-        f"tool/test_{letter}.py": a_tool_test(meets(letter, wanted, wait), f"test_s{number:03d}_{letter}")
+        f"tool/test_{letter}.py": a_tool_test(
+            marked("pids", letter) + meets(letter, wanted, wait), f"test_s{number:03d}_{letter}"
+        )
         for number, letter in enumerate("abcdefghijklmnopqrstuvwxyz"[:files], 1)
     }
 
@@ -138,6 +141,7 @@ class AtOnce(Runs):
         made = self.made(meeting(2, 2, ALONE), 2)
         status, lines = self.gate_at(made, "1")
         self.assertEqual((1, {1, 2}), (status, self.failed(lines)), f"two files ran together: {lines}")
+        self.assert_apart(made[0], 2)
         status, lines = self.gate_at(made, "2")
         self.assertEqual((0, []), (status, lines), "with the bound at two they do not run together")
 
@@ -150,33 +154,54 @@ class AtOnce(Runs):
         self.assertEqual((0, []), self.gate_at(three, "3"), "with the bound at three the three do not run together")
 
     def test_s052_without_the_variable_the_bound_is_half_the_processors_and_at_most_four(self) -> None:
-        bound = default_bound()
-        files = bound + 1
-        reached = self.made(meeting(files, bound, COMES), files)
-        self.assertEqual((0, []), self.gate_at(reached, None), f"{bound} files do not run together")
-        passed = self.made(meeting(files, files, ALONE), files)
-        status, lines = self.gate_at(passed, None)
-        self.assertEqual(1, status, f"more than {bound} files ran together: {lines}")
-        self.assertEqual(set(range(1, files + 1)), self.failed(lines), f"{lines}")
+        # `PYTHON_CPU_COUNT`, which Python has had since 3.13, sets what `os.cpu_count()`
+        # counts in the gate and in every process that it starts.
+        for processors, bound in ((16, 4), (7, 3), (2, 1), (1, 1)):
+            with self.subTest(processors=processors), mock.patch.dict(os.environ, PYTHON_CPU_COUNT=str(processors)):
+                counted = run([sys.executable, "-c", "import os; print(os.cpu_count())"])
+                self.assertEqual(f"{processors}\n", counted.stdout, "this Python does not take PYTHON_CPU_COUNT")
+                files = bound + 1
+                reached = self.made(meeting(files, bound, COMES), files)
+                self.assertEqual((0, []), self.gate_at(reached, None), f"{bound} files do not run together")
+                self.assert_apart(reached[0], files)
+                passed = self.made(meeting(files, files, ALONE), files)
+                status, lines = self.gate_at(passed, None)
+                self.assertEqual(1, status, f"more than {bound} files ran together: {lines}")
+                self.assertEqual(set(range(1, files + 1)), self.failed(lines), f"{lines}")
 
     def test_s052_a_variable_that_is_no_whole_number_of_at_least_one_fails_the_folder(self) -> None:
+        together = min(2, default_bound())
+        met = self.made(meeting(2, together, COMES), 2)
+        self.assertEqual((0, []), self.gate_at(met, ""), "an empty value is not as an unset one")
         passing = marked("ran", "one")
-        made = self.made(
-            {
-                "tool/test_a.py": a_tool_test(passing, "test_s001_a"),
-                "tool/test_b.py": a_tool_test("pass", "test_s002_b"),
-            },
-            2,
-        )
-        self.assertEqual((0, []), self.gate_at(made, ""), "an empty value is not as an unset one")
-        for value in ("0", "-1", "two", "1.5"):
-            with self.subTest(value=value):
-                status, lines = self.gate_at(made, value)
-                self.assertEqual(1, status, f"`{value}` was taken: {lines}")
-                told = [line["message"] for line in lines if AT_ONCE in line["message"]]
-                self.assertTrue(told, f"no line names {AT_ONCE}: {lines}")
-                self.assertIn(f"`{value}`", told[0], "the line does not give the value")
-                self.assertEqual({}, marks(made[0], "ran"), "tests were run with a value that means nothing")
+        two = {
+            "tool/test_a.py": a_tool_test(passing, "test_s001_a"),
+            "tool/test_b.py": a_tool_test("pass", "test_s002_b"),
+        }
+        folders = {"two files": self.made(two, 2), "one file": self.made({"tool/test_a.py": two["tool/test_a.py"]}, 1)}
+        for folder, made in folders.items():
+            for value in ("0", "-1", "two", "1.5", "+2", " 2", "1_0"):
+                with self.subTest(folder, value=value):
+                    status, lines = self.gate_at(made, value)
+                    self.assertEqual(1, status, f"`{value}` was taken: {lines}")
+                    told = [line["message"] for line in lines if AT_ONCE in line["message"]]
+                    self.assertTrue(told, f"no line names {AT_ONCE}: {lines}")
+                    self.assertIn(f"`{value}`", told[0], "the line does not give the value")
+                    self.assertEqual({}, marks(made[0], "ran"), "tests were run with a value that means nothing")
+
+    def test_s052_the_tests_see_the_variable_as_the_gate_was_given_it(self) -> None:
+        def file(letter: str) -> str:
+            body = marked("pids", letter) + marked("seen", letter)
+            body = body.rsplit("(left / ", 1)[0]
+            body += f'(left / "{letter}").write_text(repr(os.environ.get("{AT_ONCE}")))\n'
+            return a_tool_test(body, f"test_s00{1 if letter == 'a' else 2}_{letter}")
+
+        made = self.made({"tool/test_a.py": file("a"), "tool/test_b.py": file("b")}, 2)
+        for given in (None, "", "1", "3"):
+            with self.subTest(given=given):
+                self.assertEqual((0, []), self.gate_at(made, given))
+                self.assert_apart(made[0], 2)
+                self.assertEqual({"a": repr(given), "b": repr(given)}, marks(made[0], "seen"))
 
     def test_s052_two_tests_of_one_name_in_two_files_take_the_worse_outcome(self) -> None:
         def file(tests: list[tuple[str, str]]) -> str:

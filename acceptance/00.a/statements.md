@@ -148,8 +148,10 @@
     200 s, and about 143 of them were the tests of `00.a` under `tool/`, run one after
     another in one process.
     No more run at once than the bound says. The bound is the environment variable
-    `GATE_TOOL_JOBS`, a whole number of at least 1 written in digits, which the gate hands
-    on to the runner of the folder. It is a variable and no option because the gate's
+    `GATE_TOOL_JOBS`, a whole number of at least 1 written in digits and nothing beside
+    them, so that `+2`, ` 2` and `1_0` are none. The gate hands it on to the runner of the
+    folder, and the tests see it as the gate was given it, set or not, as does a gate that
+    one of them starts. It is a variable and no option because the gate's
     options say what is checked and this says only how: the verdict is the same at every
     bound. Where it is unset or empty, the bound is half the processors that
     `os.cpu_count()` counts, rounded down, and at least 1 and at most 4. Why four at most:
