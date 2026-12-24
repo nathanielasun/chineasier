@@ -1,0 +1,12 @@
+{
+  "unit": "F.6",
+  "statement": 16,
+  "verdict": "holds",
+  "commit": "868ef0bfe70cec8633575e0617191a998a15f70a",
+  "numbers": {
+    "mk_on_max": 22,
+    "mk_mid_max": 10,
+    "marks_clear": 1
+  },
+  "note": "The marks are the designer's stand-in pictures, and not the program's own."
+}

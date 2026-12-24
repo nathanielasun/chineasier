@@ -1,0 +1,24 @@
+{
+  "unit": "F.1",
+  "statement": 6,
+  "verdict": "holds",
+  "commit": "f819e81e330317c875a629586739c8fa22e72656",
+  "numbers": {
+    "began_before": 34.0,
+    "moved_before": 2514.0,
+    "ended_before": 34.0,
+    "cancelled_before": 0.0,
+    "began_after": 2.0,
+    "moved_after": 1262.0,
+    "ended_after": 2.0,
+    "cancelled_after": 0.0,
+    "position_share_in_range": 1.0,
+    "device_width_mm": 127.00000003174999,
+    "device_height_mm": 77.00000001925,
+    "pointer_moved_held": 0.0,
+    "pointer_moved_free": 457.7078850215105,
+    "seen_pointer": 0.0,
+    "sightings": 0.0
+  },
+  "note": ""
+}

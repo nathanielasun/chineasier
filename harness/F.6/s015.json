@@ -1,0 +1,25 @@
+{
+  "unit": "F.6",
+  "statement": 15,
+  "verdict": "holds",
+  "commit": "10816dbaaad43e4d0c9c5944705492c27220f921",
+  "numbers": {
+    "lightings": 10,
+    "words_min": 100,
+    "arrive_max_ms": 167,
+    "build_max_ms": 1,
+    "never_arrived": 0,
+    "lost_frames": 0,
+    "max_lightings": 4,
+    "max_arrive_max_ms": 166,
+    "max_build_max_ms": 2,
+    "long_lightings": 30,
+    "long_arrive_max_ms": 167,
+    "long_frames_in": 277,
+    "long_over_20_in": 0,
+    "long_frames_out": 2155,
+    "long_over_20_out": 1,
+    "b_lost_frames": 1
+  },
+  "note": "Round 5b's run of this statement failed on one frame of 34 ms, 84 ms into the second lighting of family-far (session 2026-12-20T20-52-55Z, commit 7c92f6e); that run's result is not in git. Round 5b's session 2026-12-20T20-52-55Z had a frame over 20 ms within an arrival: family-far at 1634 ms, 34 ms long, 84 ms into lighting 2. Round 5b's figures beside it come from 2026-12-20T20-52-55Z on 7c92f6ea11e2c128a36b4ffdf6f777323de4ab21."
+}

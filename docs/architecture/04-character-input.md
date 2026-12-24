@@ -311,7 +311,9 @@ a spot on the trackpad is the same spot on the stage.
 
 Nothing is committed without being seen first. A second finger is ignored, as on the pad.
 A touch that the system cancels, which file 03 delivers as `cancel` and not as a lift,
-chooses no tile and no diagram, as file 07 lays down for every choice.
+chooses no tile and no diagram, as file 07 lays down for every choice. The lit tile is
+the one under the touch's last sample before the lift: the lift's own position is not
+read (file 07 section 4.3).
 
 Keys, matching the pad's wherever the action is the same:
 
@@ -773,7 +775,7 @@ elsewhere.
 
 | Assumption | Test that settles it | If it fails |
 |---|---|---|
-| Touch, slide and lift on the ring is quick and accurate with an unseen finger | Hands-on test 1, extended to the ring of file 07's stage | Larger tiles, or keys for tiles |
+| Touch, slide and lift on the ring is quick and accurate with an unseen finger | Hands-on test 1 found it so for marked places on the ring of file 07's stage: 39 and 40 choices of 40 were right, in 0.83 to 0.87 s at the median (file 07 section 7). Tiles drawn with their pieces were not tried | Larger tiles, or keys for tiles |
 | Building helps the learner later, beyond the building skill itself | Compare recall of characters practised with and without building, on real use | Use it for introduction only |
 | Generic slot outlines do not confuse | Real use | Show true proportions from the start |
 | Wrong tiles drawn from mix-ups and lookalikes are harder than random ones without being unfair | Error rates by kind of wrong tile | Rebalance the order of preference |

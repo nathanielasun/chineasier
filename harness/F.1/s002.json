@@ -1,0 +1,18 @@
+{
+  "unit": "F.1",
+  "statement": 2,
+  "verdict": "holds",
+  "commit": "f819e81e330317c875a629586739c8fa22e72656",
+  "numbers": {
+    "force_full_light": 26.0,
+    "force_full_normal": 218.0,
+    "force_full_firm": 977.0,
+    "writing_p50": 50.0,
+    "writing_p90": 78.0,
+    "writing_p95": 94.0,
+    "writing_p99": 268.2999999999993,
+    "stage1_at_median": 132.0,
+    "stage2_at_median": 605.5
+  },
+  "note": "The value offered for force_full is force_full_firm, 977. Statement 1 holds."
+}

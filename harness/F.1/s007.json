@@ -1,0 +1,19 @@
+{
+  "unit": "F.1",
+  "statement": 7,
+  "verdict": "holds",
+  "commit": "f819e81e330317c875a629586739c8fa22e72656",
+  "numbers": {
+    "interval_median_ms_documented": 8.17783260345459,
+    "rate_hz_documented": 122.28178889080789,
+    "interval_p95_ms_documented": 8.733124542236329,
+    "hook_points_median_documented": 8.0,
+    "hook_speed_median_documented": 54.98235688603424,
+    "interval_median_ms_private": 8.18162488937378,
+    "rate_hz_private": 122.22510974547257,
+    "interval_p95_ms_private": 8.504633903503418,
+    "hook_points_median_private": 9.0,
+    "hook_speed_median_private": 53.936064313295624
+  },
+  "note": ""
+}

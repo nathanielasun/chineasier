@@ -1,0 +1,14 @@
+{
+  "unit": "F.1",
+  "statement": 8,
+  "verdict": "holds",
+  "commit": "f819e81e330317c875a629586739c8fa22e72656",
+  "numbers": {
+    "latency_own_median_ms": 17.54824995994568,
+    "latency_own_p95_ms": 25.144791841506958,
+    "latency_rust_median_ms": 6.581458806991577,
+    "latency_rust_p95_ms": 9.043610739707947,
+    "lag_seen": 0.0
+  },
+  "note": "The documented path's clock was brought to the application's by its fastest delivery (the least rx minus t, 0.421042 ms), taken to have taken no time. The page's clock was brought to the application's by the offset -2.16653e+09 ms, found by a round trip of 0 ms. The figure ends at the page's frame and leaves out the screen."
+}

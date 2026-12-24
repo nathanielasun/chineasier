@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>F.6: the map at full size</title>
+    <link rel="stylesheet" href="style.css" />
+    <!--
+      PixiJS 8, as its own browser bundle, and its `unsafe-eval` package, which installs
+      the drawing's code without making code from text, as the program's content security
+      policy asks. The sheet's set-up command copies both here from node_modules.
+    -->
+    <script src="pixi.js"></script>
+    <script src="pixi-unsafe-eval.js"></script>
+    <script type="module" src="main.js"></script>
+  </head>
+  <body>
+    <canvas id="stage"></canvas>
+    <div id="panel" class="shown">
+      <h1 id="title">F.6: the map at full size</h1>
+      <div id="text"><p>The page is starting.</p></div>
+    </div>
+    <!--
+      The band beneath the stage: what the page says while a leg runs (`note`), and in round 5b
+      whether the pad is held, with the way out's first steps while it is (`pad`).
+    -->
+    <div id="band">
+      <p id="note"></p>
+      <p id="pad"></p>
+    </div>
+  </body>
+</html>
