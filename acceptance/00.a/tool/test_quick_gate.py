@@ -65,6 +65,21 @@ def meets(name: str, wanted: int, wait: float) -> str:
     )
 
 
+def waits_for(kind: str, name: str, wait: float) -> str:
+    """The lines that wait, for a bounded time, for the file `data/<kind>/<name>`, and go on
+    whether or not it came."""
+    return (
+        f'awaited = Path(__file__).resolve().parents[3] / "data" / "{kind}" / "{name}"\n'
+        f"deadline = time.monotonic() + {wait}\n"
+        "while not awaited.exists() and time.monotonic() < deadline:\n"
+        "    time.sleep(0.02)\n"
+    )
+
+
+KILLED = "import signal\nos.kill(os.getpid(), signal.SIGKILL)\ntime.sleep(60)"
+ENDED = "ended without saying what became of its tests"
+
+
 def marks(folder: Path, kind: str) -> dict[str, str]:
     """Each mark of this kind that the made-up tests left, with the process that left it."""
     where = folder / "data" / kind
@@ -311,6 +326,86 @@ class AtOnce(Runs):
         text = " ".join(line["message"] for line in lines)
         for file in ("`test_a.py`", "`test_c.py`"):
             self.assertIn(file, text, f"{lines}")
+
+    def assert_dead(self, lines: list[dict], file: str) -> None:
+        """A line names the file as that of a process that ended without saying."""
+        told = [line["message"] for line in lines if f"`{file}`" in line["message"] and ENDED in line["message"]]
+        self.assertTrue(told, f"no line says of {file} that its process {ENDED}: {lines}")
+
+    def test_s052_a_dead_process_is_named_whatever_else_fails_in_the_folder(self) -> None:
+        with self.subTest("a test of another file fails"):
+            made = self.made(
+                {
+                    "tool/test_a.py": a_tool_test(KILLED, "test_s001_a"),
+                    "tool/test_b.py": a_tool_test('self.fail("zz")', "test_s002_b"),
+                },
+                2,
+            )
+            status, lines = self.gate_at(made, None)
+            self.assertEqual((1, {1, 2}), (status, self.failed(lines)), f"{lines}")
+            self.assert_dead(lines, "test_a.py")
+        with self.subTest("another file cannot be loaded"):
+            made = self.made(
+                {
+                    "tool/test_a.py": 'raise RuntimeError("zz-cannot-load")\n\n\n'
+                    "class Made:\n    def test_s001_a(self) -> None:\n        pass\n",
+                    "tool/test_b.py": a_tool_test(KILLED, "test_s002_b"),
+                    "tool/test_c.py": a_tool_test("pass", "test_s003_c"),
+                },
+                3,
+            )
+            status, lines = self.gate_at(made, None)
+            self.assertEqual((1, {1, 2}), (status, self.failed(lines)), f"{lines}")
+            self.assert_dead(lines, "test_b.py")
+            self.assertTrue([line for line in lines if "zz-cannot-load" in line["message"]], f"{lines}")
+
+    def test_s052_the_other_files_are_still_run_and_read_after_a_process_has_died(self) -> None:
+        with self.subTest("a file that has not started"):
+            made = self.made(
+                {
+                    "tool/test_a.py": a_tool_test(KILLED, "test_s001_a"),
+                    "tool/test_b.py": a_tool_test(marked("ran", "b"), "test_s002_b"),
+                },
+                2,
+            )
+            status, lines = self.gate_at(made, "1")
+            self.assertEqual((1, {1}), (status, self.failed(lines)), f"{lines}")
+            self.assertEqual({"b"}, set(marks(made[0], "ran")))
+            self.assert_dead(lines, "test_a.py")
+        with self.subTest("a file that is running"):
+            # The first dies only once the second has started, and the second goes on for a
+            # while after that.
+            dies = waits_for("started", "b", 8.0) + marked("dying", "a") + KILLED
+            stays = marked("started", "b") + waits_for("dying", "a", 8.0) + "time.sleep(1.0)\n" + marked("ran", "b")
+            made = self.made(
+                {
+                    "tool/test_a.py": a_tool_test(dies, "test_s001_a"),
+                    "tool/test_b.py": a_tool_test(stays, "test_s002_b"),
+                },
+                2,
+            )
+            status, lines = self.gate_at(made, "2")
+            self.assertEqual((1, {1}), (status, self.failed(lines)), f"{lines}")
+            self.assertEqual({"b"}, set(marks(made[0], "ran")), "the file that was running did not end its test")
+            self.assert_dead(lines, "test_a.py")
+
+    def test_s052_a_dead_process_has_its_part_in_the_kept_file(self) -> None:
+        unfinished = 'os.write(1, b"zz-unfinished")\n' + KILLED
+        made = self.made(
+            {
+                "tool/test_a.py": a_tool_test(unfinished, "test_s001_a"),
+                "tool/test_b.py": a_tool_test('os.write(1, b"zz-b-said\\n")', "test_s002_b"),
+            },
+            2,
+        )
+        status, lines = self.gate_at(made, None)
+        self.assertEqual((1, {1}), (status, self.failed(lines)), f"{lines}")
+        kept = (made[0] / "target/gate/F.9-tool.log").read_text().splitlines()
+        heads = [f"--- file: test_{letter}.py ---" for letter in "ab"]
+        self.assertEqual(heads, [line for line in kept if "--- file: " in line], "the lines that name the files")
+        first, second = (kept.index(head) for head in heads)
+        self.assertIn("zz-unfinished", kept[first + 1 : second], "what the dead process printed is not in its part")
+        self.assertIn("zz-b-said", kept[second + 1 :])
 
 
 # ---------------------------------------------------------------------------------------

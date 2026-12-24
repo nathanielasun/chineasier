@@ -181,8 +181,13 @@
     folder with one file has no such line.
     A file's process that ends without saying what became of its tests, by a signal or by
     an end that runs nothing more, fails the folder. The gate's line holds the file's name
-    in backticks and the words `ended without saying what became of its tests`, each such
-    file is named, and what the other files' processes said of their tests is still read.
+    in backticks and the words `ended without saying what became of its tests`, and each
+    such file is named, whatever else fails in the folder: neither a failing test of
+    another file nor a file that cannot be loaded takes the place of that line, and they
+    are told as well. What the other files' processes say of their tests is still read,
+    of those that are running when it ends and those that have not yet started too. The
+    dead process has its part in the kept file as any other has, and a line that it left
+    unfinished is ended before the next part's line.
     The gate runs nothing again: a test that fails only in company fails.
    - test
 53. **With `--unit UNIT` the gate runs that unit's tests and those that wait for it.** The
