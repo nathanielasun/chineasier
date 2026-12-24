@@ -174,6 +174,26 @@ class Ignored(unittest.TestCase):
         self.assertEqual({"harness/X.9/pad.jsonl"}, set(found), f"{found}")
         self.assertEqual(1, len(found["harness/X.9/pad.jsonl"]), f"{found}")
 
+    # A name that differs from a rule only in the case of its letters, in a clone whose git
+    # tells the case apart, as it does on a file system that does.
+
+    def one_line_in_a_clone_that_tells_case(self, files: dict[str, str], path: str) -> None:
+        """In a made repository with `files` and the force-added `path`, whose own
+        configuration sets `core.ignorecase` to false, `path` alone gets one line."""
+        folder = self.repository(files, forced=(path,), untracked={})
+        self.git(folder, "config", "core.ignorecase", "false")
+        found = self.lines(folder)
+        self.assertEqual({path}, set(found), f"{found}")
+        self.assertEqual(1, len(found[path]), f"{found}")
+
+    def test_s049_a_name_in_another_case_than_a_rule_s_fails_where_the_clone_tells_case(self) -> None:
+        self.one_line_in_a_clone_that_tells_case({".gitignore": "*.tmp\n", "README.md": "a\n"}, "notes.TMP")
+
+    def test_s049_a_trace_in_another_case_fails_where_the_clone_tells_case(self) -> None:
+        rules = ROOT / "harness" / ".gitignore"
+        self.assertTrue(rules.is_file(), "there is no `harness/.gitignore`")
+        self.one_line_in_a_clone_that_tells_case({"harness/.gitignore": rules.read_text()}, "harness/X.9/Trace.JSONL")
+
 
 # ---------------------------------------------------------------------------------------
 # What 50 and 51 share

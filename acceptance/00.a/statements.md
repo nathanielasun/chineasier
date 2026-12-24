@@ -103,10 +103,12 @@
     `.git/info/exclude` or in an ignore file that the user's git configuration names
     (`core.excludesFile`, by default `~/.config/git/ignore`), does not count: it is no rule
     of the repository, and the gate's verdict is the same on every machine and in every
-    clone. `kept_out.check(root)` gives one failure to each such file: its path is the
-    file's, from the top of the tree, its line is 0, and its message says that git is told
-    to ignore the file. A file under `data/` keeps the one line that the check of `data/`
-    gives it, and gets no second one.
+    clone. Nor does the case of letters count: a name that differs from a rule only in the
+    case of its letters is named by it, whatever the clone's `core.ignorecase` says.
+    `kept_out.check(root)` gives one failure to each such file: its path is the file's, from
+    the top of the tree, its line is 0, and its message says that git is told to ignore the
+    file. A file under `data/` keeps the one line that the check of `data/` gives it, and
+    gets no second one.
     A session with a harness writes its log, and the trace of a hand in it, under `data/`.
     So that neither is tracked beside a harness either, `harness/.gitignore` tells git to
     ignore, anywhere under `harness/`, the files whose names end in `.log`, `.jsonl` or
