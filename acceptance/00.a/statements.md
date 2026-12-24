@@ -205,13 +205,15 @@
     run, which are the list of statements, its coverage by tests, the keeping of the tests,
     the results made by hand and the stored results of slow tests. The tools of each
     language, which run the packages' own tests, are checks, and run whole.
-    Of the acceptance tests it runs those of `UNIT`, and those of another unit's
-    statements that wait for `UNIT`, wherever every other unit that such a statement waits for is joined. For
-    choosing these, `UNIT` counts as joined, whether or not `acceptance/joined.tsv` has it.
-    Why: at the join such a test is run for the first time, and where it fails the join is
-    undone, so it is run where the unit's builder can see it. With `--empty UNIT` the tests
-    that wait for `UNIT` are not run, and are owed as without the option: before the unit
-    has code they could only fail.
+    Of the acceptance tests it runs those of `UNIT`, and those of another unit's statements
+    that wait for `UNIT`, wherever every other unit that such a statement waits for is
+    joined. For choosing these, `UNIT` counts as joined, whether or not
+    `acceptance/joined.tsv` has it, and for nothing else: a `UNIT` that is not joined and
+    whose tests' commit was not given fails as without the option. Why: at the join such a
+    test is run for the first time, and where it fails the join is undone, so it is run
+    where the unit's builder can see it. With `--empty UNIT` the tests that wait for `UNIT`
+    are not run, and are owed as without the option: before the unit has code they could
+    only fail.
     The option may be given with `--tests`. A `UNIT` that has no folder under `acceptance/`
     is told as `--tests` tells it. A run without the option runs what it ran before.
    - test

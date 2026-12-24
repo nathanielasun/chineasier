@@ -577,6 +577,16 @@ class Chosen(OneUnit):
         self.assertEqual(1, len(failures), f"{failures}")
         self.assertRegex(failures[0], r"^acceptance/F\.7/statements\.md: statement 2: `test_s002_tried` fails")
 
+    def test_s053_a_unit_that_is_not_joined_is_still_held_to_the_keeping_of_its_tests(self) -> None:
+        made = self.three()
+        shutil.rmtree(made[0] / "data", ignore_errors=True)
+        done = gate_patched(made[0], ["--json", "--unit", "F.9"], patches=ONLY_THE_TESTS)
+        self.assertEqual(1, done.returncode, said(done))
+        self.assertEqual(
+            ["the unit is not joined, and the gate was not given its tests' commit, as `--tests F.9=<commit>`"],
+            [line["message"] for line in json.loads(done.stdout)],
+        )
+
     def test_s053_before_the_unit_has_code_the_tests_that_wait_for_it_are_not_run_and_are_owed(self) -> None:
         made = self.three(F_9=[("test", False), F9[1]])
         status, failures, owed = self.of_unit(made, "--unit", "F.9", "--empty", "F.9")
