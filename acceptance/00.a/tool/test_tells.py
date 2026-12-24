@@ -346,9 +346,23 @@ class Printed(Runs):
 # ---------------------------------------------------------------------------------------
 
 TIMES = "target/gate/times.json"
-# Some of the checks, those whose times the tests below read. A run holds others too, and
-# a check that the gate gains later is one more.
-NAMED = {"documents", "licences", "rust", "web", "pipeline", "speech"}
+# The checks that a run of the gate has today. Each runs in the runs below, so each has its
+# seconds, the ones whose figures no test reads too. A check that the gate gains later is one
+# more among the keys, and fails nothing.
+NAMED = {
+    "documents",
+    "work list",
+    "roles",
+    "rust",
+    "web",
+    "pipeline",
+    "speech",
+    "seams",
+    "licences",
+    "kept out",
+    "network",
+    "english",
+}
 
 # The four languages have a command each that only sleeps, so that each has a time of its own.
 # The self-test and the check of licences sleep as well. These seconds are for the runs whose
