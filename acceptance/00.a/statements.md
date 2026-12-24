@@ -198,6 +198,11 @@
     of those that are running when it ends and those that have not yet started too. The
     dead process has its part in the kept file as any other has, and a line that it left
     unfinished is ended before the next part's line.
+    Where the gate, or the runner of a folder's tests, is ended by the signal that asks a
+    process to stop, each file's process that is still at work is asked to stop, and none is
+    left at work. Why: an agent stops its own runs by process id, and a gate stopped so would
+    otherwise leave up to four processes at work, some of them in copies of the tree of
+    three gigabytes.
     The gate runs nothing again, neither a test, a file nor the folder: a test that fails
     only in company fails, and so does one that would pass at a second try.
    - test

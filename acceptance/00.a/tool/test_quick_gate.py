@@ -17,8 +17,12 @@ import json
 import os
 import re
 import shutil
+import signal
 import sys
+import threading
+import time
 import unittest
+from collections.abc import Callable
 from pathlib import Path
 from unittest import mock
 
@@ -97,6 +101,29 @@ def meeting(files: int, wanted: int, wait: float) -> dict[str, str]:
         )
         for number, letter in enumerate("abcdefghijklmnopqrstuvwxyz"[:files], 1)
     }
+
+
+def within(seconds: float, holds: Callable[[], bool]) -> bool:
+    """Whether `holds` comes to say so before that many seconds are over."""
+    deadline = time.monotonic() + seconds
+    while not holds():
+        if time.monotonic() > deadline:
+            return False
+        time.sleep(0.02)
+    return True
+
+
+def alive(process: int) -> bool:
+    try:
+        os.kill(process, 0)
+    except ProcessLookupError:
+        return False
+    return True
+
+
+def kill_if_alive(process: int) -> None:
+    if alive(process):
+        os.kill(process, signal.SIGKILL)
 
 
 # ---------------------------------------------------------------------------------------
@@ -410,6 +437,63 @@ class AtOnce(Runs):
         self.assertEqual(1, status, f"{lines}")
         self.assert_dead(lines, "test_a.py")
         self.assertIn("the tests under `tool/` could not be run", lines[0]["message"])
+
+    def test_s052_a_gate_or_a_runner_that_is_asked_to_stop_leaves_no_file_at_work(self) -> None:
+        def file(letter: str) -> str:
+            """A test that leaves its process's id and the runner's, and goes on for longer
+            than it is waited for. Asked to stop, by either signal that asks, it says so."""
+            body = (
+                "import signal\n"
+                'data = Path(__file__).resolve().parents[3] / "data"\n'
+                'for kind in ("pids", "asked"):\n'
+                "    (data / kind).mkdir(parents=True, exist_ok=True)\n"
+                "def asked(number, frame):\n"
+                f'    (data / "asked" / "{letter}").write_text("")\n'
+                "    os._exit(0)\n"
+                "signal.signal(signal.SIGINT, asked)\n"
+                "signal.signal(signal.SIGTERM, asked)\n"
+                f'(data / "{letter}.part").write_text(f"{{os.getpid()}} {{os.getppid()}}")\n'
+                f'(data / "{letter}.part").replace(data / "pids" / "{letter}")\n'
+                "time.sleep(40)"
+            )
+            return a_tool_test(body, f"test_s00{1 if letter == 'a' else 2}_{letter}")
+
+        made = self.made({"tool/test_a.py": file("a"), "tool/test_b.py": file("b")}, 2)
+        folder, commit = made
+        # The gate is ended before it can remove its own temporary folder, which is given a
+        # place that goes with the made tree.
+        scratch = folder.parent / "scratch"
+        scratch.mkdir()
+        gate_id = folder.parent / "gate-id"
+        patches = f"{ONLY_THE_TESTS}import os\nopen({str(gate_id)!r}, 'w').write(str(os.getpid()))\n"
+        env = dict(os.environ, TMPDIR=str(scratch), **{AT_ONCE: "2"})
+        for ended in ("the gate", "the runner"):
+            with self.subTest(ended):
+                shutil.rmtree(folder / "data", ignore_errors=True)
+                gate_id.unlink(missing_ok=True)
+                run_of_gate = threading.Thread(
+                    target=gate_patched,
+                    args=(folder, ["--json", "--tests", f"F.9={commit}"]),
+                    kwargs={"env": env, "patches": patches},
+                )
+                run_of_gate.start()
+                self.addCleanup(run_of_gate.join)
+                self.assertTrue(within(COMES, lambda: len(marks(folder, "pids")) == 2), "the two files did not start")
+                ids = [[int(word) for word in text.split()] for text in marks(folder, "pids").values()]
+                files = [own for own, _ in ids]
+                gate, runner = int(gate_id.read_text()), ids[0][1]
+                # Whatever this test finds, nothing that it started is left.
+                for process in (*files, runner, gate):
+                    self.addCleanup(kill_if_alive, process)
+                os.kill(gate if ended == "the gate" else runner, signal.SIGTERM)
+                gone = within(10.0, lambda: not any(map(alive, files)))
+                left = [process for process in files if alive(process)]
+                for process in left:
+                    kill_if_alive(process)
+                self.assertTrue(gone, f"still at work after {ended} was ended: {left}")
+                self.assertEqual({"a", "b"}, set(marks(folder, "asked")), "a file's process was not asked to stop")
+                run_of_gate.join(COMES)
+                self.assertFalse(run_of_gate.is_alive(), "the gate did not end")
 
     def assert_dead(self, lines: list[dict], file: str) -> None:
         """A line names the file as that of a process that ended without saying."""
