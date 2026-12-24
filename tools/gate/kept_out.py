@@ -53,7 +53,7 @@ def check_ignored(paths: list[str], failed: set[str]) -> list[Failure]:
         "git tracks this file, and a rule of the repository's `.gitignore` files tells git to ignore it, "
         "as a file added with `git add --force` "
         "would be: what git ignores, such as a log, an installed package or a built output, is kept out of git, "
-        "and `git check-ignore -v --no-index` names the rule"
+        "and `git -c core.ignorecase=true check-ignore -v --no-index` names the rule"
     )
     return [Failure(CHECK, path, 0, message) for path in paths if path not in failed]
 
