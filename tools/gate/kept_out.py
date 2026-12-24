@@ -12,9 +12,9 @@ built output that git is told to ignore and tracks all the same fails by its pat
 `git ls-files -ci --exclude-per-directory=.gitignore` lists it. A rule of the clone's
 `.git/info/exclude`, or of an ignore file that the user's git configuration names, is no
 rule of the repository and is not read, so that the verdict is the same in every clone. A
-rule is read without regard to the case of letters, whatever the clone's `core.ignorecase`
-says: git is given `core.ignorecase=true` for that one call. A file under `data/` fails
-once, by the line above.
+rule is read without regard to the case of the letters a to z, whatever the clone's
+`core.ignorecase` says: git is given `core.ignorecase=true` for that one call. A file under
+`data/` fails once, by the line above.
 """
 
 from __future__ import annotations
