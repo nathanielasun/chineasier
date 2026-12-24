@@ -18,6 +18,9 @@ a line that names its file where the folder has more than one. A process that th
 leaves running, where it ends before them, as when the gate that started it is gone, is
 asked to stop as Ctrl-C would ask it, by its own process id, and killed `GRACE` seconds
 later; and a file's process whose runner is gone stops itself the same way.
+Known and left untried: Ctrl-C at a terminal, which reaches every process at once; a second
+interrupt; a cleanup cut short by the kill at `GRACE`, such as a long removal of a copy of
+the tree; and the processes that a file's tests start, which the runner never asks to stop.
 
 Each test of the folder is run once: a file's process runs that file's tests and no other
 file's, and the tests written in a package's `__init__.py` run in the first file's process.
