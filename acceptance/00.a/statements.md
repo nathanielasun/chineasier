@@ -144,7 +144,10 @@
    - test
 52. **The files of a `tool/` folder are run at once.** Where the gate runs a unit's `tool/`
     folder that holds two files of tests or more, each file runs in a process of its own,
-    and several of them run at once. Why: the owner's decision P10. A quick gate took about
+    and several of them run at once. Each test of the folder is run once: a file's process
+    runs the tests of that file, and none of another file's, also where a file of the same
+    name lies in a package below it, and the tests written in a package's `__init__.py` are
+    run once in a run of the folder. Why: the owner's decision P10. A quick gate took about
     200 s, and about 143 of them were the tests of `00.a` under `tool/`, run one after
     another in one process.
     No more run at once than the bound says. The bound is the environment variable

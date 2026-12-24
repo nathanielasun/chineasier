@@ -356,6 +356,32 @@ class AtOnce(Runs):
         for file in ("`test_a.py`", "`test_c.py`"):
             self.assertIn(file, text, f"{lines}")
 
+    def test_s052_each_test_of_the_folder_is_run_once_where_packages_lie_below_it(self) -> None:
+        def adds(label: str, up: int) -> str:
+            """The lines that add a line, with the process's id, to `data/ran/<label>`, in a
+            file that lies `up` folders below the tree's own."""
+            return (
+                f'left = Path(__file__).resolve().parents[{up}] / "data" / "ran"\n'
+                "left.mkdir(parents=True, exist_ok=True)\n"
+                f'with open(left / "{label}", "a") as ran:\n'
+                '    ran.write(f"{os.getpid()}\\n")\n'
+            )
+
+        # A file of the same name lies below another, and a package has a test of its own,
+        # which the gate's rules of coverage do not read and its runner does run.
+        made = self.made(
+            {
+                "tool/test_x.py": a_tool_test(adds("upper", 3), "test_s001_upper"),
+                "tool/sub/__init__.py": a_tool_test(adds("package", 4), "test_s001_package"),
+                "tool/sub/test_x.py": a_tool_test(adds("lower", 4), "test_s002_lower"),
+            },
+            2,
+        )
+        status, lines = self.gate_at(made, None)
+        self.assertEqual((0, []), (status, lines))
+        ran = {label: len(text.splitlines()) for label, text in marks(made[0], "ran").items()}
+        self.assertEqual({"upper": 1, "lower": 1, "package": 1}, ran, "how many times each test was run")
+
     def test_s052_nothing_is_run_again(self) -> None:
         def first_time(then: str) -> str:
             """A test that does `then` where it has not been run before in this run of the gate."""
