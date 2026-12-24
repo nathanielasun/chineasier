@@ -19,6 +19,9 @@ leaves running, where it ends before them, as when the gate that started it is g
 asked to stop as Ctrl-C would ask it, by its own process id, and killed `GRACE` seconds
 later; and a file's process whose runner is gone stops itself the same way.
 
+Each test of the folder is run once: a file's process runs that file's tests and no other
+file's, and the tests written in a package's `__init__.py` run in the first file's process.
+
 A test is named by its method, so two classes of one folder that give a method the same
 name count as one test: it fails if either does, and is skipped if either is. A method
 that is a generator fails, since calling it would run none of its body, and so does a
@@ -41,6 +44,7 @@ import time
 import unittest
 import unittest.loader
 from pathlib import Path
+from types import ModuleType
 from typing import BinaryIO
 
 MARK = "GATE-TOOL-TESTS "
@@ -116,6 +120,25 @@ class Outcomes(unittest.TestResult):
         ):
             for test, traceback in listed:
                 print(f"\n{'=' * 70}\n{word}: {test}\n{'-' * 70}\n{traceback}")
+
+
+class OneFile(unittest.TestLoader):
+    """The discovery of one file's tests. Discovery by the file's bare name would also load a
+    file of that name in each package below, and the tests written in the `__init__.py` of
+    each package that it passes through: those are loaded only where `packages` is true."""
+
+    def __init__(self, path: str, packages: bool) -> None:
+        super().__init__()
+        self.path = path
+        self.packages = packages
+
+    def _match_path(self, path: str, full_path: str, pattern: str) -> bool:
+        return os.path.abspath(full_path) == self.path
+
+    def loadTestsFromModule(self, module: ModuleType, *, pattern: str | None = None) -> unittest.TestSuite:
+        if hasattr(module, "__path__") and not self.packages:
+            return self.suiteClass()
+        return super().loadTestsFromModule(module, pattern=pattern)
 
 
 def flat(suite: unittest.TestSuite) -> list[unittest.TestCase]:
@@ -284,8 +307,8 @@ def run_file(folder: str, file: str, left_out: set[int]) -> int:
     """Runs the tests of one file of the folder, in this process, and prints its mark."""
     signal.signal(signal.SIGINT, interrupted)
     stop_when_orphaned()
-    loader = unittest.TestLoader()
-    suite = loader.discover(str(Path(folder, file).parent), pattern=Path(file).name, top_level_dir=folder)
+    loader = OneFile(os.path.abspath(Path(folder, file)), files_of(Path(folder))[:1] == [file])
+    suite = loader.discover(folder, pattern=Path(file).name, top_level_dir=folder)
     chosen = unittest.TestSuite()
     for test in flat(suite):
         match = NUMBER.match(getattr(test, "_testMethodName", ""))
