@@ -321,9 +321,14 @@ say, and no reader's opinion stands in for it.
   effort are those the table gives its role, and none of its tools starts an agent.
 
 The gate has a quick part and a slow part. The quick part runs in every phase of a unit,
-and where this outline says that the gate passes, it means that part. The slow part
-holds what takes minutes or hours: the long replays and every long job, such as the
-proof of the speech scorer. The lead starts it outside any agent's turn: before a
+and where this outline says that the gate passes, it means that part. In the phases of
+one unit it is run with `--unit` and the unit's name. Every check is then made, and of
+the units' tests only that unit's are run, with those of another unit that wait for it.
+Such a run says what it did not run, and its verdict is of the one unit (statements 53
+to 55 of `00.a`). At a join the gate is run without the option, on the merged whole. The
+owner's decision: a unit's agents waited at each run for the tests of every joined unit.
+The slow part holds what takes minutes or hours: the long replays and every long job,
+such as the proof of the speech scorer. The lead starts it outside any agent's turn: before a
 stage's pull request is opened, and earlier where a unit that waits needs its result. It
 writes its results to files, as a check by hand does, and until a result is there the
 quick part reports the check as owed. A result counts only for the tree it was made on,
@@ -597,7 +602,7 @@ request.
 
 ## 14. Decided by the owner
 
-Thirteen choices in this outline were the owner's to make, and each was put as a numbered
+Fourteen choices in this outline were the owner's to make, and each was put as a numbered
 question. The decision is written into the place named in the last column, which is its
 home, and this table only points there.
 
@@ -616,3 +621,4 @@ home, and this table only points there.
 | 139 | Which roles Opus 5.6 and Sonnet 5.6 take | The roles and efforts stay as they were, on the new models: Opus 5.6 where Opus 5.5 was and Sonnet 5.6 where Sonnet 5.5 was. Haiku 5.5 and Mythos 5.2 keep theirs (section 3). |
 | 150 | Who builds a hard unit once Opus 5.6 is held back | Opus 5.5 at xhigh effort, for the time being, with Mythos 5.2 reviewing as before. No agent runs on Opus 5.6: the owner found it to have faults of alignment. Sonnet 5.6 keeps its roles (section 3). |
 | P1, P2, P9 | What becomes of a finished feasibility test. P numbers a second series of questions, begun on 23 December 2026. | Its tests leave the gate and are deleted, and its harness's code stays for a time as a reference (section 4). |
+| P10 | How the gate is run in the phases of one unit | With `--unit` and the unit's name: every check, that unit's tests and those that wait for it. The whole is run at the join (section 6). |
