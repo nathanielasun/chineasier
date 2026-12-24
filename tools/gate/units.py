@@ -146,9 +146,22 @@ class Skipped:
     other: bool = False  # Whether a case skipped with a reason of another form.
 
 
+@dataclass(frozen=True)
+class Unsaid:
+    """The error of a `tool/` folder of which the process of a file, or more, ended without
+    saying what became of its tests: a sentence for each such file, which is told whatever
+    else fails in the folder, and the folder's other error, if it has one."""
+
+    ended: tuple[str, ...]
+    error: str | None = None
+
+    def __str__(self) -> str:
+        return "; ".join(self.ended + ((self.error,) if self.error is not None else ()))
+
+
 # What ran a folder's tests gives back: each test's name with whether it passed, or that it
 # skipped, and an error where the tests could not be run at all.
-Outcome = tuple[dict[str, bool | Skipped], str | None]
+Outcome = tuple[dict[str, bool | Skipped], str | Unsaid | None]
 Runner = Callable[[Path, str, str, list[int]], Outcome]
 # What is given a line naming each part of the work as it begins: in the gate, `Progress.part`
 # of `progress.py`, which writes it where standard error is a terminal.
@@ -502,7 +515,9 @@ def read_tool(printed: str, last: str) -> Outcome:
         told = json.loads(printed[at + len(tool_tests.MARK) :].splitlines()[0])
     except (ValueError, IndexError):
         return {}, "what the tests' runner printed could not be read"
-    return {name: word == "pass" for name, word in told["tests"].items()}, told["error"]
+    ended = tuple(told.get("ended") or ())
+    found = {name: word == "pass" for name, word in told["tests"].items()}
+    return found, Unsaid(ended, told["error"]) if ended else told["error"]
 
 
 # A line of what `cargo test` prints for one test: `test NAME ... ok`, or for a test marked
@@ -817,6 +832,15 @@ def check_unit(
                 failed.add(test.number)
             name_printed(since, [log])
             continue
+        if isinstance(error, Unsaid):
+            # A file's process that ended without saying fails the folder, whatever else fails.
+            for sentence in error.ended:
+                report.failures.append(Failure(CHECK, path, 1, f"the tests under `{runner}/` failed: {sentence}"))
+            for test in mine:
+                assert test.number is not None
+                passed[test.number] = False
+                failed.add(test.number)
+            error = error.error
         # A runner that ran the tests and still says that something failed, by its status or
         # its error, fails the folder, unless a test of a statement failed and says why: a doc
         # test may have failed, or a test whose name the gate does not find in the source.
