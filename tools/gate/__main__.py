@@ -16,6 +16,9 @@ printed to standard output.
 What is owed fails nothing and is printed only when `--owed` asks for it, after the
 failures, as lines whose check is `owed`: the tests of the units that are owed.
 
+With `--unit UNIT` the gate runs, of the acceptance tests, those of that unit and those that
+wait for it, and everything else as without it (`units.py`).
+
 A test that skips itself for a fetched file fails, unless `--no-data` says that the tree has
 nothing fetched and the file is not there (`units.py`).
 
@@ -136,6 +139,14 @@ def gate(arguments: list[str] | None, told: progress.Progress) -> int:
         action="store_true",
         help="print the seconds of each part on standard error, as target/gate/times.json holds them",
     )
+    parser.add_argument(
+        "--unit",
+        action="append",
+        default=[],
+        metavar="UNIT",
+        help="run, of the acceptance tests, only those of the unit and those that wait for it; "
+        "the trials and every check are run as without it",
+    )
     options = parser.parse_args(arguments)
     in_flight = {}  # type: dict[str, str]
     for pair in options.tests:
@@ -143,6 +154,7 @@ def gate(arguments: list[str] | None, told: progress.Progress) -> int:
         if not unit or not equals or not commit:
             parser.error("--tests takes UNIT=COMMIT, and was given %r" % pair)
         in_flight[unit] = commit
+    alone = options.unit[-1] if options.unit else None
 
     if options.checks:
         for command in toolchain.commands():
@@ -199,7 +211,7 @@ def gate(arguments: list[str] | None, told: progress.Progress) -> int:
         told.part("the English that may not reach the web view")
         failures += times.take(english.CHECK, english.check, root)
         report = units.check(
-            root, in_flight, frozenset(options.empty), options.slow, told.part, options.no_data
+            root, in_flight, frozenset(options.empty), options.slow, told.part, options.no_data, alone
         )
     except (OSError, UnicodeError) as error:
         print("gate: a file could not be read, and no verdict is given: %s" % error, file=sys.stderr)

@@ -721,10 +721,14 @@ def check_unit(
     run: Runner,
     tell: Teller = untold,
     no_data: bool = False,
+    alone: str | None = None,
+    alone_empty: bool = False,
 ) -> Report:
     """Holds one unit's folder to `acceptance/README.md`, and runs its tests. Each folder of
     tests is told as it is run, by the unit's name and the runner's, with its slow tests
-    named as such where they are among those run."""
+    named as such where they are among those run. Where the run is of the unit `alone`, and
+    this is another, only its tests that wait for `alone` are run, unless `alone_empty`
+    says that `alone` has no code yet, and then none (statement 53 of `00.a`)."""
     report = Report()
     path = f"{ACCEPTANCE}/{unit}/{LIST}"
     file = root / path
@@ -802,6 +806,17 @@ def check_unit(
                 result_of(statement, slow_result(unit, statement), "its test is slow", stored=True)
 
     by_number = {statement.number: statement for statement in statements}
+    if alone is not None and unit != alone:
+        # Of another unit, a run of one unit runs the tests that wait for it where every other
+        # unit they wait for is joined: for choosing them it counts as joined, and for nothing else.
+        chosen = {
+            statement.number
+            for statement in statements
+            if alone in statement.waits
+            and all(other in joined for other in statement.waits if other != alone)
+            and not (statement.by_hand or statement.slow or alone_empty)
+        }
+        left_out = [statement.number for statement in statements if statement.number not in chosen]
     passed: dict[int, bool] = {}
     failed: set[int] = set()  # The statements with a test that failed.
     needed: dict[int, set[str]] = {}  # For each statement, the files that are not there.
@@ -937,6 +952,7 @@ def check_units(
     run: Runner = run_tests,
     tell: Teller = untold,
     no_data: bool = False,
+    alone: str | None = None,
 ) -> Report:
     """Holds every unit's folder under `acceptance/` to its rules.
 
@@ -944,7 +960,7 @@ def check_units(
     its build step where it has one. `tests` names, for a unit in flight, the commit that
     holds its tests, and `empty` the units whose tests are tried before they have code.
     `tell` is told each folder of tests as it is run. `no_data` says that the tree has nothing
-    fetched.
+    fetched. `alone` names the unit that a run of one unit is of, as `--unit` gives it.
     """
     report = Report()
     tests = tests or {}
@@ -963,7 +979,8 @@ def check_units(
         if unit not in found:
             message = f"`{unit}` is joined, and has no folder under `{ACCEPTANCE}/`"
             report.failures.append(Failure(CHECK, JOINED, 0, message))
-    for unit in list(tests) + sorted(empty):
+    given = list(tests) + sorted(empty)
+    for unit in given + ([alone] if alone is not None and alone not in given else []):
         if unit not in found:
             message = f"the gate was given `{unit}`, which has no folder under `{ACCEPTANCE}/`"
             report.failures.append(Failure(CHECK, f"{ACCEPTANCE}/{unit}", 0, message))
@@ -981,6 +998,8 @@ def check_units(
             run,
             tell,
             no_data,
+            alone,
+            alone in empty,
         )
         report.failures += one.failures
         report.owed += one.owed
@@ -995,16 +1014,18 @@ def check(
     slow: bool = False,
     tell: Teller = untold,
     no_data: bool = False,
+    alone: str | None = None,
 ) -> Report:
     """Runs the checks of the acceptance tests on the repository at `root`, and tells
-    `tell` each folder of tests as it is run."""
+    `tell` each folder of tests as it is run. `alone` is the unit of `--unit`."""
     architecture, _ = load_architecture(root)
     path = root / worklist.WORK_LIST
     if not path.is_file():
         return Report()  # The checks of the work list say that it is missing.
     entries, _ = worklist.parse(Document(path.name, worklist.WORK_LIST, path.read_text()))
     titles = {entry.name: entry.title for entry in entries}
-    return check_units(root, titles, steps_of(list(titles), architecture), tests, empty, slow, tell=tell, no_data=no_data)
+    steps = steps_of(list(titles), architecture)
+    return check_units(root, titles, steps, tests, empty, slow, tell=tell, no_data=no_data, alone=alone)
 
 
 def steps_of(names: list[str], architecture: Mapping[str, Document]) -> dict[str, str | None]:
