@@ -144,7 +144,7 @@ command in the background and reads the exit status and the lines printed. Insid
 | Brief | Lead | The brief is written from the unit's entry, with the rows of "Settled during the build" whose place is among the sections it reads. What the entry gives as open the lead settles in the brief, or lists there as a fact for a scout to find. For a hard unit the lead adds a plan: the approach, the order of work and the traps. The decision is then the lead's, and the carrying out is the builder's. | The lead has checked every section and command it names |
 | Look-ups | Scouts | Only where the brief lists a fact that is not yet known. | Each fact comes with its source |
 | Tests | Test writer | First the unit's interface: the signatures of its commands, taken from section 3 of the owning file, with empty bodies. Then the list of the step's acceptance statements, numbered in order, and one test for each, named by its number. A statement that no test can try is listed as "by hand", with the reason and with the file that its result is written to, which is in the unit's harness folder. | The tests compile against the empty interface. Each fails there, or is marked as one that empty code passes, as a statement that something never happens does. |
-| Build | Builder | The code behind the interface, in the unit's own folders, in small commits of one reason each. For a statement that the unit's list of statements gives as "by hand", the builder writes its harness. The builder may run the gate as often as it likes. | The gate passes when the lead or the gate runner runs it. The builder's word is not taken for it. |
+| Build | Builder | The code behind the interface, in the unit's own folders, in small commits of one reason each. For a statement that the unit's list of statements gives as "by hand", the builder writes its harness. The builder may run the gate as often as it likes, for its one unit as section 6 has it. | The gate passes when the lead or the gate runner runs it. The builder's word is not taken for it. |
 | Review | Reviewer | The reviewer first reads the step, notes what it expects of each statement, and checks that the list has every one. Then it reads the tests against the text, and then the code: the failure cases that section 6 of the owning file lists, the seams, the standing rules (section 9), and anything simpler that would do. | It reports findings, each with the sentence of the text it rests on |
 | Proof | Test writer | A finding about the code becomes a test that fails on the code as it stands. A finding about the text quotes the two sentences that cannot both hold, or the one that leaves the case open, and goes the way of section 7. A finding that no test can try, such as a simpler way to the same end, is the lead's to take or leave. A finding that could be tried and is not proved is dropped. | Every finding is proved, decided by the lead, or dropped |
 | Repair | Builder | The new tests are made to pass. The reviewer then reads the repair's own diff, once. | The gate passes. After two rounds without that, the unit goes to the lead (section 7). |
@@ -187,8 +187,10 @@ for `F.6`, the map's (stage 5). The owner's decision.
 scorers are built at stages 4, 6, 7 and 9. The work list names such later units under
 `waits`. The unit is built and joined without them. A test that needs one of them is
 written with the unit's other tests, and says which unit it waits for. Until that unit is
-joined the gate reports the test as owed. From then on the gate runs it, and a failure is
-repaired as a failure after the join is. No reading of the steps finds every such unit
+joined the gate reports the test as owed, and before then it is run only by the gate of
+that unit alone, where every other unit it waits for is joined (section 6, and statement
+53 of `00.a`). From then on the gate runs it, and a failure is repaired as a failure after
+the join is. No reading of the steps finds every such unit
 beforehand: a test writer that finds a statement to need a later unit which the entry does
 not name writes the test in the same way and says so, and the lead adds the unit to the
 entry. Where the unit's code calls a command that is not built yet, the lead first puts
@@ -321,20 +323,25 @@ say, and no reader's opinion stands in for it.
   effort are those the table gives its role, and none of its tools starts an agent.
 
 The gate has a quick part and a slow part. The quick part runs in every phase of a unit,
-and where this outline says that the gate passes, it means that part. In the phases of
-one unit it is run with `--unit` and the unit's name. Every check is then made, and of
-the units' tests only that unit's are run, with those of another unit that wait for it.
-Such a run says what it did not run, and its verdict is of the one unit (statements 53
-to 55 of `00.a`). At a join the gate is run without the option, on the merged whole. The
-owner's decision: a unit's agents waited at each run for the tests of every joined unit.
-The slow part holds what takes minutes or hours: the long replays and every long job,
-such as the proof of the speech scorer. The lead starts it outside any agent's turn: before a
-stage's pull request is opened, and earlier where a unit that waits needs its result. It
-writes its results to files, as a check by hand does, and until a result is there the
-quick part reports the check as owed. A result counts only for the tree it was made on,
-as `acceptance/README.md` has it under "Owed", so the lead commits the results after
-everything else of the stage. A run that fails for want of memory or time is the
-machine's failure, and is not counted as a round of repair.
+and where this outline says that the gate passes, it means that part. In a unit's phases
+before its join it is run with `--unit` and the unit's name, and its verdict is then of
+that one unit: of the acceptance tests it runs that unit's and those that wait for it, and
+the rest of what such a run does and says is in statements 53 to 55 of `00.a`. The use of
+the option is the owner's decision (P10), made because a unit's agents waited at each run
+for the tests of every joined unit. At a join the gate is run without the option, on the
+merged whole. So it is for the repair of a failure after the join (section 4): the unit is
+joined then, and the test that failed may be any unit's. The repair of a unit whose own
+join failed is gated both ways. The run of one unit leaves out the other units' acceptance
+tests that do not wait for it, one of which may be what failed, and the run without the
+option leaves out a test that waits for the unit, which is not joined then. The slow part
+holds what takes minutes or hours: the long replays and every long job, such as the proof
+of the speech scorer. The lead starts it outside any agent's turn: before a stage's pull
+request is opened, and earlier where a unit that waits needs its result. It writes its
+results to files, as a check by hand does, and until a result is there the quick part
+reports the check as owed. A result counts only for the tree it was made on, as
+`acceptance/README.md` has it under "Owed", so the lead commits the results after
+everything else of the stage. A run that fails for want of memory or time is the machine's
+failure, and is not counted as a round of repair.
 
 The gate is begun before the first unit, with the checks of the documents, of the work
 list and of the role files. It gains each language's tools with the scaffold, and each
