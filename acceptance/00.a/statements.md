@@ -224,8 +224,9 @@
     unit which is not joined. Why: at the join such a
     test is run for the first time, and where it fails the join is undone, so it is run
     where the unit's builder can see it. With `--empty UNIT` the tests that wait for `UNIT`
-    are not run, and are owed as without the option: before the unit has code they could
-    only fail.
+    are not run: before the unit has code they could only fail. Where `UNIT` is not joined
+    they are owed as without the option; where it is joined, their unit is counted and told
+    as statement 54 has it.
     The option may be given with `--tests`. A `UNIT` that has no folder under `acceptance/`
     is told as `--tests` tells it. A run without the option runs what it ran before.
    - test

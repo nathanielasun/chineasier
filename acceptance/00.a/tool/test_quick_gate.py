@@ -716,6 +716,21 @@ class Chosen(OneUnit):
                 f"statement {number} of F.7 is not owed as today: {waiting}",
             )
 
+    def test_s053_before_code_a_waiting_tests_unit_is_counted_only_where_the_unit_is_joined(self) -> None:
+        # Every test of `F.7` waits, so it is counted only for the one that waits for `F.9`.
+        units = {"F.9": [("test", False), F9[1]], "F.8": F8, "F.7": [F7[1], F7[4]]}
+        waits = "statement 1: its test waits for `F.9`, which is not joined"
+        for joined, others in (((), 1), (("F.9",), 2)):
+            with self.subTest(joined=joined):
+                made = self.units(units, ("F.8", "F.7", *joined))
+                done = self.alone(made, "--unit", "F.9", "--empty", "F.9", "--json", "--owed")
+                self.assertEqual(0, done.returncode, said(done))
+                self.assertEqual({"F.9-s001"}, self.ran(made))
+                self.assertIn(f"other units with tests not run: {others};", done.stderr)
+                lines = json.loads(done.stdout)
+                self.assertEqual(bool(joined), not_run("F.7") in lines, f"{lines}")
+                self.assertEqual(not joined, waits in [line["message"] for line in lines], f"{lines}")
+
     def test_s053_the_checks_the_trial_and_the_rules_that_need_no_run_hold_for_every_unit(self) -> None:
         def result(number: int, verdict: str, commit: str) -> str:
             given = {"unit": "F.8", "statement": number, "verdict": verdict, "commit": commit, "numbers": {}}
