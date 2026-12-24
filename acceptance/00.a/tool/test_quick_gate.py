@@ -24,7 +24,7 @@ from unittest import mock
 
 from scaffold import gate_patched, run, said, write
 from test_owed_data import ONLY_THE_TESTS, TITLE
-from test_tells import Runs, a_tool_test
+from test_tells import Runs, a_tool_test, pytest_test
 
 AT_ONCE = "GATE_TOOL_JOBS"
 TIMES = "target/gate/times.json"
@@ -471,7 +471,8 @@ class AtOnce(Runs):
 NAMES = ("F.6", "F.7", "F.8", "F.9")
 IDENTITY = ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"]
 F9 = [("test", True), ("test, waits for `F.6`", False)]
-F8 = [("test", False)]
+# Two tests of one unit, so that what is counted by units is not counted by tests.
+F8 = [("test", False), ("test", False)]
 F7 = [
     ("test", False),
     ("test, waits for `F.9`", True),
@@ -710,7 +711,10 @@ class SaidOfTheRest(OneUnit):
         self.assertEqual([], [line for line in owed if "were not run" in line["message"]])
 
     def test_s054_under_owed_one_line_to_each_unit_with_tests_not_run(self) -> None:
-        made = self.three()
+        # `F.8` has two tests under `tool/` and one under another runner's folder, which is
+        # not run, and so needs none of that runner's tools.
+        elsewhere = {"acceptance/F.8/pipeline/test_more.py": pytest_test("pass", "test_s001_elsewhere")}
+        made = self.units({"F.9": F9, "F.8": F8, "F.7": F7}, ("F.8", "F.7"), more=elsewhere)
         status, failures, owed = self.of_unit(made, "--unit", "F.9")
         self.assertEqual((0, []), (status, failures))
         told = [line for line in owed if "were not run" in line["message"]]
