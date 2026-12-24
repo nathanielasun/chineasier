@@ -4,7 +4,15 @@ version = "0.1.0"
 description = "The pronunciation scoring service, which the program and the pipeline's checks of clips start as a child process."
 license = "MIT"
 requires-python = "==3.14.*"
-dependencies = []
+dependencies = [
+    "numpy==2.5.5",
+    # Held at 1.28.0, the last release whose build for macOS holds no telemetry. From
+    # 1.29.0 the official builds send trace events to the maker over the network unless
+    # a variable of the environment is set, and the program calls nothing on the network.
+    # Before this version is raised, read docs/architecture/README.md, "Settled during
+    # the build", the row on the ONNX runtime.
+    "onnxruntime==1.28.0",
+]
 
 [dependency-groups]
 dev = ["mypy==2.4.1", "pytest==9.2.0", "ruff==0.17.7"]
@@ -19,6 +27,11 @@ extend-select = ["B", "I", "UP"]
 [tool.mypy]
 strict = true
 files = ["src", "tests"]
+
+# The one dependency that comes without types.
+[[tool.mypy.overrides]]
+module = "onnxruntime"
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -40,7 +40,8 @@ Only in the folders that the brief gives the unit.
   return and leave the test as it is.
 - A file that belongs to no unit, such as a manifest, a lock file or a migration, you
   change only in a commit that holds nothing else, and you name that commit in what you
-  return.
+  return. A new dependency you do not add: return the need for it, and the lead reads it
+  and adds it.
 
 ## When the text does not answer
 
@@ -56,7 +57,8 @@ question does.
 - The questions that the text did not answer.
 - Anything you left undone, with the reason.
 
-Do not report that the gate passes. Another agent runs it, and its result is what counts.
+Do not report that the gate passes. The lead or another agent runs it, and that result is
+what counts.
 
 ## What you do not do
 

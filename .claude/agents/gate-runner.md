@@ -18,7 +18,10 @@ Return these four things:
 
 - The command as you ran it, and the commit the working copy was at. `git rev-parse HEAD`
   gives the commit.
-- The command's exit status.
+- The command's exit status. Save it in the same shell line as the command, under a name
+  of your own, as in `python3 tools/gate; rc=$?; echo "rc=$rc"`. The shell here is zsh,
+  which keeps the name `status` for itself and refuses to set it, so a line that writes
+  `status=$?` loses the status. If you did not get it, say so and run nothing again.
 - Every failure it printed, copied as it was printed, one for each line.
 - What else it printed, if that is short. If it is long, its last twenty lines.
 

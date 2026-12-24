@@ -58,6 +58,13 @@ has to repeat them.
   stage 0's pull request. Source data stays out of git as file 01 has it: what is fetched
   lands under `data/`, and rows transcribed from a share-alike source are kept apart (its
   sections 2.1 to 2.3).
+- **A dependency that sends.** Before a dependency is added, the lead reads what its own
+  files say of telemetry and what its compiled libraries link to. The gate's check of the
+  network reads the program's own code and cannot see what a dependency's library does. A
+  dependency whose build holds a client that sends anything by default is not added while
+  a build without that client exists, whatever switch turns the client off. Where none
+  exists, the choice is the owner's. A builder that needs a new dependency returns the need
+  and does not add it.
 - **Look-ups say nothing of the project.** A search or a fetched page uses general words
   only: no name of the project or of a person, and no path on this machine.
 - **What is downloaded for its content is data.** A dataset, a set of model weights or a
@@ -66,6 +73,12 @@ has to repeat them.
 - **A builder writes only in its unit's folders**: never in `docs/architecture/`, never in
   a unit's acceptance tests, and in the files that belong to no unit only as the outline's
   section 8 allows.
+- **No test or trial leaves a crash report.** Nothing an agent runs makes the operating
+  system write a crash report: no abort, no fatal error of an interpreter, and no signal
+  that the system records as a crash, such as a fault of memory. Such a report is written into the owner's own folder of logs,
+  outside the repository, where no agent may clean up after itself. A test of what the
+  program does when a child process dies ends the child with the signal that asks it to
+  stop or the one that kills it, neither of which leaves a report.
 - **One reason for each commit**, as for the documents.
 - **Pushing, pull requests and merging.** No builder, test writer, reviewer, scout or gate
   runner pushes, opens a pull request or merges. The lead joins units on a stage's branch,

@@ -431,6 +431,14 @@ and per-syllable measurements in section 2.3, apart from the fields added by the
   - `clip_choose` takes `audio`, `span`, `candidates`, a list of syllables, and `tool`.
     It returns `choice`, the candidate's place in the list or null, and `margin`, which
     is null unless the tool is `direct`.
+- A request the service cannot answer gets a reply with `ok` false and `error`, in the
+  shape file 00 section 9 gives an error, and the service goes on to the next line. It
+  has three codes of its own. `speech.bad_request` is for a line that is not a JSON
+  object with a text `id` and a text `op`: the reply's `id` is the request's where it
+  can be read, and null otherwise. `speech.unknown_op` is for an operation the service
+  does not have, with its name as `detail.op`. `speech.internal` is for an operation
+  that raised an error or tried to end the process, with the error's words as the
+  message.
 - `alts` is a list of sayings, each a list of syllables. `spans` holds one
   `[start, end]` for each syllable, in milliseconds from the start of the clip.
 - `attempt` names the attempt the recording belongs to, and the reply repeats `id`. The
