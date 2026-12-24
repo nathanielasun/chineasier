@@ -18,6 +18,7 @@ a line that names its file where the folder has more than one. A process that th
 leaves running, where it ends before them, as when the gate that started it is gone, is
 asked to stop as Ctrl-C would ask it, by its own process id, and killed `GRACE` seconds
 later; and a file's process whose runner is gone stops itself the same way.
+
 A test is named by its method, so two classes of one folder that give a method the same
 name count as one test: it fails if either does, and is skipped if either is. A method
 that is a generator fails, since calling it would run none of its body, and so does a
