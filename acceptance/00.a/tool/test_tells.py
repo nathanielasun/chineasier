@@ -188,7 +188,8 @@ class Ignored(unittest.TestCase):
         self.assertEqual(
             "",
             asked.stdout,
-            "something outside the repository sets `core.ignorecase`, so that this test would show nothing",
+            "git names the file here with no option given: either something outside the repository sets "
+            "`core.ignorecase`, or the rules themselves name either case, and this test would show nothing",
         )
         found = self.lines(folder)
         self.assertEqual({path}, set(found), f"{found}")
