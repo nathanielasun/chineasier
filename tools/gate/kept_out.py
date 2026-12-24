@@ -12,7 +12,9 @@ built output that git is told to ignore and tracks all the same fails by its pat
 `git ls-files -ci --exclude-per-directory=.gitignore` lists it. A rule of the clone's
 `.git/info/exclude`, or of an ignore file that the user's git configuration names, is no
 rule of the repository and is not read, so that the verdict is the same in every clone. A
-file under `data/` fails once, by the line above.
+rule is read without regard to the case of letters, whatever the clone's `core.ignorecase`
+says: git is given `core.ignorecase=true` for that one call. A file under `data/` fails
+once, by the line above.
 """
 
 from __future__ import annotations
@@ -58,7 +60,8 @@ def check_ignored(paths: list[str], failed: set[str]) -> list[Failure]:
 
 def check(root: Path) -> list[Failure]:
     found: list[list[str]] = []
-    for words in (["git", "ls-files", "-z"], ["git", "ls-files", "-z", "-ci", "--exclude-per-directory=.gitignore"]):
+    named = ["git", "-c", "core.ignorecase=true", "ls-files", "-z", "-ci", "--exclude-per-directory=.gitignore"]
+    for words in (["git", "ls-files", "-z"], named):
         try:
             done = subprocess.run(words, cwd=root, env=toolchain.git_environment(), capture_output=True, check=False)
         except FileNotFoundError:
