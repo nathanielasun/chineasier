@@ -782,7 +782,9 @@ class Refused(OneUnit):
     def test_s055_the_refusal_comes_before_the_tree_is_looked_at(self) -> None:
         made = self.three()
         write(made[0], "docs/orchestration/changed.txt", "not committed\n")
-        done = self.alone(made, "--slow", "--unit", "F.9", patches=self.marker(made))
+        # Nor is it asked first whether the dependencies are installed.
+        missing = "toolchain.ready = lambda root: 'zz-not-installed'\n"
+        done = self.alone(made, "--slow", "--unit", "F.9", patches=self.marker(made) + missing)
         self.assertEqual((2, "", REFUSED + "\n"), (done.returncode, done.stdout, done.stderr), said(done))
 
     def test_s055_unit_given_twice_is_a_command_that_is_not_understood(self) -> None:
