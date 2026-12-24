@@ -673,9 +673,12 @@ CHECKS = ("documents", "worklist", "roles", "toolchain", "seams", "licences", "k
 class Chosen(OneUnit):
     def test_s053_the_units_own_tests_and_those_that_wait_for_it_are_run_and_no_other(self) -> None:
         made = self.three()
-        status, failures, _ = self.of_unit(made, "--unit", "F.9")
+        status, failures, owed = self.of_unit(made, "--unit", "F.9")
         self.assertEqual((0, []), (status, failures))
         self.assertEqual(OF_F9, self.ran(made))
+        # `F.9` is not joined: a test that waits for it is run, and is owed all the same.
+        line = "statement 2: its test waits for `F.9`, which is not joined"
+        self.assertIn(("acceptance/F.7/statements.md", line), [(one["path"], one["message"]) for one in owed])
 
     def test_s053_the_same_once_the_unit_is_joined(self) -> None:
         made = self.units({"F.9": F9, "F.8": F8, "F.7": F7}, ("F.8", "F.7", "F.9"))

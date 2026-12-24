@@ -219,7 +219,9 @@
     that wait for `UNIT`, wherever every other unit that such a statement waits for is
     joined. For choosing these, `UNIT` counts as joined, whether or not
     `acceptance/joined.tsv` has it, and for nothing else: a `UNIT` that is not joined and
-    whose tests' commit was not given fails as without the option. Why: at the join such a
+    whose tests' commit was not given fails as without the option, and a test that waits for
+    a `UNIT` which is not joined is run and is still given its owed line, that it waits for a
+    unit which is not joined. Why: at the join such a
     test is run for the first time, and where it fails the join is undone, so it is run
     where the unit's builder can see it. With `--empty UNIT` the tests that wait for `UNIT`
     are not run, and are owed as without the option: before the unit has code they could
