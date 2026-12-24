@@ -179,9 +179,17 @@ class Ignored(unittest.TestCase):
 
     def one_line_in_a_clone_that_tells_case(self, files: dict[str, str], path: str) -> None:
         """In a made repository with `files` and the force-added `path`, whose own
-        configuration sets `core.ignorecase` to false, `path` alone gets one line."""
+        configuration sets `core.ignorecase` to false, `path` alone gets one line. Git,
+        asked without that option, has to leave `path` unnamed first."""
         folder = self.repository(files, forced=(path,), untracked={})
         self.git(folder, "config", "core.ignorecase", "false")
+        asked = run(["git", "ls-files", "-ci", "--exclude-per-directory=.gitignore"], cwd=folder)
+        self.assertEqual(0, asked.returncode, said(asked))
+        self.assertEqual(
+            "",
+            asked.stdout,
+            "something outside the repository sets `core.ignorecase`, so that this test would show nothing",
+        )
         found = self.lines(folder)
         self.assertEqual({path}, set(found), f"{found}")
         self.assertEqual(1, len(found[path]), f"{found}")
