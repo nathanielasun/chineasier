@@ -1,0 +1,11 @@
+{
+  "name": "f6-harness-page",
+  "version": "0.1.0",
+  "description": "The page of the harness of unit F.6: the one package it draws with, PixiJS 8, pinned to one release.",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "dependencies": {
+    "pixi.js": "8.23.0"
+  }
+}

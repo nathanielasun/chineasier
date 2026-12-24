@@ -1,0 +1,31 @@
+{
+  "unit": "F.6",
+  "statement": 3,
+  "verdict": "holds",
+  "commit": "868ef0bfe70cec8633575e0617191a998a15f70a",
+  "numbers": {
+    "face_loaded": 1,
+    "face_stand_in": 0,
+    "face_missing": 0,
+    "trial_r8_ok": 1,
+    "trial_mipmaps_ok": 1,
+    "max_texture": 16384,
+    "page_side": 4096,
+    "cell": 105,
+    "glyph_px": 88.32,
+    "height": 0.92,
+    "pages": 3,
+    "glyphs": 4501,
+    "bytes": 67108863,
+    "draw_ms": 357,
+    "upload_ms": 48,
+    "upload_ok": 1,
+    "glyph_ok": 1,
+    "glyphs_read": 12,
+    "mip_ok": 1,
+    "mip_diff": 0.078,
+    "ratio": 2,
+    "bytes_per_page": 22369621
+  },
+  "note": "The atlas was drawn in the face AR PL UKai CN. Its bytes are worked out from what was uploaded, the format and the sizes given to WebGL, since a page cannot read the web view's own memory."
+}

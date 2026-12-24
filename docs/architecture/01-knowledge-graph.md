@@ -136,6 +136,7 @@ holds, it stops and names what lacks one. The table says who adds a row to each 
 | `curation/part_ids.tsv` | `codepoint`, `decision`, `same_as`, `basis`, `verified_by` | What a radical-block codepoint in the stroke source's descriptions is: `same`, naming the ordinary codepoint that has the same shape and so gives the node its ID, or `own`, for a shape no ordinary codepoint has (section 4.3). |
 | `curation/hints.tsv` | `piece`, `host`, `path`, `concept`, `basis`, `verified_by` | The concept a character or part hints at inside other characters (section 4.5). With `host` and `path` empty, the piece's own hint. With them filled, the hint it carries in that one character at that position, where that differs (section 4.3); `concept` may then be `none`. |
 | `curation/strokes.tsv` | `char`, `decision`, `order`, `basis`, `verified_by` | Which source's strokes a character uses (`mmah`, `animcjk`) or a corrected order given by hand (section 4.3). |
+| `curation/meetings.tsv` | `node`, `a`, `a_end`, `b`, `b_end`, `decision`, `basis`, `verified_by` | Corrections by hand to the meetings of a character or part that section 4.3 computes, each named as a row of `meeting` names one (2.4). `decision` is `drop`, for a meeting that good handwriting leaves open, or `add`, for one that the outlines do not show. The lines come from what hands-on test 5 finds (file 03 section 7). |
 | `curation/formation.tsv` | `char`, `formation`, `roles`, `basis`, `verified_by` | Verified formation type and the role of each part. |
 | `curation/senses.tsv` | `word`, `concept`, `rank`, `basis`, `verified_by` | Which concepts each word means, in order. |
 | `curation/phrases.tsv` | `phrase`, `decision`, `picks`, `basis`, `verified_by` | Phrases accepted or rejected, and why. `picks` is empty unless the phrase holds a written form that two built words share: then it gives, for each such place, the word that stands there (section 4.9). |
@@ -247,11 +248,22 @@ handwriting analysis.
 |---|---|---|
 | `node_id`, `idx` | text, integer; key | Owner and position in stroke order, from 0. |
 | `outline` | text | SVG path of the stroke's shape, in 0 to 1 coordinates. |
-| `median` | JSON | Centre line as `[[x, y], …]`, listed in the direction the stroke is written. |
+| `median` | JSON | Centre line as `[[x, y], …]`, listed in the direction the stroke is written. The writing pad draws its grey reference of a character along these lines (file 03 section 4.6). |
 | `length` | real | Length of the centre line, in box widths. |
 | `kind` | text | Basic stroke type: horizontal, vertical, left-falling, right-falling, dot, rising, or a named turning stroke. Computed from the centre line (section 4.3). |
 | `turns` | integer | Number of turns in the stroke. Lets the handwriting scorer tell a hooked stroke from a plain one. |
 | `part_path` | text or null | The piece the stroke belongs to: the path of one of the owner's tracked parts or one-off pieces. Null for a loose stroke. |
+
+**`meeting`**: the places where one stroke of a character or part ends on another in the
+printed form (section 4.3). File 03 holds a handwritten character to them (its section
+4.8). Computed, and corrected only by the lines of `curation/meetings.tsv`.
+
+| Column | Type | Meaning |
+|---|---|---|
+| `node_id`, `idx` | text, integer; key | The character or part, and the meeting's number among that node's, from 0. The meetings of a node are numbered in the order of `a`, then of `a_end` with `start` first, then of `b`. |
+| `a`, `b` | integer | Two strokes of the node, each by its `idx` in `stroke`. `a` is the stroke that ends at the meeting. |
+| `a_end` | text | Which end of `a` it is: `start` or `end`. |
+| `b_end` | text | Where on `b` that end lies: at its `start`, at its `end`, or on its `side`. |
 
 **`word`** †
 
@@ -433,6 +445,7 @@ passages from what those commands accepted, and a build runs no model.
 | `prerequisites(id)` | Every node this one needs (file 00 section 3), directly or through other nodes, ordered as below. |
 | `dependents(id)` | Every node that needs this one, directly or through other nodes. |
 | `strokes(id)` | Reference strokes in order, as the rows of `stroke` have them. For a `piece:` name, the strokes of its character that carry its path. |
+| `meetings(id)` | The meetings of a character or part in the order of their `idx`, as the rows of `meeting` have them. Empty for a `piece:` name, whose strokes are read within its character. |
 | `assets(id, role)` | Approved media in rank order. For clips, each with its voice and the fields of its `detail`. |
 | `asset(asset_id)` | One asset by its ID: its owner, role, source, the source's own reference, licence and attribution. Nothing, where the build has no such asset. File 02 reads it when a learner marks something as seeming wrong, to record what the mark was made on (section 4.6). |
 | `voices()` | The voices in the build, with what each supplies and covers (file 05). |
@@ -529,11 +542,12 @@ fetch → parse → select → link → curate → assets → emit → check
   is settled in `link`: building blocks, concepts, sounds and accepted phrases.
 - **link**: nodes and edges (4.3 to 4.5), how each word and phrase is actually said (4.8),
   and patterns, phrases and contrasts (4.9). It reads the four registries,
-  `components.tsv`, `part_ids.tsv`, `strokes.tsv`, `formation.tsv`, `senses.tsv`,
-  `hints.tsv`, `phrases.tsv`, `tone_changes.tsv`, `hierarchy_stop.tsv`, `config.toml` and
-  `phonology.toml`, and, for the `made_of` edges and the sentences of the bank, file 09's
-  `terms.tsv`, `fields.tsv`, `registry/passages.tsv`, which says which texts are
-  accepted, and those texts, with `flags.tsv` for the one test of file 09 section 3.1.
+  `components.tsv`, `part_ids.tsv`, `strokes.tsv`, `meetings.tsv`, `formation.tsv`,
+  `senses.tsv`, `hints.tsv`, `phrases.tsv`, `tone_changes.tsv`, `hierarchy_stop.tsv`,
+  `config.toml` and `phonology.toml`, and, for the `made_of` edges and the sentences of
+  the bank, file 09's `terms.tsv`, `fields.tsv`, `registry/passages.tsv`, which says which
+  texts are accepted, and those texts, with `flags.tsv` for the one test of file 09
+  section 3.1.
 - **curate**: the decisions that are not structure. It reads `pictures.tsv` for the
   concepts a curator marked unpicturable, which, with the particles `link` has already
   marked (4.5), settles which words are grammar words (4.6), and writes every gap of a
@@ -886,9 +900,10 @@ mapped. They are moved and scaled, keeping proportions, to fill the part's own b
 whose cut is unusable is marked `writable = 0` in `components.tsv`.
 
 **What this gives handwriting analysis.** For every character: stroke order (`idx`), stroke
-direction (order of `median` points), stroke length, basic type, number of turns, and the
-part each stroke belongs to. Part membership is what lets one handwritten character produce
-separate evidence about each of its parts (file 00, section 5.7).
+direction (order of `median` points), stroke length, basic type, number of turns, the
+part each stroke belongs to, and the places where two strokes meet (below). Part
+membership is what lets one handwritten character produce separate evidence about each of
+its parts (file 00, section 5.7).
 
 **Checking the stroke data.** Handwriting is judged strictly on stroke order, so a wrong
 reference fails a learner who wrote the character correctly. The stroke source has known
@@ -914,6 +929,37 @@ the sources by outline, so `part_path` follows the stroke and not its position.
 `kind` and `turns` are computed from each centre line: the direction of each straight run,
 and the number of sharp changes between runs. They are compared with cnchar's types, and
 disagreements are listed in the report. cnchar itself contributes no rows.
+
+**Meetings.** A handwritten character is also held to whether the strokes that should
+meet do meet (file 03 section 4.8). Which strokes those are comes from the printed form,
+and from nothing that is guessed while the learner writes. So `build` lists, for every
+character and part that has strokes, each place where one stroke ends on another, as a
+row of `meeting`.
+
+- **An end** of a stroke is the first or the last point of its centre line.
+- **An end of stroke `a` lies on another stroke `b`** of the same node where the two
+  outlines touch near that end. That is so where some point of `a`'s outline, on its
+  edge or inside it, is no farther than `meet_reach` from the end and no farther than
+  `meet_touch` from `b`'s outline.
+- **Two ends meet** where that point is also no farther than `meet_reach` from an end of
+  `b`, as at each corner of 口. `b_end` then names that end of `b`. Such a meeting is
+  found from both strokes and is stored once, with the stroke that is written later as
+  `a`.
+- **Otherwise the end lies on the side of `b`**, as the second stroke of 人 begins on the
+  first, and `b_end` is `side`.
+- **A crossing is no meeting.** Where two strokes cross and neither ends there, as in
+  十, no end is near the place and nothing is listed.
+
+Both lengths are in box widths and are kept in `config.toml`. `meet_touch` starts at
+0.004, which is four steps of the stroke source's grid of 1,024, so that two outlines cut
+from one glyph along a shared edge count as touching. `meet_reach` starts at 0.08, an own
+guess at the width of a stroke of the face: an end's own tip, and the stroke that the tip
+rests on, lie about that far from the last point of the centre line. Both are set by
+reading the meetings drawn on a contact sheet (section 7).
+
+The lines of `curation/meetings.tsv` are applied last: a `drop` takes a computed meeting
+out, and an `add` puts one in. A part's meetings are computed from its own strokes, as
+they were cut from its exemplar. The report gives the number of meetings of each `b_end`.
 
 **Lookalikes.** Two kinds of pair go into `lookalike`, both computed:
 
@@ -1562,6 +1608,7 @@ the project is scaffolded; neither changes this design.
 | A media file named in `asset` is missing | The miss is logged. If it was the owner's only picture, or the last clip an introduction could use, the node or phrase gets a gap for this run, and so does whatever waits on it, including a pattern left with no ready phrase. |
 | The tone-change rules and the cross-check disagree | `tones` gap on the word or phrase until a line in `tone_changes.tsv` settles it. |
 | A curation line forces a split and names strokes the character does not have | `build` stops and names the line. |
+| A line of `meetings.tsv` names a stroke that its node does not have, or its `drop` names a meeting that was not computed | `build` stops and names the line. |
 | The needs relation contains a cycle | `build` stops and prints the cycle. |
 | A profile refers to a node that the content no longer has | History is kept; the node is hidden from study and from the map. Where the node is a retired concept whose registry row names a replacement, `replaced_by` returns it, and file 02 says what is carried over. |
 
@@ -1573,6 +1620,7 @@ the project is scaffolded; neither changes this design.
 | The three-way check catches the stroke-order faults in tier 1, and few characters are left unsettled | Count of disagreements and of `strokes` gaps, in the report | Settle them from the official table; they are expected to be few |
 | Strokes can be matched between the two stroke sources by outline | Share matched, in the report | Match by centre line; settle the rest by hand |
 | Basic stroke type can be computed from a centre line | Agreement with cnchar's types, in the report | Use cnchar's types where the stroke counts agree |
+| The meetings computed from the outlines are those a reader sees in the printed character: each corner of a box is found, no crossing is, and no two strokes that the print keeps apart are | A contact sheet of tier 1 with every meeting marked, read by eye, and the count of each kind in the report | Set `meet_touch` and `meet_reach`; settle what is left by lines in `meetings.tsv` |
 | The structure rule gives sensible parts without help from formation data | Read the full list of splits for tier 1. The measurement already found doubtful ones: 同 as 凡 and 口, 真 as 直 and 几, 我 described the same as 找. | Add `whole` or forced-split lines in `components.tsv` |
 | Treating one-off pieces as untracked loses nothing a learner needs | Handwriting part scores on characters with a one-off piece (file 04) | Force the common ones in through `components.tsv` |
 | The character frequency list separates stand-alone characters from parts well enough | Read the list of `comp` and `char` building blocks | Curate the exceptions |
@@ -1657,6 +1705,12 @@ the project is scaffolded; neither changes this design.
      stroke's `part_path` is unchanged.
    - Every stroke has a `kind` and a `turns` value; disagreements with the checking source
      are listed.
+   - 口 has three meetings, each of two ends: its second stroke's start with its first
+     stroke's start, its third stroke's start with its first stroke's end, and its third
+     stroke's end with its second stroke's end. In 人 the second stroke's start lies on
+     the side of the first. 十 has no meeting. No meeting names one stroke twice, and none
+     is stored twice. With a `drop` line for one of 口's meetings in `meetings.tsv`, 口
+     has two, and a `drop` line for a meeting that was not computed stops the build.
 5. **Words.** Every word resolves to characters and exactly one reading. 你好 reads
    `ni3 hao3`.
 6. **Concepts.** Every syllabus word has a primary concept or a `concept` gap. Every

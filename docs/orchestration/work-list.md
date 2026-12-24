@@ -38,7 +38,8 @@ largest unit was held by one builder, which did not come to the end of what it c
 
 ### `F.1` The trackpad
 
-- reads: README: "Feasibility tests"; 03: 4.1, 7; 04: 7; 07: 4.4, 7; 08: 7; 09: 7
+- reads: README: "Feasibility tests"; 03: 3.1, 4.1, 4.6, 7; 04: 7; 07: 4.3, 4.4, 7; 08: 7;
+  09: 7
 - writes: `harness/F.1/`
 - needs: `00.a`
 - class: hard, by hand
@@ -68,15 +69,45 @@ largest unit was held by one builder, which did not come to the end of what it c
 
 ### `F.5` Handwriting thresholds
 
-- reads: README: "Feasibility tests"; 03: 4.11, 7; 07: 4.4, 4.16, 7
+- reads: README: "Feasibility tests"; 01: 2.3, 2.4, 4.3; 03: 4.6, 4.8, 4.11, 7; 07: 4.4,
+  4.16, 7
 - writes: `harness/F.5/`
 - needs: `03.6b`, `03.9`
 - class: routine, by hand
+- open: Unit `F.1` left three values of file 03 to this test, with the cases to hold.
+  Two accidental lifts fell outside the lift-merge values: one came back 16.7 ms later,
+  2.7 mm on and turned by 7 degrees, and one 67 to 74 ms later and 3.4 mm on, while a true
+  next stroke began as soon as 49 ms later and never nearer than 3.4 mm. Of 286 taps, 18
+  travelled 1 mm or more and one 4.2 mm, since the system holds back a touch's first move
+  for about a millimetre, and no written stroke was shorter than 5.2 mm, so `tap_length`
+  was not tried. Over a few points the raw line strays from a smooth path by 0.01 to
+  0.03 mm, and a slow plain stroke lies 0.26 mm from a smooth arc as a root mean square
+  over its whole length (0.75 mm at the most), which none of the filters tried took out.
+  A filter that looks both ways over 2 mm of path pulls a corner in by about 0.7 mm, so
+  whether step 1 of section 4.8 keeps its light smoothing, and how strong, is this test's
+  to say. Section 4.8 holds a character to the places where its strokes should meet, by
+  their ink, and this test holds the cases. Boxes whose corners the ink closes and boxes
+  whose corners show paper, at the least weight, the starting one and the greatest, with
+  thin ends and with full. `meet_slack`, which the owner sets by eye as the widest gap
+  that is not seen. For the meetings of two ends and for those on a side, how often the
+  owner's own careful writing shows paper there, first at the corners where two strokes
+  both end, since each end tapers (section 4.8), so that a meeting which ordinary good
+  writing leaves open is found, for a line of file 01's `meetings.tsv` to take out, before
+  the test counts against a learner. This test sets the settings of the form, which
+  section 4.11 names, on the lenient side: a character that the owner judges well
+  written with the brush must pass even where its form departs from the printed
+  reference, and it is the meetings, not the form, that are held strictly. One case of
+  the form is known from unit `F.1`: of 618 stroke ends, 72 carried a tick under 2 mm
+  long that turned by 60 degrees or more, 47 at lifts and 25 at landings, while the hooks
+  that were meant ran 2.1 to 5.8 mm, so neither the count of a stroke's turns nor the
+  angle of its last piece may see such a tick. And a small character at the greatest
+  weight whose lookalike differs by a gap, as 己, 已 and 巳 do, since step 7 reads centre
+  lines and the ink of one can look like another.
 
 ### `F.6` The map at full size
 
-- reads: README: "Feasibility tests"; 07: 4.20; 08: 4.1, 4.2, 4.3, 4.6, 4.7, 4.8, 4.15,
-  4.16, 4.18, 5, 7
+- reads: README: "Feasibility tests"; 03: 3.1, 4.1, 7; 07: 4.1, 4.3, 4.20, 4.22, 4.23;
+  08: 2.1, 3.2, 4.1, 4.2, 4.3, 4.4, 4.6, 4.7, 4.8, 4.15, 4.16, 4.18, 5, 6, 7, 8
 - writes: `harness/F.6/`
 - needs: `00.a`
 - class: hard, by hand
@@ -188,7 +219,7 @@ largest unit was held by one builder, which did not come to the end of what it c
   `sounds`, `words_said_with`, `pinyin`, `phrases_for`, `phrase`, `contrasts`, `tiers`,
   `tier_nodes`, `replaced_by`, `graph_get_node`, `graph_get_parts`, `graph_get_strokes`,
   `graph_get_assets`, `graph_get_neighbourhood`, `near`, `kinds`, `narrower`,
-  `close_sounds`, `lookalikes`
+  `close_sounds`, `lookalikes`, `meetings`
 - writes: `crates/graph/`, `src-tauri/`
 - needs: `01.9`, `01.11`
 - class: routine
@@ -500,10 +531,11 @@ largest unit was held by one builder, which did not come to the end of what it c
 
 ### `03.1` Capture layer
 
-- reads: 03: 3.1, 4.1, 4.2, 4.4, 5, 6
-- builds: `pad_enter`, `pad_leave`, `pad_stream`
+- reads: 03: 3.1, 4.1, 4.2, 4.4, 4.11, 5, 6
+- builds: `pad_enter`, `pad_leave`, `pad_stream`, `pad_knock`
 - writes: `crates/trackpad/`, `src-tauri/`, `harness/03.1/`
 - needs: `F.1`
+- waits: `03.3`, `07.1`
 - class: hard, by hand
 
 ### `03.2` Pen and strays
@@ -513,6 +545,14 @@ largest unit was held by one builder, which did not come to the end of what it c
 - needs: `03.1`
 - waits: `03.3`
 - class: hard, by hand
+- open: Section 4.1 keeps its rule for which touch is the pen until this unit has tried
+  it. In unit `F.1` a heel that landed first was the pen in 4 episodes of 20 where the
+  finger was asked to land first and in each of 19 where it was not, the system's mark of
+  resting told 1 heel touch of 20, and the system ended and began again a resting heel's
+  touch 12 times, the two events 0 to 17 ms apart at one place. How long the pad waits
+  after an `up` before it counts as a lift, how near the same place is, and whether a
+  touch at the rim that has not travelled may take the pen are this unit's to find. A dot
+  written beside a planted heel is the case to try.
 
 ### `03.6a` Scorer on synthetic traces
 
@@ -564,12 +604,12 @@ largest unit was held by one builder, which did not come to the end of what it c
 
 ### `07.1` The stage and touch
 
-- reads: 07: 2.1, 3.1, 3.2, 4.1, 4.3, 4.22, 4.23, 5, 6; 00: 8; 03: 3.1, 4.2, 4.4
+- reads: 07: 2.1, 3.1, 3.2, 4.1, 4.3, 4.22, 4.23, 5, 6; 00: 8; 03: 3.1, 4.1, 4.2, 4.4
 - builds: `lesson_start`, `lesson_step`, `lesson_shown`, `lesson_pick`, `lesson_clock`,
   `settings_get`, `settings_set`, `lesson:step`
 - calls: 03: `pad_enter`, `pad_leave`, `pad_stream`
 - writes: `crates/lesson/`, `src-tauri/`, `app/`, `harness/07.1/`
-- needs: `F.1`, `03.1`
+- needs: `F.1`, `03.1`, `03.2`
 - waits: `07.5`, `07.8`, `07.9`, `07.12`
 - class: hard, by hand
 
@@ -684,7 +724,7 @@ largest unit was held by one builder, which did not come to the end of what it c
 
 ### `07.20` The look
 
-- reads: 07: 2.4, 4.19, 4.20, 5, 6; 00: 12
+- reads: 07: 2.4, 4.19, 4.20, 5, 6; 00: 12; 03: 3.2, 4.6
 - writes: `app/`, `harness/07.20/`
 - needs: `07.1`, `07.6a`
 - waits: `07.6b`
@@ -736,25 +776,28 @@ largest unit was held by one builder, which did not come to the end of what it c
 ### `07.19a` Settings and credits
 
 - part: all but the speaking controls
-- reads: 07: 2.3, 2.5, 3.1, 4.19, 4.21, 6; 00: 8; 01: 3.2; 02: 3.1, 3.2; 05: 3.3
+- reads: 07: 2.3, 2.5, 3.1, 4.19, 4.21, 6; 00: 8; 01: 3.2; 02: 3.1, 3.2, 3.5; 03: 2.3,
+  3.2, 4.6, 4.11; 05: 3.3
 - builds: `lesson_credits`
 - calls: 01: `credits`, `content_version`; 02: `learner_preference_get`,
   `learner_preference_set`, `profile_list`, `profile_create`, `profile_rename`,
   `profile_open`, `profile_duplicate`, `profile_import`, `profile_export`,
-  `profile_archive`, `profile_delete`, `profile_guest_start`, `profile_guest_end`; 05:
-  `audio_credits`, `audio_voices`
+  `profile_archive`, `profile_delete`, `profile_guest_start`, `profile_guest_end`; 03:
+  `ink_reference`; 05: `audio_credits`, `audio_voices`
 - writes: `src-tauri/`, `app/`
-- needs: `01.10`, `02.1`, `02.14`, `05.11`, `07.1`, `07.9`
+- needs: `01.10`, `02.1`, `02.14`, `03.6a`, `05.11`, `07.1`, `07.9`
+- waits: `03.5`
 - class: routine
 
 ## Stage 4
 
 ### `03.3` Trace buffer and file
 
-- reads: 03: 2.1, 3.1, 3.4, 4.1, 4.2, 4.3, 4.9; 00: 5.6, 6, 7.1
+- reads: 03: 2.1, 2.3, 3.1, 3.3, 3.4, 4.1, 4.2, 4.3, 4.9, 4.11; 00: 5.6, 6, 7.1; 02: 3.2
 - builds: `pad_begin`, `pad_undo`, `pad_clear`, `pad_next`, `pad_finish`, `pad_give_up`
+- calls: 02: `learner_preference_get`
 - writes: `crates/ink/`, `src-tauri/`
-- needs: `03.2`
+- needs: `02.14`, `03.2`
 - waits: `03.6b`, `03.9`
 - class: routine
 
@@ -768,18 +811,19 @@ largest unit was held by one builder, which did not come to the end of what it c
 
 ### `03.5` Ink
 
-- reads: 03: 3.1, 4.6, 4.11, 5
+- reads: 03: 2.3, 3.1, 3.2, 4.6, 4.8, 4.11, 5; 02: 3.2
+- calls: 02: `learner_preference_get`
 - writes: `app/`
-- needs: `03.1`
+- needs: `02.14`, `03.1`, `03.3`, `03.6a`
 - waits: `03.6b`
 - class: routine
 
 ### `03.6b` Scorer on synthetic traces
 
 - part: the scorer
-- reads: 03: 2.1, 2.2, 3.2, 4.2, 4.8, 4.11, 5, 6; 00: 5.7, 7.3; 01: 2.4, 3.2
+- reads: 03: 2.1, 2.2, 3.2, 4.2, 4.6, 4.8, 4.11, 5, 6; 00: 5.7, 7.3; 01: 2.4, 3.2
 - builds: `ink_score`, `prepare`, `score`
-- calls: 01: `strokes`, `lookalikes`, `content_version`
+- calls: 01: `strokes`, `meetings`, `lookalikes`, `content_version`
 - writes: `crates/ink/`, `src-tauri/`
 - needs: `01.10`, `03.6a`, `03.3`
 - class: hard
@@ -826,6 +870,13 @@ largest unit was held by one builder, which did not come to the end of what it c
 - writes: `crates/ink/`, `src-tauri/`, `crates/trackpad/`
 - needs: `03.1`, `03.3`, `03.4`
 - class: routine
+- open: In unit `F.1` a finger held still sent nothing for 5.5 s and then moved, and a
+  system gesture of four fingers left three touches with neither a lift nor a cancel
+  while write mode went on. So silence alone ends no touch, and section 6 ends a stale
+  one only when the next contact begins. What becomes of a pen that is held still for
+  longer than `stale_touch_ms` when a second contact begins is this unit's to try, and so
+  is a sleep whose two notices from the system span several short sleeps, as one pair did
+  in that test.
 
 ### `03.12` Real traces
 
@@ -836,7 +887,7 @@ largest unit was held by one builder, which did not come to the end of what it c
 
 ### `03.13` Force reader
 
-- reads: 03: 2.1, 3.1, 4.1, 4.6, 4.11, 5, 6, 7
+- reads: 03: 2.1, 3.1, 4.1, 4.6, 4.8, 4.11, 5, 6, 7
 - writes: `crates/trackpad/`, `src-tauri/`, `harness/03.13/`
 - needs: `F.1`, `03.3`, `03.5`, `03.6b`, `03.11`
 - class: hard, by hand
@@ -844,16 +895,16 @@ largest unit was held by one builder, which did not come to the end of what it c
 ### `07.6b` Introductions
 
 - part: tracing
-- reads: 07: 4.4, 4.7, 4.16, 6; 02: 4.5; 03: 3.1, 3.2, 4.7
+- reads: 07: 4.4, 4.7, 4.16, 6; 02: 4.5; 03: 3.1, 3.2, 4.6, 4.7
 - calls: 02: `learner_record_attempt`, `learner_confidence`, `learner_mark_introduced`;
   03: `pad_begin`, `pad_next`, `pad_finish`, `pad_undo`, `pad_clear`, `ink_reference`
 - writes: `crates/lesson/`, `app/`
-- needs: `02.2`, `02.7`, `02.10`, `03.6a`, `07.6a`, `03.3`, `03.10`
+- needs: `02.2`, `02.7`, `02.10`, `03.6a`, `07.6a`, `03.3`, `03.5`, `03.10`
 - class: routine
 
 ### `07.16` Writing joins
 
-- reads: 07: 4.4, 4.5, 4.7, 4.16, 4.23, 6; 00: 5.7; 03: 3.1, 3.2, 4.7, 4.10
+- reads: 07: 4.4, 4.5, 4.7, 4.16, 4.23, 6; 00: 5.7; 03: 3.1, 3.2, 4.6, 4.7, 4.10
 - calls: 02: `learner_record_attempt`, `learner_confidence`; 03: `pad_begin`, `pad_next`,
   `pad_finish`, `pad_give_up`, `pad_undo`, `pad_clear`, `pad_abort`, `pad_help`,
   `pad_strokes`, `ink_score`, `ink_reference`
@@ -887,8 +938,8 @@ largest unit was held by one builder, which did not come to the end of what it c
 
 ### `08.3` The sheet, drawn
 
-- reads: 08: 2.2, 3.2, 3.3, 3.4, 4.1, 4.2, 4.5, 4.6, 4.7, 4.15, 4.16, 4.17, 4.18, 5, 7;
-  01: 3.2; 02: 4.8, 4.9; 04: 4.11; 07: 4.1, 4.15, 4.20
+- reads: 08: 2.2, 3.2, 3.3, 3.4, 4.1, 4.2, 4.5, 4.6, 4.7, 4.8, 4.15, 4.16, 4.17, 4.18, 5,
+  7; 01: 3.2; 02: 4.8, 4.9; 04: 4.11; 07: 4.1, 4.15, 4.20
 - builds: `map_sheet`, `map_spelled`, `regions`, `layout`
 - calls: 01: `content_version`, `node`, `meanings`, `assets`, `prerequisites`, `sounds`,
   `words_said_with`, `pinyin`, `graph_get_strokes`, `graph_get_assets`; 02:
@@ -901,14 +952,14 @@ largest unit was held by one builder, which did not come to the end of what it c
 
 ### `08.4` The hand
 
-- reads: 08: 3.2, 3.4, 4.1, 4.3, 4.7, 4.8, 4.15, 4.18, 6, 7; 02: 3.2; 03: 3.1, 4.1, 4.2;
-  07: 4.1, 4.2
+- reads: 08: 2.3, 3.2, 3.4, 4.1, 4.3, 4.5, 4.6, 4.7, 4.8, 4.12, 4.14, 4.15, 4.16, 4.18,
+  6, 7; 02: 3.2; 03: 3.1, 4.1, 4.2; 07: 4.1, 4.2, 4.20
 - builds: `map_enter`, `map_leave`
 - calls: 02: `learner_preference_get`, `learner_preference_set`; 03: `pad_enter`,
-  `pad_leave`, `pad_stream`
+  `pad_leave`, `pad_stream`, `pad_knock`
 - writes: `app/`, `src-tauri/`, `harness/08.4/`
-- needs: `F.1`, `02.14`, `03.1`, `07.1`, `08.3`
-- waits: `08.5`, `08.6`, `04.11`
+- needs: `F.1`, `F.6`, `02.14`, `03.1`, `07.1`, `08.3`
+- waits: `08.5`, `08.6`, `08.7`, `08.8`, `08.10`, `04.11`
 - class: hard, by hand
 
 ### `08.5` The look
@@ -924,28 +975,29 @@ largest unit was held by one builder, which did not come to the end of what it c
 
 ### `08.6` The detail view
 
-- reads: 08: 3.2, 3.4, 4.6, 4.9, 4.10; 00: 4; 01: 3.3; 02: 3.5, 4.8; 04: 3.2, 4.9; 07:
-  4.18, 4.20
+- reads: 08: 3.2, 3.4, 4.6, 4.8, 4.9, 4.10, 4.11, 4.12; 00: 4; 01: 3.3; 02: 3.5, 4.8; 04:
+  3.2, 4.9; 07: 4.3, 4.18, 4.20
 - calls: 01: `graph_get_strokes`, `graph_get_assets`; 02: `learner_confidence`,
   `learner_confidence_map`, `learner_route`, `learner_flag`; 04: `spell_show`
 - writes: `app/`, `src-tauri/`
 - needs: `01.10`, `02.10`, `02.11`, `02.14`, `08.5`
-- waits: `04.8`
+- waits: `08.7`, `08.8`, `04.8`
 - class: routine
 
 ### `08.7` Trying
 
-- reads: 08: 3.2, 4.6, 4.11, 4.12; 00: 4; 02: 3.2; 07: 3.1, 4.13
+- reads: 08: 3.2, 4.6, 4.8, 4.9, 4.10, 4.11, 4.12, 4.18; 00: 4; 02: 3.2; 07: 3.1, 4.11,
+  4.13
 - builds: `map_try`
 - calls: 02: `learner_confidence`, `learner_route`, `learner_confidence_map`; 03:
   `pad_enter`, `pad_leave`; 07: `lesson_start`
 - writes: `src-tauri/`, `app/`, `harness/08.7/`
-- needs: `02.10`, `02.11`, `03.1`, `07.1`, `07.16`, `07.10b`, `08.4`, `08.6`
+- needs: `02.10`, `02.11`, `03.1`, `07.1`, `07.8`, `07.16`, `07.10b`, `08.4`, `08.6`
 - class: routine, by hand
 
 ### `08.8` Destinations
 
-- reads: 08: 3.2, 3.4, 4.6, 4.7, 4.12; 02: 3.2, 4.14; 09: 4.5, 4.7
+- reads: 08: 3.2, 3.4, 4.6, 4.7, 4.8, 4.9, 4.10, 4.12; 02: 3.2, 4.14; 09: 4.5, 4.7
 - calls: 02: `learner_set_destination`, `learner_clear_destination`,
   `learner_destinations`, `learner_route`
 - writes: `app/`
@@ -955,7 +1007,7 @@ largest unit was held by one builder, which did not come to the end of what it c
 
 ### `08.9` Starting over
 
-- reads: 08: 3.2, 4.13; 02: 3.2, 4.16
+- reads: 08: 3.2, 4.6, 4.13; 02: 3.2, 4.16
 - calls: 02: `learner_restart`, `learner_cancel_restart`, `learner_confidence`
 - writes: `app/`
 - needs: `02.3`, `02.10`, `08.6`

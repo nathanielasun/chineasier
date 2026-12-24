@@ -1,0 +1,25 @@
+{
+  "unit": "F.1",
+  "statement": 9,
+  "verdict": "holds",
+  "commit": "f819e81e330317c875a629586739c8fa22e72656",
+  "numbers": {
+    "taps_asked": 62.0,
+    "taps_reported": 62.0,
+    "tap_held_median_ms": 94.5,
+    "tap_held_max_ms": 148.0,
+    "shift_tap_max_ms": 800.0,
+    "keys_pressed": 105.0,
+    "keys_same_code": 105.0,
+    "keys_pressed_french": 35.0,
+    "keys_same_code_french": 35.0,
+    "keys_pressed_pinyin": 35.0,
+    "keys_same_code_pinyin": 35.0,
+    "keys_pressed_usual": 35.0,
+    "keys_same_code_usual": 35.0,
+    "escape_reported": 1.0,
+    "trial_alert_heard": 1.0,
+    "alert_sounded": 0.0
+  },
+  "note": ""
+}

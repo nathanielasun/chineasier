@@ -1,0 +1,17 @@
+{
+  "unit": "F.6",
+  "statement": 14,
+  "verdict": "holds",
+  "commit": "7c92f6ea11e2c128a36b4ffdf6f777323de4ab21",
+  "numbers": {
+    "rest_kept": 150,
+    "rest_presses": 27,
+    "select_moves": 485,
+    "finger_selects": 463,
+    "touch_families": 77,
+    "touch_share": 0.16630669546436286,
+    "rest_not_late": 1,
+    "slide_lit_nothing": 1
+  },
+  "note": "The wait kept at the end of the leg was 150 ms: file 08 section 4.16's family_rest_ms is to become the value kept, the fallback that section 7 names."
+}

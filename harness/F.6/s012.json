@@ -1,0 +1,22 @@
+{
+  "unit": "F.6",
+  "statement": 12,
+  "verdict": "holds",
+  "commit": "868ef0bfe70cec8633575e0617191a998a15f70a",
+  "numbers": {
+    "read_px_low": 5.25,
+    "read_px_high": 7,
+    "char_height": 0.8,
+    "unmet_ink": 0.3,
+    "readable": 1,
+    "pale_readable": 1,
+    "marks_px_high": 5.25,
+    "marks_px_low": 3.5,
+    "p_far": 3.5,
+    "open_day_p": 7,
+    "open_day_whole_p": 6.984,
+    "open_day_read_high": 7,
+    "open_day_middle": 1
+  },
+  "note": "The characters were read in the face AR PL UKai CN. At the kept values the first day's sheet opens on its middle: its whole size, 6.984 px to a unit, is under the upper end of read_px, 7. marks_px and p_far followed read_px: marks_px ends at 5.25, where read_px begins, and p_far is its lower end. The lower end of marks_px at two thirds of its upper end is a reading, since file 08 section 4.16 ties only the upper end. The atlas was drawn at 0.92 units, and a height set by eye scaled the glyph's quad, where the program will draw its atlas at the height that is set."
+}

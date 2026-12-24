@@ -1,0 +1,23 @@
+{
+  "unit": "F.1",
+  "statement": 4,
+  "verdict": "holds",
+  "commit": "f819e81e330317c875a629586739c8fa22e72656",
+  "numbers": {
+    "matched_share": 0.9972990149348586,
+    "distance_median_mm": 0.4149818510031586,
+    "distance_p95_mm": 1.25320645464845,
+    "scan_age_median_ms": 4.035146713256836,
+    "clock_diff_median_ms": 1412900819.009854,
+    "points_documented": 12588.0,
+    "strokes_documented": 90.0,
+    "points_private": 13577.0,
+    "strokes_private": 90.0,
+    "strokes_only_documented": 0.0,
+    "strokes_only_private": 0.0,
+    "cancels_one_finger": 0.0,
+    "length_share_median": 0.9997814322484475,
+    "receipt_diff_median_ms": -7.762041330337524
+  },
+  "note": "The distance, the age and the clock difference are over every documented point that has a newest scan, whatever its distance and age. clock_diff_median_ms is the middle of a ramp, not a constant: the two paths' own clocks drift apart (the private one counts 8 ms a scan while 8.18 pass). receipt_diff_median_ms is the difference on the time of receipt, over the points that found a contact: the point's t less the rx of the contact it found."
+}

@@ -1,0 +1,21 @@
+{
+  "unit": "F.1",
+  "statement": 14,
+  "verdict": "holds",
+  "commit": "f819e81e330317c875a629586739c8fa22e72656",
+  "numbers": {
+    "slide1_scroll": 55.0,
+    "slide2_scroll": 76.0,
+    "slide3_scroll": 60.0,
+    "slide4_scroll": 75.0,
+    "slide5_scroll": 64.0,
+    "pinch1_magnify": 18.0,
+    "pinch2_magnify": 14.0,
+    "pinch3_magnify": 15.0,
+    "pinch4_magnify": 17.0,
+    "pinch5_magnify": 16.0,
+    "scroll_after_lift": 171.0,
+    "second_finger_cancels": 9.0
+  },
+  "note": ""
+}

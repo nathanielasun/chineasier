@@ -1,0 +1,15 @@
+{
+  "unit": "F.1",
+  "statement": 17,
+  "verdict": "holds",
+  "commit": "fe41af30ed7915d6eaa77ef66db4c025d444287d",
+  "numbers": {
+    "ended_at_sleep": 1.0,
+    "pointer_moved_after_wake": 432.6770942050566,
+    "seen_moving": 1.0,
+    "touches_arrived": 1.0,
+    "between_notices_s": 84.13967407226562,
+    "asleep_s": 15.5038183221817
+  },
+  "note": "Not tried: one unbroken sleep of a minute, standby, a closed lid."
+}

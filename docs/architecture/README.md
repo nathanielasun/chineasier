@@ -16,7 +16,7 @@ planning pass that produces an architecture file in this folder.
 | Backend | Rust for the app core; Python for content preparation and speech scoring. |
 | Network | Fully local. Neither the program nor a build of its content calls a hosted service or a model. Two things may be made elsewhere, and both arrive as files that are checked before use (file 09): the text of the passages, which models outside the program write and review, and a field's list of terms, which a model may draft and which only proposes. |
 | Writing | Trackpad handwriting is a primary skill, on a cursor-free pad that maps the trackpad 1:1. One character at a time; either Shift marks it done. |
-| Handwriting judged | Stroke order, direction and count strictly; the shape of each stroke firmly; placement loosely; size and position not at all, except that ink too small to be a character is wrong and a one-stroke character is compared at the size written. A grade says how close the character is to an acceptable read. Force shapes the ink and is never scored. |
+| Handwriting judged | Stroke order, direction and count strictly, and whether strokes that should meet do meet, by the ink the learner saw; the form loosely, since a character written with a brush may be more distorted than the printed one: each stroke must have the shape and the length of the stroke meant, and placement only lowers the grade; size and position not at all, except that ink too small to be a character is wrong and a one-stroke character is compared at the size written. A grade says how close the character is to an acceptable read. Force shapes the ink and is never judged for itself. |
 | Typing | Build characters from their pieces first, choosing tiles with the trackpad. Building counts only as building, never as handwriting. |
 | Pinyin | Kept out of the way until it is needed in practice. The program never proposes it on its default path. Once the learner turns it on, a word's spelling appears only when that word has high oral confidence, or, for a grammar word, when a pattern that uses it does. Tones are chosen by shape, not typed as digits. |
 | English | Never for everyday vocabulary. Shown for technical terms. |
@@ -219,11 +219,17 @@ Designed in full in [03-writing-pad.md](03-writing-pad.md). In outline:
   The keyboard does everything else, with a key on each side for either hand: Shift for
   done, Delete or `Z` to remove a stroke, `/` or `Q` for "don't know". A key card shows
   the keys.
-- Ink width follows force and, inversely, speed. Force is never scored.
+- Ink width follows force and, inversely, speed, and the line itself is not smoothed.
+  The grey reference of a character, to trace or behind a right answer, is drawn with
+  the same brush. The learner sets the stroke's weight, its ends and the force taken as
+  full in the settings, the first and the last with sliders that show no number, beside
+  a sample stroke. Force is never judged for itself. Where strokes should meet, the ink
+  that the learner saw decides whether they do: a corner that the ink closed is closed,
+  and one that shows paper is a character wrongly written.
 - **macOS approach:** a native layer above the web view reads absolute finger positions
   from Apple's documented touch events, with the cursor parked, frozen and hidden. The
-  private multitouch framework is a switchable fallback for capture, and the planned
-  source of force for the ink: the documented path gives none below a click. If that
+  private multitouch framework is a switchable fallback for capture, and the source of
+  force for the ink: the documented path gives none below a click. If that
   reader is absent or fails, the ink follows speed and nothing else changes.
 - **Scoring (Rust, replayable on saved traces):** written strokes are assigned to reference
   strokes as a set, and order is read off the assignment, so order errors are reported
@@ -445,8 +451,9 @@ Designed in full in [08-knowledge-map.md](08-knowledge-map.md). In outline:
   character and its one-character word are one tile. Sounds have a second sheet, laid out
   as the usual table of syllables.
 - **Threads.** A thread joins two words written with a same character. At rest the short
-  ones between neighbours show faintly, and a selected word lights the whole family of
-  each of its characters in the program's blue.
+  ones between neighbours show faintly. A selected word lights the whole family of each
+  of its characters in the program's blue and keeps it lit, and with no word selected
+  the word under a resting finger does.
 - **A place never changes.** A region of meaning is a wedge round the middle of the
   sheet, and a lane of paper parts the regions of the top level. Each word takes the free
   block of its region nearest the middle, commonest first, so the sheet grows outward and
@@ -458,9 +465,15 @@ Designed in full in [08-knowledge-map.md](08-knowledge-map.md). In outline:
   oral and combined. One picture marks each region from far out, and regions have no
   names.
 - **Distance.** Whatever comes or goes with distance fades across a range of sizes, and
-  nothing changes while the sheet only slides. A sheet opens on words that can be read.
-- **The hand.** No pointer: one finger chooses, and two fingers slide and pinch the
-  sheet. A setting gives the map, and only the map, an ordinary pointer.
+  nothing changes while the sheet only slides. A sheet opens on words that can be read. A
+  pinch or a key that changes the distance keeps a selected tile whose middle is on the
+  stage where it stands, and brings one whose middle is off it to the centre. With none
+  selected, and the middle of the tile under the finger on the stage, it keeps that tile
+  where it stands.
+- **The hand.** No pointer: one finger moves a blue line from tile to tile, a press of
+  the trackpad selects the tile the line is round, and two fingers slide and pinch the
+  sheet. A setting gives the map, and only the map, an ordinary pointer. The trackpad
+  knocks under the finger as it comes onto each tile, unless a setting turns that off.
 - **Looking.** Resting on an unmet tile shows its picture, and opening it shows
   everything. That is recorded, and such a word is never used to find the learner's
   edge. It is still taught in full.
@@ -561,17 +574,30 @@ File 09 must settle:
 Each architecture file names its fallback in case its test fails.
 
 1. Absolute trackpad capture inside a Tauri window, with the cursor parked, frozen and
-   hidden: both capture paths logged side by side, the sample rate, the pressure value at
-   writing force, ink latency, the Shift tap, whether touches at the corners and edges
-   arrive as resting, choosing by touch on the ring of the stage (files 04 and 07),
-   choosing one word by touch in a paragraph of 150 characters set on the stage (file 09),
-   choosing a tile on the map by touch and whether scrolling and pinching still arrive
-   while the cursor is frozen (file 08), the trackpad held through a whole loop, the
-   window moved and resized from the keyboard while the pad is held, and recovery after
-   sleep or a crash: the app is killed outright while writing, and the cursor must be
-   visible and move. Its first measurement is the private framework's pressure during
-   light, moving strokes, which decides whether the ink can follow force. Decides module
-   3.
+   hidden. The test has been sat, and it decides module 3: the documented path captures,
+   and the private framework gives the force that the ink follows.
+   - Both capture paths, logged side by side, agree, at about 122 points a second.
+   - The documented path gives no pressure below a click. The private framework gives a
+     steady one during light, moving strokes, which was the test's first measurement.
+   - Ink keeps up with the finger, and a tap of Shift is reported cleanly.
+   - Touches at the corners and edges arrive as touches and not as resting.
+   - A place on the ring of the stage (files 04 and 07), one word in a paragraph of 150
+     characters set on the stage (file 09) and a tile on the map (file 08) were each
+     chosen by touch, slide and lift. A word or a tile is found by the slide, and not by
+     where the finger first lands. On the map the tile so found is selected by a press
+     (file 08 section 4.8).
+   - Scrolling and pinching still arrive while the cursor is frozen (file 08).
+   - The trackpad was held through a whole loop, and through the window being moved,
+     resized and taken to and from full screen from the keyboard.
+   - Touches arrived again after sleep, and after the app was killed outright while
+     writing the cursor was visible and moved.
+
+   The other figures are in section 7 of files 03, 04, 07, 08 and 09. File 03 has most
+   of them, and those of scrolling and pinching are there. The test's results are the
+   files `harness/F.1/sNNN.json`, one for each thing it had to decide. A figure of the
+   text that is not in them was worked out from the logs of its sittings. The logs stay
+   out of git, and those of the first two sittings no longer exist, so a figure of theirs
+   cannot be worked out again.
 2. Local speech models for Mandarin on an M1 with 16 GB: each candidate voice run over
    everything tier 1 needs, at both paces, and the share of its clips that pass the pitch
    and recognition checks. Also fits the tone bands on recordings whose tones are known,
@@ -598,18 +624,41 @@ Each architecture file names its fallback in case its test fails.
    set the scorer's starting values. It also measures slips: how often a character
    written with care by a finger on the trackpad is refused (files 03 and 07). Its
    traces of whole words give the gaps before "done" from which file 03's
-   `lookover_max_ms` is set.
+   `lookover_max_ms` is set. You also set by eye how small a gap between two strokes
+   counts as none, and the test counts how often careful writing leaves paper where
+   strokes should meet (file 03 section 4.8).
 6. The map at full size, in the app's own web view and worked by hand: made-up sheets of
    up to 60,000 tiles, placed and drawn as file 08 has them, in the bundled Chinese face.
-   It shows five things. Speed: frame times logged while the sheet is slid and pinched.
-   Steadiness: nothing blinks or comes late, and nothing appears or goes while the sheet
-   only slides. Reading: the owner reads the bundled face at the smallest size at which
-   characters are drawn, and sets that size, the height of a character and how pale an
-   unmet word is. A named tile found by the finger. And the rest of 180 ms before a
-   selected word's family lights. It also logs the largest texture the web view allows
-   and whether it makes mipmaps for the glyph atlas, what happens to the drawing after
-   sleep, and how long the reply that holds every tile and thread takes to arrive (file 08
-   section 7).
+   The test has been sat, and it showed the five things it had to show.
+   - Speed: the sheet was slid and pinched at a steady 60 frames a second, with frame
+     times logged, on mains power with Low Power Mode off, since on the battery in that
+     mode a page draws thirty frames a second (file 07 section 4.22).
+   - Steadiness: nothing blinked or came late, and nothing appeared or went while the
+     sheet only slid.
+   - Reading: the owner read the bundled face at the smallest size at which characters
+     are drawn, and set that size, the height of a character and how pale an unmet word
+     is.
+   - A named tile was found by the finger, with a route's ring round it, and chosen at
+     the lift.
+   - The owner set the rest before the family of the word under a resting finger lights.
+
+   It showed more besides. The web view's largest texture holds a page of the glyph
+   atlas and it makes the atlas's mipmaps, the drawing was there after sleep, and the
+   reply that holds every tile and thread arrived without a visible wait. The owner
+   tried in use the trackpad's knock under a sliding finger, and kept it (file 08
+   sections 4.8 and 7).
+
+   One thing it did not show. Choosing a tile by a press, which the owner asked for
+   during the test, was tried in its last sitting and fell short of the nineteen in
+   twenty that were asked. The owner then decided that a light tap selects nothing and
+   that a press forgives a slip. Neither has been tried by hand, and a check made by
+   hand tries them on the sheet as built (file 08 section 8, step 4). In that sitting
+   the owner also chose how a selected tile looks.
+
+   The figures are in section 7 of file 08, and those that tell a press from a tap in
+   section 7 of file 03. The test's results are the files `harness/F.6/sNNN.json`. A
+   figure of the text that is not in them was worked out from the logs of its sittings,
+   which stay out of git, or counted on its made-up sheets by the test's harness.
 7. Texts written by models (file 09): the briefs of the first step, of 150 words, given to
    a candidate writer, with the share of its passages that end accepted; and candidate
    reviewers put through `texts prove` for both of its tasks: for `read`, on sentences by
@@ -675,7 +724,7 @@ the files (`AGENTS.md`, rule 7).
 | The order of the pipeline's commands around a first build, and what a resolver, a review page or a plan reads where no build exists yet | Section 3 of files 01, 05, 08 and 09 | The order of file 01's stages. A command that needs a stage's output runs the stages up to it, as `texts check` runs `select` (file 09 section 4.13). The order is written into file 01 as the commands are built. |
 | How the model weights that `fetch` archives reach `data/speech/models/`, how a file's hash there is held against a lock that pins a source by one checksum, and who writes a new source's checksum and date into the lock | File 06 section 2.4, file 01 section 2.1 | One lock entry for each model file, which `fetch` writes into the models folder. A new entry's checksum and date are written by hand from what `fetch` reports. |
 | Which sources the lock pins at file 01's build step 1, and what an entry holds | File 01 section 2.1 and section 8, step 1 | An entry has `id`, `name`, `version`, `url`, `file`, `sha256`, `licence` and `retrieved_on`; sources are in one list and model files in another. Step 1 pins `mmah-dict`, `mmah-graphics`, `animcjk`, `unihan`, `ucd`, `cedict`, `hsk`, `wordfreq`, `subtlex`, `chise`, `cnchar`, the second source of formations and the pitch model, and its check holds every entry the lock has. Each other row of section 2.1 joins the lock with the unit that first reads it, and the lead lists those still to join in each stage's pull request. |
-| Which three tools section 2.1 has chosen at build step 1 | File 01 sections 2.1, 4.3, 4.8 and 4.9 | Tone changes: `pypinyin`. Segmenting: `jieba`, never in its paddle mode. Both are dependencies of the pipeline, pinned in its `uv.lock`. Second source of formations: the Dong Chinese character dictionary, pinned in the source lock as `dong-chinese`. The lock takes it from the npm package `dong-chinese-dictionary-data`, a third party's copy of the dictionary's dump as it stood on 25 December 2025, and not from the dictionary's own site, which forbids programs (the owner's decision). The package's own code is MIT, and the data keeps its source's licence. Its pages name the first source among what it was made from, so step 4 measures how often the two agree before it trusts their agreement. |
+| Which three tools section 2.1 has chosen at build step 1 | File 01 sections 2.1, 4.3, 4.8 and 4.9 | Tone changes: `pypinyin`. Segmenting: `jieba`, never in its paddle mode. Both are dependencies of the pipeline, pinned in its `uv.lock`. Second source of formations: the glyph-origin templates of the English Wiktionary, by the owner's decision. It joins the lock with the unit that first reads it, and its licence is read from its own pages then: a look-up found CC BY-SA 4.0 and the GFDL, so what is transcribed from it is kept with the share-alike rows (file 01 section 2.3). The Dong Chinese character dictionary, which was chosen first, is not used in any copy: its site forbids programs, and its licence allows one copy for personal use and forbids passing the material on (the owner's reading). Nothing shows the first source to be independent of the second, so step 4 measures how often the two agree before it trusts their agreement. |
 | Which release of the ONNX runtime runs the models that are ONNX files | File 06 sections 4.15 and 5, and its decision on Python 3.14; file 05's environments of the engines | `onnxruntime` 1.28.0, pinned in `speech/pyproject.toml`. From 1.29.0 the official builds for macOS and Linux hold a telemetry client that sends trace events to the maker over the network and keeps a device identifier in the home folder, on by default. Only the variable `ORT_DISABLE_TELEMETRY`, set before the runtime starts, turns the client off, and only a build of the runtime made by oneself leaves it out. The program calls nothing on the network as it runs, and a switch that one forgotten path leaves unset does not keep that rule, so the release is held at the last one whose build holds no such client: its two libraries name no telemetry client, no address of one and no network framework, and it ran the pitch model with the network denied to the process and wrote nothing in the home folder. The version is raised only to a build that is shown the same way to hold no such client, or the runtime is replaced by one that has none. The same holds for any environment of a voice engine or of the pipeline that installs an ONNX runtime, and for the Rust binding of the port. |
 | Over what stretch of sound a frame's level is taken for the rule of creak, and what a reading outside the range given to `track` counts as | File 06 sections 4.5 and 4.15 | The level of a frame is that of the 50 ms about it, weighted towards the middle. It is a constant of `speech/src/speech/pitch.py` and not yet a setting. A reading outside the range is no reading, and `readings` holds none there. pYIN's prior over its threshold has the mean 0.2, the highest of the three its paper tried. All three are starting points for hands-on test 2 to fit on real voices, and the builder and the reviewer of unit `06.6` measured what they cost on made sounds. A voice that stops dead, within a few milliseconds, is marked as 30 ms of creak at its end in between a quarter and a half of the positions of the stop (9 to 14 of 32 in the reviewer's trials, 26 of 60 in the builder's), because the level just after the stop still holds the voice and the model's tracker leaves up to 16 ms before the stop unread; a voice that fades over 5 ms or more was so marked in no trial. Creak slower than about 35 pulses a second is marked only in part, and a shorter stretch for the level makes that worse as it makes the first better. A voice that rises out of the range is marked as creak from where it leaves, since one tracker stops reading and the other reads half the pitch, so a unit that gives `track` a range leaves room above the learner's highest tone. A voice whose second harmonic carries nearly all its power is read an octave high by pYIN at this mean and so marked as creak; at a mean of 0.1 it is read rightly, and pYIN then reads nothing once the noise is within 10 dB of the voice, where at 0.2 it reads until the noise is within 6 dB. The setting `min_snr_db` of file 06 section 4.3, which is how far a take's speech must stand above the room's quiet, starts at 12 dB, so a mean of 0.1 leaves pYIN little room. |
 | Rows of a curation file that are transcribed from a share-alike source, which file 01 keeps apart under `curation/sharealike/` and no stage yet reads from there | File 01 section 2.3 | The whole file is kept there under its own name, with its licence note, and the stage that reads that file looks in both places. |
@@ -687,6 +736,7 @@ the files (`AGENTS.md`, rule 7).
 | Two runs of strokes tie for the longest rising run, so which strokes are marked as out of order is open | File 03 section 4.8 | Keep the run that was written first. |
 | What a joined or a broken stroke counts in the averages of the grade and of a part's score | File 03 section 4.8, steps 8 and 10 | The written stroke's `shape` score for each reference stroke it was matched against. The character fails with `count` either way. |
 | Another trackpad is touched after a pause in the middle of a written answer | File 03 section 4.2 | End the answer as interrupted and ask it afresh. |
+| What file 05's `timing_tolerance` of 20 ms is held against where a moment is known only to a frame, which is 17 ms long, or 33 ms on the battery in Low Power Mode | File 07 sections 4.22 and 7, file 05 section 4.11 | The check of the two clocks is run on mains power with the length of a frame logged, and a moment known only to a frame is held to the tolerance and one frame. |
 | Whether a tone proof must hold for each tone and not only overall | File 06 section 4.13 | The overall limits, with the report by tone. Tighten if one tone is seen to lag. |
 | The provisional scale puts a recording's median at 2.5, which is the middle only while `scale_below` and `scale_above` are equal | File 06 section 4.6 | Equal widths, as now. If a fit makes them unequal, put the median at the scale's own middle. |
 | A ladder word whose check can never be played on this installation, as with a damaged clip | File 02 section 4.11 | Its family's search waits on that rung, and words are taught without a check first. Let the search pass the rung only if this is seen to happen. |
@@ -696,9 +746,25 @@ the files (`AGENTS.md`, rule 7).
 | What the map's card and its detail view show for an item their tables have no row for: a part, a character or part chosen inside its word, a term that is not ready, and the left wing of a grammar word, a pattern, a sound or a shape-only piece | File 08 sections 4.9 and 4.10 | A part is shown as a character is. A character or part has a card with the picture of its hint, or file 07's empty mark where it has none. A term that is not ready shows its English with the later mark. The left wing holds the later mark for a grammar word, as its card does, and is empty for a pattern, a sound or a shape-only piece. |
 | A sound is started over on the map while the pinyin tool is on, so that it tracks `spell` as well | File 08 section 4.13, file 02 section 4.16 | The sounds sheet starts a sound over in `oral` alone. The sound stays met, with the lowest colour, and its spelling is still reviewed. |
 | How far an arrow key slides the map's sheet when nothing is selected, and whether the sheet follows a selection that an arrow key moves to a tile off the stage | File 08 section 4.8 | A third of the stage's width or height for each press. The sheet slides with the selection, in the same step, as far as brings the whole tile onto the stage. |
+| A press of the trackpad on the map while something is laid over the sheet: the detail view, the key card or the candidate bar | File 08 section 4.8 | It does nothing. |
+| A region of the map that is selected when its mark has gone, as the characters came | File 08 section 4.8 | Its selection is let go, since nothing would then show it. |
+| What is drawn of the map's line where it was left on a tile and a key takes the view further out than a touch finds a tile, or was left on a region and a key brings the view nearer than a touch finds one | File 08 section 4.8 | The line is drawn where it was left, as at any distance, a region's ring going as its mark goes. |
+| What stands for the learner's next touch where the map is worked with the pointer, for the tile just tried, which waits for that touch or a key before it turns blue | File 08 section 4.11 | A click, a slide of the sheet or a change of distance, by the mouse or by the trackpad. A movement of the cursor alone does not count. |
+| The return from an attempt on an item that was opened in the map's detail view and has no tile of its own on the sheet that is shown, as a part has none: what is then selected, and where the line is | File 08 sections 4.10 and 4.11 | The selection and the line stay as they were before the attempt. |
+| A destination set from the map's detail view on the item that the view shows, where that item is not the one selected on the sheet: whether its route is numbered, since file 08 numbers the route of the selected item | File 08 sections 4.10 and 4.12 | Its route is numbered, in place of the selected item's, until the selection changes: numbers are shown for one route at a time (file 08 section 4.12). |
+| The later mark that answers "go on" or the destination key where the map's detail view is open and the key could not act on the item the view shows: where the mark stands, since the view covers the sheet and a part has no tile for a card to stand beside | File 08 sections 4.9 and 4.10 | It stands in the view, along the bottom of the square: where the later mark already stands for an item with no route, and after the route's tiles for an item that has one. No card comes on the sheet. |
+| A rest's card and the card for the later mark alone on the map, where the one comes while the other is open | File 08 sections 4.8 and 4.9 | The one that comes second takes the first one's place, so one card is on the sheet at a time. A rest's card does not end the later mark by taking the place of the card for the mark alone, nor by closing as the line leaves its tile or as a second finger ends its touch. The mark lasts until a change of the selection, until Escape closes a card that shows it (file 08 section 4.9 says both of the card for the mark alone), or until a run starts (section 4.11 has no card open at the return). Where a rest's card closes and the later mark has not ended by then, the card for the later mark alone comes. Each press of a key that could not act brings the later mark afresh, so the card for the mark alone can be the one that comes second more than once. |
+| The name of a region of the fields sheet that is under the finger or selected, where file 08 gives a picture's disc a ring or makes it Azurite | File 09 section 4.9, file 08 section 4.8 | The ring is drawn round the name's ground, and a selected region's name is in Blank on a ground of Azurite. |
+| Whether the trackpad knocks when the region under the finger changes, further out than a touch finds a tile, and when the finger comes onto another small tile of an item's detail view | File 08 sections 4.8 and 4.10 | It does not: the knock is for the tiles of a sheet and the cells of the sounds sheet. Hands-on test 6 tried the knock on made-up meanings sheets alone. |
+| How far the map's meanings sheet may slide past its edge, which no file says, and what gives way where that limit and the point that a change of distance keeps in place disagree | File 08 section 4.7 | The sheet slides until the centre of the stage is on an edge of the box round the sheet's blocks, and no further. Where a kept point would take it further, the limit gives way. A slide after that does not jump the sheet back, and never takes it further past the edge than it then stands. |
+| The keys for nearer and further while the map's detail view is open | File 08 sections 4.8 and 4.10 | They do nothing. |
+| A press of the trackpad or an arrow key during a glide of the map's sheet | File 08 section 4.7 | It acts as it would on the view at the glide's end. |
+| What the distance does when a touch, or a slide with two fingers, ends the movement of the place during a glide of the map's sheet that a key began | File 08 section 4.7 | The distance stops with the place, so the view stays as it stands when the hand takes it. |
 | Whether Tab shows the map's next sheet with a fade, and what the fade of a cut is with motion reduced | File 08 sections 4.8 and 4.12 | The next sheet is shown as a cut is, with its fade. With reduced motion a cut has no fade, and the one view gives way to the other at once. |
-| On the map's sounds sheet: where the one quarter stands in the nearest view, how far the sheet slides past the edges of the table, and which of the two printed orders of the columns `layout.sound_columns` takes | File 08 sections 4.5 and 4.16 | The nearest view is a size and no place: a pinch or a press of nearer comes to it about its own point, and no quarter is brought to the middle of the stage's square. The sheet slides until the centre of the stage is on an edge of the table, and no further. The columns take the order of the charts made for learners, which begins with a, o and e, and not that of the reference table, which begins with the vowel of zhi: no row that the opening shows has a sound in that column, so the table would seem to begin one place in from the stage's corner. Both orders are said here from memory, as the drawing that the owner reviewed had them, and each is checked against a printed table of its kind when the list is written. |
+| On the map's sounds sheet: where the one quarter stands in the nearest view, how far the sheet slides past the edges of the table, and which of the two printed orders of the columns `layout.sound_columns` takes | File 08 sections 4.5 and 4.16 | The nearest view is a size and no place: a pinch or a press of nearer comes to it as any change of distance does (file 08 section 4.7), and reaching the nearest view brings no quarter to the middle of the stage's square. The sheet slides until the centre of the stage is on an edge of the table, and no further, and a kept point and the slides after it go by that edge as the line of this list on how far the meanings sheet slides has them. The columns take the order of the charts made for learners, which begins with a, o and e, and not that of the reference table, which begins with the vowel of zhi: no row that the opening shows has a sound in that column, so the table would seem to begin one place in from the stage's corner. Both orders are said here from memory, as the drawing that the owner reviewed had them, and each is checked against a printed table of its kind when the list is written. |
 | Where the lines of a pitch shape run inside its box, which file 07 gives in words, for the one drawing that a lesson and the map's sounds sheet both show | File 07 section 4.15, file 08 section 4.5 | As the drawing of the sounds sheet that the owner reviewed had them, in shares of the box's side, across and then down from its upper left corner. The first tone is level, from (0.08, 0.2) to (0.92, 0.2). The second is straight, from (0.1, 0.56) to (0.9, 0.12), and so is the fourth, from (0.18, 0.14) to (0.88, 0.9). The third is a curve from (0.05, 0.52) down to the floor at (0.44, 0.92), then a line along the floor to (0.62, 0.92), and from there its dotted rise, which bends up to (0.96, 0.5). |
+| A trackpad that reports no pressure, so that the click of a press cannot be told from the click of a tap as file 03 tells them | File 03 section 4.1 | A click whose down falls within the pen's touch counts as a press. |
+| The system's tap-and-drag, which may send a click while a finger is down, with no pressure | File 03 section 4.1 | On a trackpad that reports pressure it is no press. On one that reports none it counts as a press, as any click within the pen's touch does there. |
 | A learner with a trackpad who wants to use the mouse | File 03 section 4.2 | No way to choose it: the mouse stays the fallback for a machine with no trackpad. |
 | A field of the top level added when no wedge of the fields sheet's reserve is left, or a sub-field whose parent's free arc is too narrow for it | File 09 section 4.9 | The field without a wedge is not placed, and the report of `layout place` names it and its words. `build` then stops for those words, as it does for any word with no row on a sheet it belongs to (file 08 section 3.1), so no build holds a field that is on no sheet. The curator (file 01) then leaves the field's row, and those of the fields beneath it, out of `curation/fields.tsv` (file 09 section 2.2), so that builds go on without the field, until the owner decides what a field without room is to be. The sub-field's words stand in the parent's own wedge, with no region of their own, and the report names it. |
 | Two names of the fields sheet that would lie on each other, where file 08's rule by which a mark gives way is written for discs | File 09 section 4.9, file 08 section 4.7 | A name counts as a disc as wide as the name is long. |

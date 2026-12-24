@@ -1,0 +1,6 @@
+# What a build of the harness leaves: Cargo's target folder, the schemas that tauri-build
+# writes on every build, and Python's caches. A session's log and its results are written
+# under data/harness/F.1/, which the repository's own .gitignore keeps out of git.
+/app/target/
+/app/gen/
+__pycache__/

@@ -1,0 +1,126 @@
+html,
+body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #f3f4f2;
+  color: #000000;
+  font: 16px/1.45 -apple-system, "Helvetica Neue", sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+#stage {
+  position: fixed;
+  left: 0;
+  top: 0;
+  display: block;
+}
+
+#panel {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(640px, 86vw);
+  max-height: 86vh;
+  overflow: auto;
+  box-sizing: border-box;
+  padding: 24px 28px;
+  background: #ffffff;
+  border: 1px solid #c8cbc7;
+  border-radius: 8px;
+  display: none;
+}
+
+#panel.shown {
+  display: block;
+}
+
+/* The last panel, whose folder and commands are to be copied. */
+#panel.selectable,
+#panel.selectable * {
+  user-select: text;
+  -webkit-user-select: text;
+  cursor: text;
+}
+
+/* Low on the stage, so that the sheet stays in view behind it. */
+#panel.shown.low {
+  top: auto;
+  bottom: 24px;
+  transform: translateX(-50%);
+}
+
+#panel h1 {
+  margin: 0 0 12px;
+  font-size: 20px;
+}
+
+#panel kbd {
+  display: inline-block;
+  padding: 0 6px;
+  border: 1px solid #c8cbc7;
+  border-radius: 4px;
+  background: #f3f4f2;
+  font: inherit;
+}
+
+/* What the introduction says where the machine is not as the sheet asks. */
+#panel .warn {
+  padding: 8px 12px;
+  border-left: 4px solid #9e4602;
+  background: #f3f4f2;
+}
+
+#panel code {
+  font: 13px ui-monospace, Menlo, monospace;
+  word-break: break-all;
+}
+
+/* The band beneath the stage, placed by the page with the stage: its two lines, one above the other. */
+#band {
+  position: fixed;
+  left: 12px;
+  top: 8px;
+  max-width: min(640px, 80vw);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+#note,
+#pad {
+  margin: 0;
+  padding: 4px 10px;
+  background: #ffffff;
+  border: 1px solid #c8cbc7;
+  border-radius: 6px;
+  font-size: 14px;
+  display: none;
+}
+
+#note.shown,
+#pad.shown {
+  display: block;
+}
+
+/* The pad held: the way out's first steps, marked so that they are found at a glance. */
+#pad.held {
+  border-left: 4px solid #9e4602;
+}
+
+/* The named tile's word, in the bundled face, written large enough to read at a glance. */
+#note .named {
+  font-size: 28px;
+  line-height: 1.2;
+}
+
+/* A touch that came too soon to count: said on a line of its own beneath the word, marked as a warning is. */
+#note .soon {
+  display: block;
+  padding-left: 8px;
+  border-left: 4px solid #9e4602;
+}
