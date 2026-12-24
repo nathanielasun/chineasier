@@ -188,8 +188,12 @@
     printed, on standard output and on standard error, whole. The parts stand in the order
     of the files' paths from the folder, each under a line of its own that names its file,
     as `--- file: test_tree.py ---`, and no line of one process stands in another's part. A
-    folder with one file has no such line. This holds of much output too, and of bytes that
-    are no text: they stop no run, and what stands before and after them is kept.
+    folder with one file has no such line. Much output, and bytes that are no text, stop no
+    run, and what stands before and after them is kept. In the kept file the mark of a byte
+    that could not be read (U+FFFD) stands for each byte that is no text, save that the
+    first bytes of a character that was cut short have one mark between them; and a carriage
+    return, alone or before the end of a line, stands as the end of a line. These are the
+    two things in which the file is not what was printed.
     A file's process that ends without saying what became of its tests, by a signal or by
     an end that runs nothing more, fails the folder. The gate's line holds the file's name
     in backticks and the words `ended without saying what became of its tests`, and each

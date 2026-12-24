@@ -351,12 +351,14 @@ class AtOnce(Runs):
 
     def test_s052_much_output_and_bytes_that_are_no_text_stop_no_run_and_are_kept(self) -> None:
         def file(letter: str) -> str:
-            """A test that writes a megabyte and two bytes that are no text to each stream."""
+            """A test that writes to each stream a megabyte, then bytes that are no text, a
+            character cut short and carriage returns."""
             body = (
                 "for stream in (1, 2):\n"
                 f'    start = f"zz-{letter}-{{stream}}-first\\n".encode()\n'
                 f'    end = f"\\nzz-{letter}-{{stream}}-last\\n".encode()\n'
-                '    left = start + (b"x" * 63 + b"\\n") * 16384 + b"\\xff\\xfe" + end\n'
+                '    odd = b"\\xff\\xfe\\n\\xe2\\x82\\nq\\r\\nr\\rs"\n'
+                '    left = start + (b"x" * 63 + b"\\n") * 16384 + odd + end\n'
                 "    while left:\n"
                 "        left = left[os.write(stream, left):]\n"
                 'self.fail("zz")'
@@ -366,11 +368,19 @@ class AtOnce(Runs):
         made = self.made({"tool/test_a.py": file("a"), "tool/test_b.py": file("b")}, 2)
         status, lines = self.gate_at(made, None)
         self.assertEqual((1, {1, 2}), (status, self.failed(lines)), f"{lines}")
-        kept = (made[0] / "target/gate/F.9-tool.log").read_text(errors="replace").splitlines()
-        first, second = (kept.index(f"--- file: test_{letter}.py ---") for letter in "ab")
+        whole = (made[0] / "target/gate/F.9-tool.log").read_bytes()
+        self.assertNotIn(b"\xff\xfe", whole)
+        self.assertNotIn(b"\r", whole)
+        kept = whole.split(b"\n")
+        first, second = (kept.index(f"--- file: test_{letter}.py ---".encode()) for letter in "ab")
+        mark = "\ufffd".encode()
         for letter, part in (("a", kept[first:second]), ("b", kept[second:])):
-            for wanted in (f"zz-{letter}-{stream}-{end}" for stream in (1, 2) for end in ("first", "last")):
-                self.assertIn(wanted, part, f"not in the part of test_{letter}.py")
+            for stream in (1, 2):
+                self.assertIn(f"zz-{letter}-{stream}-first".encode(), part, f"not in the part of test_{letter}.py")
+                end = f"zz-{letter}-{stream}-last".encode()
+                self.assertIn(end, part, f"not in the part of test_{letter}.py")
+                at = part.index(end)
+                self.assertEqual([mark * 2, mark, b"q", b"r", b"s"], part[at - 5 : at], f"stream {stream}")
 
     def test_s052_a_process_that_ends_without_saying_fails_the_folder_and_is_named(self) -> None:
         # The signal that asks a process to stop, the one that kills it, and an end of the
