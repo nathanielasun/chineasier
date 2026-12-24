@@ -188,7 +188,8 @@
     printed, on standard output and on standard error, whole. The parts stand in the order
     of the files' paths from the folder, each under a line of its own that names its file,
     as `--- file: test_tree.py ---`, and no line of one process stands in another's part. A
-    folder with one file has no such line.
+    folder with one file has no such line. This holds of much output too, and of bytes that
+    are no text: they stop no run, and what stands before and after them is kept.
     A file's process that ends without saying what became of its tests, by a signal or by
     an end that runs nothing more, fails the folder. The gate's line holds the file's name
     in backticks and the words `ended without saying what became of its tests`, and each
