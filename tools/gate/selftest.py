@@ -643,6 +643,51 @@ def stepped(text: str) -> str | None:
     return units.steps_of(["02.14", "F.1"], {"02": file}).get("02.14")
 
 
+def kept_of(passes: bool) -> list[Failure]:
+    """What `run_tests` keeps of the faultless unit's `tool/` folder, whose one test passes or
+    does not: a failure for each line of the file kept that begins `AssertionError`, as the
+    traceback of a failing test ends, or one that says that no file was kept."""
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        (root / "acceptance/02.14/tool").mkdir(parents=True)
+        (root / "acceptance/02.14/tool/test_replay.py").write_text(tool_test(("test_s001_same_state", passes)))
+        units.run_tests(root, "02.14", "tool", [])
+        kept = root / progress.FOLDER / units.kept("02.14", "tool")
+        if not kept.is_file():
+            return [Failure("trial", "", 0, "no file was kept")]
+        return [Failure("trial", "", 0, line) for line in kept.read_text().splitlines() if line.startswith("AssertionError")]
+
+
+# A report of vitest's in which one test failed and one file of tests could not be run.
+VITEST_FAILED = json.dumps(
+    {
+        "testResults": [
+            {
+                "name": "/tree/acceptance/02.14/web/replay.test.ts",
+                "status": "failed",
+                "assertionResults": [
+                    {"title": "s001 same state", "status": "passed", "failureMessages": []},
+                    {"title": "s002 scorers", "status": "failed", "failureMessages": ["AssertionError: expected 1 to be 2"]},
+                ],
+            },
+            {"name": "/tree/acceptance/02.14/web/more.test.ts", "status": "failed", "message": "Failed to load", "assertionResults": []},
+        ]
+    }
+)
+
+
+def kept_unseen() -> list[Failure]:
+    """What `git status` says, a failure to each line, of a repository that has no
+    `.gitignore`, once the gate has kept a file under `target/gate/`."""
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        tracking(root)
+        progress.keep(root, "02.14-tool.log", "printed\n")
+        words = ["git", "status", "--porcelain", "--untracked-files=all"]
+        done = subprocess.run(words, cwd=root, env=toolchain.git_environment(), capture_output=True, text=True, check=True)
+        return [Failure("trial", "", 0, line) for line in done.stdout.splitlines()]
+
+
 BY_HAND_TWO = "   - by hand: the owner has to listen. Result: `harness/02.14/s002.json`\n"
 CHANGED = tool_test(("test_s001_same_state", True)) + "# Changed.\n"
 
@@ -699,6 +744,20 @@ def watched(
         told.found(failures)
     told.end(status)
     return [Failure("trial", "", 0, f"wrote {line!r}") for line in screen.getvalue().splitlines(keepends=True)]
+
+
+def timed() -> list[Failure]:
+    """What `times.json` holds, and the lines that `--times` prints, a failure to each, for a
+    run whose self-test took 0.62 seconds and its documents 0.04, by a clock made for the
+    trial, whose rust took 61.26 and whose unit `00.b` had its tests under `rust/` run for 41.2."""
+    readings = iter((10.0, 10.62, 20.0, 20.04))
+    times = progress.Times(clock=lambda: next(readings))
+    times.take(progress.SELF_TEST, lambda: [])
+    times.take("documents", lambda root: [], Path("."))
+    times.parts.update({"rust": 61.26})
+    times.tests = {"00.b": {"rust": 41.2}}
+    held = [Failure("trial", "", 0, f"holds {json.dumps(times.as_json())}")]
+    return held + [Failure("trial", "", 0, f"wrote {line!r}") for line in times.lines()]
 
 
 # ---------------------------------------------------------------------------------------
@@ -962,6 +1021,33 @@ def tracked_by_git(*paths: str) -> list[Failure]:
     with tempfile.TemporaryDirectory() as folder:
         tracking(Path(folder), *paths)
         return kept_out.check(Path(folder))
+
+
+def ignored_and_tracked(ignores: dict[str, str], *paths: str) -> list[Failure]:
+    """The check of what is kept out, in a repository with these files of ignore rules, by
+    their paths and texts, where these files are added by force."""
+    with tempfile.TemporaryDirectory() as folder:
+        for name, text in ignores.items():
+            (Path(folder) / name).parent.mkdir(parents=True, exist_ok=True)
+            (Path(folder) / name).write_text(text)
+        tracking(Path(folder), *paths)
+        return kept_out.check(Path(folder))
+
+
+def ignored_outside() -> list[Failure]:
+    """The check of what is kept out, in a repository that tracks three files, each named by
+    one rule: `run.log` by its `.gitignore`, `notes.txt` by its `.git/info/exclude`, and
+    `todo.txt` by the ignore file that its configuration names as `core.excludesFile`."""
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        (root / ".gitignore").write_text("*.log\n")
+        tracking(root, "run.log", "notes.txt", "todo.txt")
+        (root / ".git" / "info").mkdir(exist_ok=True)
+        (root / ".git" / "info" / "exclude").write_text("notes.txt\n")
+        (root / ".git" / "the-users-ignore").write_text("todo.txt\n")
+        words = ["git", "config", "core.excludesFile", str(root / ".git" / "the-users-ignore")]
+        subprocess.run(words, cwd=root, env=toolchain.git_environment(), check=True)
+        return kept_out.check(root)
 
 
 # Run in a process of its own: the check of what is kept out on the repository that the first
@@ -2748,6 +2834,39 @@ CASES = [
         ("statement 2 of `02.14` fails, by its result",),
     ),
     Case(
+        "tests: what a folder's runner printed is kept, the traceback of a failing test among it",
+        lambda: kept_of(False),
+        ("AssertionError: False is not true",),
+    ),
+    Case("tests: what a folder's runner printed is kept where its tests pass too", lambda: kept_of(True)),
+    Case(
+        "tests: the messages of vitest's failing tests, which it does not print, are kept",
+        lambda: [Failure("trial", "", 0, line) for line in units.vitest_messages(VITEST_FAILED).splitlines() if line],
+        (
+            "/tree/acceptance/02.14/web/replay.test.ts: s002 scorers",
+            "AssertionError: expected 1 to be 2",
+            "/tree/acceptance/02.14/web/more.test.ts",
+            "Failed to load",
+        ),
+    ),
+    Case("tests: what the gate keeps under `target/gate/` is no change to git", kept_unseen),
+    Case(
+        "tests: a failure of a folder's run names the file that keeps what its runner printed",
+        lambda: tried({"02.14/tool/test_replay.py": tool_test(("test_s001_same_state", False))}),
+        ("statement 1: `test_s001_same_state` fails; what the runner printed is in `target/gate/02.14-tool.log`",),
+    ),
+    Case(
+        "tests: a slow test that failed in this run names the file that keeps what its runner printed",
+        lambda: tried(
+            {
+                "02.14/statements.md": TWO + "   - test, slow\n",
+                "02.14/tool/test_replay.py": tool_test(("test_s001_same_state", True), ("test_s002_scorers", False)),
+            },
+            slow=True,
+        ),
+        ("statement 2 of `02.14` fails, by its result; what the runner printed is in `target/gate/02.14-tool.log`",),
+    ),
+    Case(
         "tests: the slow part runs a slow test and leaves its result, which holds",
         lambda: tried(
             {"02.14/statements.md": TWO + "   - test, slow\n", "02.14/tool/test_replay.py": TWO_TESTS},
@@ -3890,6 +4009,32 @@ CASES = [
     Case("kept out: a file under `data/` added by force", lambda: tracked_by_git("data/x.csv"), ("data/x.csv",)),
     Case("kept out: nothing under `data/`", lambda: tracked_by_git("datasets/x.csv")),
     Case(
+        "kept out: files that a `.gitignore` names, at the top or in a folder, added by force",
+        lambda: ignored_and_tracked(
+            {".gitignore": "*.log\n!kept.log\n", "app/x/.gitignore": "build/\n"},
+            "app/run.log",
+            "app/x/build/out.bin",
+            "build/top.bin",
+            "kept.log",
+            "notes/x.csv",
+        ),
+        ("app/run.log:0: kept out: git tracks this file, and a rule of the repository's", "app/x/build/out.bin:0: kept out:"),
+    ),
+    Case(
+        "kept out: a file under `data/` that `.gitignore` names fails once",
+        lambda: ignored_and_tracked({".gitignore": "/data/\n"}, "data/x.csv"),
+        ("data/x.csv:0: kept out: git tracks a file under `data/`",),
+    ),
+    Case(
+        "kept out: no file that git tracks is named by a rule of a `.gitignore`",
+        lambda: ignored_and_tracked({".gitignore": "*.log\n!kept.log\n"}, "kept.log", "notes/x.csv"),
+    ),
+    Case(
+        "kept out: a rule of `.git/info/exclude` or of the user's ignore file is no rule of the repository",
+        ignored_outside,
+        ("run.log:0: kept out:",),
+    ),
+    Case(
         "kept out: git's variables of place point at another repository, which tracks nothing under `data/`",
         lambda: kept_out_elsewhere(faulty=True),
         ("data/x.csv",),
@@ -4670,6 +4815,17 @@ CASES = [
     Case(
         "terminal: a command that does no work, as `--checks`, ends with nothing more",
         lambda: watched(True, 0, begun=False),
+    ),
+    Case(
+        "times: the seconds of each part, as the file holds them and `--times` prints them",
+        timed,
+        (
+            'holds {"self-test": 0.62, "checks": {"documents": 0.04, "rust": 61.26}, "tests": {"00.b": {"rust": 41.2}}}',
+            "wrote 'gate: time: self-test: 0.6'",
+            "wrote 'gate: time: documents: 0.0'",
+            "wrote 'gate: time: rust: 61.3'",
+            "wrote 'gate: time: 00.b rust: 41.2'",
+        ),
     ),
     Case(
         "terminal: each folder of tests is told with its unit's name as it is run",

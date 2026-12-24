@@ -12,4 +12,5 @@ that the unit's list of statements gives it. The result is a JSON file with the 
 that `acceptance/README.md` sets out.
 
 The program does not depend on a harness, and no recording of a voice or trace of a hand
-is kept here: they stay out of git, as `AGENTS.md` has it.
+is kept here: they stay out of git, as `AGENTS.md` has it, and `harness/.gitignore` names
+the files of a log or a trace that git is told to ignore here.

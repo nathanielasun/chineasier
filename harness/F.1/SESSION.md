@@ -1,5 +1,10 @@
 # The log of a session, and the reckoning's command (unit `F.1`)
 
+The acceptance tests that this file names, and their files, were taken out of the tree when the test was finished
+(`docs/orchestration/README.md`, section 4). They stand at commit `53c0ef2` under `acceptance/F.1/tool/`. The list of
+statements is `statements.md` beside this file. What this file says of tests describes them as they stood
+at that commit.
+
 This file is the interface between the harness's application, which writes a session, and
 `reckon.py`, which reads it. The acceptance tests of statement 19 build made-up sessions in
 this form. The brief's statements say what is measured and by which rule; this file says

@@ -48,6 +48,7 @@ import fnmatch
 import shlex
 import shutil
 import subprocess
+import time
 import tomllib
 from collections.abc import Callable, Iterable
 from concurrent.futures import ThreadPoolExecutor
@@ -240,14 +241,27 @@ class Ran:
     err: str
 
 
+# The seconds that the commands of each language took in the last run of `check`, by the
+# language's name, which the gate keeps among the times of its parts (`progress.py`).
+seconds: dict[str, float] = {}
+
+
 def check(root: Path) -> list[Failure]:
-    """Runs the commands."""
+    """Runs the commands, and keeps the seconds of each language's in `seconds`."""
     by_check: dict[str, list[Command]] = {}
     for command in commands():
         by_check.setdefault(command.check, []).append(command)
+    seconds.clear()
+
+    def timed(name: str) -> list[Failure]:
+        started = time.monotonic()
+        found = check_one(root, name, by_check[name])
+        seconds[name] = round(time.monotonic() - started, 3)
+        return found
+
     # The four languages are run at once, and the commands of each one after another.
     with ThreadPoolExecutor(max_workers=len(by_check)) as pool:
-        found = list(pool.map(lambda name: check_one(root, name, by_check[name]), by_check))
+        found = list(pool.map(timed, by_check))
     failures = [failure for failures in found for failure in failures]
     return failures + check_unread(root) + check_skipped(root) + check_settings(root)
 

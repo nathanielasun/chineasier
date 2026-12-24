@@ -43,7 +43,6 @@ ENTRY = re.compile(r"^### `([^`]+)` (\S.*)$")
 FIELD = re.compile(r"^- ([a-z]+):(?: (.*))?$")
 STEP_UNIT = re.compile(r"^(0[1-9])\.(\d+)([a-z]?)$")
 SCAFFOLD = ("00.a", "00.b")
-TEST_UNIT = re.compile(r"^F\.(\d+)$")
 
 SPANS = re.compile(r"^`[^`]+`(?:, `[^`]+`)*$")
 NUMBERS = re.compile(r"^\d+(?:\.\d+)*(?:, \d+(?:\.\d+)*)*$")

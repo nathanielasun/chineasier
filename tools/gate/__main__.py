@@ -24,6 +24,10 @@ there names each part of the work as it begins, and one more at the end gives th
 took and the verdict in words (`progress.py`). Where it is no terminal, nothing of this is
 written, and standard output is the same either way.
 
+A run that gives a verdict writes the seconds of each part to `target/gate/times.json`, and
+`--times` prints them on standard error too (`progress.py`). What a runner of a unit's tests
+printed is kept beside them (`units.py`).
+
 `docs/orchestration/README.md` section 6 says what the gate decides and which parts it
 gains as the program is built. Today it has the checks of the documents, of the work
 list, of the role files, of the acceptance tests and of the seams, which are the commands
@@ -127,6 +131,11 @@ def gate(arguments: list[str] | None, told: progress.Progress) -> int:
         action="store_true",
         help="print the commands of the tools of each language, one to a line, and run none",
     )
+    parser.add_argument(
+        "--times",
+        action="store_true",
+        help="print the seconds of each part on standard error, as target/gate/times.json holds them",
+    )
     options = parser.parse_args(arguments)
     in_flight = {}  # type: dict[str, str]
     for pair in options.tests:
@@ -159,7 +168,8 @@ def gate(arguments: list[str] | None, told: progress.Progress) -> int:
         return 2
 
     told.part("its own trials: a fault put before each check, which the check must find")
-    problems = selftest.run()
+    times = progress.Times()
+    problems = times.take(progress.SELF_TEST, selftest.run)
     if problems:
         for problem in problems:
             print("gate: a check failed its own trial: " + problem, file=sys.stderr)
@@ -168,25 +178,26 @@ def gate(arguments: list[str] | None, told: progress.Progress) -> int:
     languages = ", ".join(dict.fromkeys(command.check for command in toolchain.commands()))
     try:
         told.part("the documents")
-        failures = documents.check(root)
+        failures = times.take("documents", documents.check, root)
         told.part("the work list")
-        failures += worklist.check(root)
+        failures += times.take(worklist.CHECK, worklist.check, root)
         told.part("the role files")
-        failures += roles.check(root)
+        failures += times.take(roles.CHECK, roles.check, root)
         told.part("the tools of each language, run at once: " + languages)
         failures += toolchain.check(root)
+        times.parts.update(toolchain.seconds)
         if options.no_data:
             failures = [line for line in failures if not isinstance(line, toolchain.Unfetched)]
         told.part("the seams: each command that a joined unit, or one in flight, builds")
-        failures += seams.check(root, in_flight)
+        failures += times.take(seams.CHECK, seams.check, root, in_flight)
         told.part("the licences of the dependencies")
-        failures += licences.check(root)
+        failures += times.take(licences.CHECK, licences.check, root)
         told.part("what is kept out of git")
-        failures += kept_out.check(root)
+        failures += times.take(kept_out.CHECK, kept_out.check, root)
         told.part("the network")
-        failures += network.check(root)
+        failures += times.take(network.CHECK, network.check, root)
         told.part("the English that may not reach the web view")
-        failures += english.check(root)
+        failures += times.take(english.CHECK, english.check, root)
         report = units.check(
             root, in_flight, frozenset(options.empty), options.slow, told.part, options.no_data
         )
@@ -198,6 +209,11 @@ def gate(arguments: list[str] | None, told: progress.Progress) -> int:
         return 2
     failures += report.failures
     told.found(len(failures))
+    times.tests = report.seconds
+    times.write(root)
+    if options.times:
+        for line in times.lines():
+            print(line, file=sys.stderr)
 
     printed = failures + (report.owed if options.owed else [])
     if options.json:
