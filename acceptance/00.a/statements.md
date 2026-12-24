@@ -142,3 +142,86 @@
     point. Standard output is the same with the flag and without it, and without the flag
     nothing more is said on standard error. Here too git sees no change.
    - test
+52. **The files of a `tool/` folder are run at once.** Where the gate runs a unit's `tool/`
+    folder that holds two files of tests or more, each file runs in a process of its own,
+    and several of them run at once. Why: the owner's decision P10. A quick gate took about
+    200 s, and about 143 of them were the tests of `00.a` under `tool/`, run one after
+    another in one process.
+    No more run at once than the bound says. The bound is the environment variable
+    `GATE_TOOL_JOBS`, a whole number of at least 1 written in digits, which the gate hands
+    on to the runner of the folder. It is a variable and no option because the gate's
+    options say what is checked and this says only how: the verdict is the same at every
+    bound. Where it is unset or empty, the bound is half the processors that
+    `os.cpu_count()` counts, rounded down, and at least 1 and at most 4. Why four at most:
+    on the machine of eight processors, with the owner at work on it, the folder's quick
+    tests took 166 s in one process, 88 s at a bound of 2, 68 to 70 s at 4 and 68 to 70 s
+    at all eight files at once, where one file alone takes nearly all of that time. Why half
+    the processors: the processes slow each other, and the machine is used for other work
+    meanwhile. `GATE_TOOL_JOBS=1` runs the files one after another, each still in a process
+    of its own, for a machine short of memory and for looking into a failure that comes only
+    in company. Any other value fails each `tool/` folder that the gate runs, whatever it
+    holds, on a line that gives the variable's name and, in backticks, its value, and no
+    test of the folder is run. The bound is one rule for the quick part and the slow part:
+    a test under `tool/` works in a tree or a temporary folder that it made, so a slow test
+    asks for nothing that a quick one does not.
+    What the gate concludes from a folder stays what it was. Two tests of one name are one
+    test and take the worse outcome, across two files as within one. A file that cannot be
+    loaded, and a class whose set-up fails, are told as before, and the statements that are
+    left out are left out in every file. The runner's time is one figure for the folder. A
+    folder with one file of tests behaves as it did.
+    The file that keeps what the runner printed (statement 50) holds what every process
+    printed, on standard output and on standard error, whole. The parts stand in the order
+    of the files' paths from the folder, each under a line of its own that names its file,
+    as `--- file: test_tree.py ---`, and no line of one process stands in another's part. A
+    folder with one file has no such line.
+    A file's process that ends without saying what became of its tests, by a signal or by
+    an end that runs nothing more, fails the folder. The gate's line holds the file's name
+    in backticks and the words `ended without saying what became of its tests`, each such
+    file is named, and what the other files' processes said of their tests is still read.
+    The gate runs nothing again: a test that fails only in company fails.
+   - test
+53. **With `--unit UNIT` the gate runs that unit's tests and those that wait for it.** The
+    option is for the phases of one unit: its tests, build, review, proof and repair. Why:
+    the owner's decision P10. A unit's agents waited at each run for the tests of every
+    joined unit.
+    Everything that is not a run of tests is as without the option: the gate's trial of
+    itself, every check, and for every folder under `acceptance/` the rules that need no
+    run, which are the list of statements, its coverage by tests, the keeping of the tests,
+    the results made by hand and the stored results of slow tests.
+    Of the tests it runs those of `UNIT`, and those of another unit's statements that wait
+    for `UNIT`, wherever every other unit that such a statement waits for is joined. For
+    choosing these, `UNIT` counts as joined, whether or not `acceptance/joined.tsv` has it.
+    Why: at the join such a test is run for the first time, and where it fails the join is
+    undone, so it is run where the unit's builder can see it. With `--empty UNIT` the tests
+    that wait for `UNIT` are not run, and are owed as without the option: before the unit
+    has code they could only fail.
+    The option may be given with `--tests`. A `UNIT` that has no folder under `acceptance/`
+    is told as `--tests` tells it. A run without the option runs what it ran before.
+   - test
+54. **What a run of one unit did not run is said.** Why: the verdict of such a run is of one
+    unit, and nobody may take it for the whole's. It is said in three places and nowhere
+    else. A unit's tests that are not run pass or fail no statement, no file of what a
+    runner printed, no result and no time is written for them, and standard output stays
+    empty where all that was run holds.
+    First, a run with `--unit` that gives a verdict, status 0 or 1, writes one line on
+    standard error, at a terminal or not:
+    ``gate: a run of the unit `06.6` alone: other units with tests not run: 3; the whole is tried at the join``.
+    The number counts the other units of which a test was not run that a run without the
+    option would have run on this tree. So a unit whose tests would all be owed there, or
+    are all run here, is not counted, and the number may be 0. A run that gives no verdict
+    writes no such line.
+    Second, under `--owed` each unit so counted has one owed line, in the JSON form too: the
+    check `owed`, the path `acceptance/<unit>/statements.md`, the line 0, and the message
+    ``the tests of `00.b` were not run: this run is of `06.6` alone``.
+    Third, `target/gate/times.json` holds one field more, `"unit"`, the name of the unit
+    that the run was of, as `{"unit": "06.6", ...}`. Without the option there is no such
+    field.
+   - test
+55. **`--unit` is refused with `--slow`.** The gate gives no verdict: status 2, nothing on
+    standard output, and one line on standard error,
+    `gate: no verdict is given: --unit is not taken with --slow: the slow part is of the whole tree, and its results name the commit`.
+    It is said before anything of the tree is looked at, and nothing is tried, run or
+    written. Why: the slow part is of the whole tree, and its results name the commit. The
+    option takes one unit: given twice it is a command that the gate does not understand,
+    refused as any such command is, with status 2 and the usage, and nothing is run.
+   - test
