@@ -352,6 +352,28 @@ class AtOnce(Runs):
         for file in ("`test_a.py`", "`test_c.py`"):
             self.assertIn(file, text, f"{lines}")
 
+    def test_s052_nothing_is_run_again(self) -> None:
+        def first_time(then: str) -> str:
+            """A test that does `then` where it has not been run before in this run of the gate."""
+            body = marked("pids", "a") + 'before = left.parent / "once"\n'
+            body += "if not before.exists():\n    before.write_text('')\n"
+            return body + "".join(f"    {line}\n" for line in then.splitlines())
+
+        for name, then in {"it fails once": 'self.fail("zz-once")', "it dies once": KILLED}.items():
+            with self.subTest(name):
+                made = self.made(
+                    {
+                        "tool/test_a.py": a_tool_test(first_time(then), "test_s001_a"),
+                        "tool/test_b.py": a_tool_test(marked("pids", "b"), "test_s002_b"),
+                    },
+                    2,
+                )
+                status, lines = self.gate_at(made, None)
+                self.assertEqual((1, {1}), (status, self.failed(lines)), f"it was tried again: {lines}")
+                self.assert_apart(made[0], 2)
+                if then == KILLED:
+                    self.assert_dead(lines, "test_a.py")
+
     def assert_dead(self, lines: list[dict], file: str) -> None:
         """A line names the file as that of a process that ended without saying."""
         told = [line["message"] for line in lines if f"`{file}`" in line["message"] and ENDED in line["message"]]

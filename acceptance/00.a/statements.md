@@ -190,7 +190,8 @@
     of those that are running when it ends and those that have not yet started too. The
     dead process has its part in the kept file as any other has, and a line that it left
     unfinished is ended before the next part's line.
-    The gate runs nothing again: a test that fails only in company fails.
+    The gate runs nothing again, neither a test, a file nor the folder: a test that fails
+    only in company fails, and so does one that would pass at a second try.
    - test
 53. **With `--unit UNIT` the gate runs that unit's tests and those that wait for it.** The
     option is for the phases of one unit: its tests, build, review, proof and repair. Why:
