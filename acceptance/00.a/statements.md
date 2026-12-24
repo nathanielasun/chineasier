@@ -103,8 +103,9 @@
     `.git/info/exclude` or in an ignore file that the user's git configuration names
     (`core.excludesFile`, by default `~/.config/git/ignore`), does not count: it is no rule
     of the repository, and the gate's verdict is the same on every machine and in every
-    clone. Nor does the case of letters count: a name that differs from a rule only in the
-    case of its letters is named by it, whatever the clone's `core.ignorecase` says.
+    clone. Nor does the case of the letters a to z count: a name that differs from a rule
+    only in the case of those letters is named by it, whatever the clone's `core.ignorecase`
+    says.
     `kept_out.check(root)` gives one failure to each such file: its path is the file's, from
     the top of the tree, its line is 0, and its message says that git is told to ignore the
     file. A file under `data/` keeps the one line that the check of `data/` gives it, and
