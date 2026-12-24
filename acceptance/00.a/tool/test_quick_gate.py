@@ -827,6 +827,24 @@ class Refused(OneUnit):
         done = self.alone(made, "--slow", "--unit", "F.9", patches=self.marker(made) + missing)
         self.assertEqual((2, "", REFUSED + "\n"), (done.returncode, done.stdout, done.stderr), said(done))
 
+    def test_s055_unit_with_empty_of_another_unit_gives_no_verdict_and_runs_nothing(self) -> None:
+        made = self.three()
+        # A changed file, and dependencies that are not installed: neither is looked at.
+        write(made[0], "docs/orchestration/changed.txt", "not committed\n")
+        patches = self.marker(made) + "toolchain.ready = lambda root: 'zz-not-installed'\n"
+        line = (
+            "gate: no verdict is given: --unit F.9 is not taken with --empty F.8: "
+            "the tests of F.8 itself would not be run\n"
+        )
+        for arguments in (
+            ("--unit", "F.9", "--empty", "F.8"),
+            ("--empty", "F.9", "--empty", "F.8", "--unit", "F.9", "--json", "--owed"),
+        ):
+            with self.subTest(arguments=arguments):
+                done = self.alone(made, *arguments, patches=patches)
+                self.assertEqual((2, "", line), (done.returncode, done.stdout, done.stderr), said(done))
+                self.assert_nothing_ran(made)
+
     def test_s055_unit_given_twice_is_a_command_that_is_not_understood(self) -> None:
         made = self.three()
         for second in ("F.8", "F.9"):

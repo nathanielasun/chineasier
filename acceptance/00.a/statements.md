@@ -245,7 +245,12 @@
     standard output, and one line on standard error,
     `gate: no verdict is given: --unit is not taken with --slow: the slow part is of the whole tree, and its results name the commit`.
     It is said before anything of the tree is looked at, and nothing is tried, run or
-    written. Why: the slow part is of the whole tree, and its results name the commit. The
+    written. Why: the slow part is of the whole tree, and its results name the commit.
+    `--unit A` with `--empty B`, where A and B are two units, is refused in the same way,
+    also where `--empty A` is given beside it, with the line
+    `gate: no verdict is given: --unit 06.6 is not taken with --empty 00.b: the tests of 00.b itself would not be run`,
+    in which the two names are those given. Why: B's own tests would not be run, so a trial
+    of them against empty code would try nothing and pass. The
     option takes one unit: given twice it is a command that the gate does not understand,
     refused as any such command is, with status 2 and the usage, and nothing is run.
    - test
