@@ -30,9 +30,10 @@ AT_ONCE = "GATE_TOOL_JOBS"
 TIMES = "target/gate/times.json"
 
 # How long a made-up test waits for the others where they are to come, and where it is to
-# give up. Only the second is ever waited out by a gate that does what it should.
+# give up. Only the second is ever waited out by a gate that does what it should, so it is
+# short: it bounds how far apart two files may start and still be found running together.
 COMES = 20.0
-ALONE = 3.0
+ALONE = 1.0
 
 
 def default_bound() -> int:
