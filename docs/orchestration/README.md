@@ -43,8 +43,8 @@ during the build".
 built, reviewed and joined to the rest. A unit is named by its file and step: `02.14` is
 step 14 of file 02. A step is cut into parts, lettered from `a`, where its file divides it
 between two stages: file 06 divides its step 11, which gives `06.11a` and `06.11b`. A step
-that proves too large for one builder to hold is cut in the same way, and the pilot shows
-how large that is (section 13). A part is a unit.
+that proves too large for one builder to hold is cut in the same way. The pilot did not show
+how large that is: its largest unit, `06.6`, was held by one builder (section 12). A part is a unit.
 
 Nine pieces of work have no build step behind them: the seven feasibility tests, the
 scaffold of stage 0, and the shared names of file 00 written as code. Each has an entry in
@@ -117,8 +117,8 @@ lead has none, since it is the session itself.
 The efforts of the reviewer and of the routine builder follow the maker's advice: high for
 Mythos 5.2, above which the gains are uneven, and medium for Sonnet 5.5 on coding work
 with tools. For Opus 5.5 the maker advises starting at medium and raising the effort where
-a gain is measured. The owner has set xhigh for a hard unit, and the pilot measures what
-that costs (section 13). Sonnet 5.5 and Opus 5.5 held the builders' and the test writer's
+a gain is measured. The owner has set xhigh for a hard unit, and section 12 has what
+that cost in the pilot. Sonnet 5.5 and Opus 5.5 held the builders' and the test writer's
 roles until Sonnet 5.6 and Opus 5.6 came, on 21 December 2026. The new models took those
 roles at the same efforts, by the owner's decision and not by any advice read for them.
 On 22 December 2026 the owner held Opus 5.6 back from every role, for faults of alignment
@@ -136,14 +136,15 @@ agent starts another.
 
 A unit passes through eight **phases**. The table names the role that does the work of
 each, and the condition that ends it. Where the condition is a run of the gate or of the
-tests, the gate runner makes that run.
+tests, the lead makes that run itself when it starts a unit's agents by hand: it starts the
+command in the background and reads the exit status and the lines printed. Inside a script, which cannot run a command (section 5), the gate runner makes it.
 
 | Phase | Who | What happens | It passes when |
 |---|---|---|---|
 | Brief | Lead | The brief is written from the unit's entry, with the rows of "Settled during the build" whose place is among the sections it reads. What the entry gives as open the lead settles in the brief, or lists there as a fact for a scout to find. For a hard unit the lead adds a plan: the approach, the order of work and the traps. The decision is then the lead's, and the carrying out is the builder's. | The lead has checked every section and command it names |
 | Look-ups | Scouts | Only where the brief lists a fact that is not yet known. | Each fact comes with its source |
 | Tests | Test writer | First the unit's interface: the signatures of its commands, taken from section 3 of the owning file, with empty bodies. Then the list of the step's acceptance statements, numbered in order, and one test for each, named by its number. A statement that no test can try is listed as "by hand", with the reason and with the file that its result is written to, which is in the unit's harness folder. | The tests compile against the empty interface. Each fails there, or is marked as one that empty code passes, as a statement that something never happens does. |
-| Build | Builder | The code behind the interface, in the unit's own folders, in small commits of one reason each. For a statement that the unit's list of statements gives as "by hand", the builder writes its harness. The builder may run the gate as often as it likes. | The gate passes when the gate runner runs it. The builder's word is not taken for it. |
+| Build | Builder | The code behind the interface, in the unit's own folders, in small commits of one reason each. For a statement that the unit's list of statements gives as "by hand", the builder writes its harness. The builder may run the gate as often as it likes. | The gate passes when the lead or the gate runner runs it. The builder's word is not taken for it. |
 | Review | Reviewer | The reviewer first reads the step, notes what it expects of each statement, and checks that the list has every one. Then it reads the tests against the text, and then the code: the failure cases that section 6 of the owning file lists, the seams, the standing rules (section 9), and anything simpler that would do. | It reports findings, each with the sentence of the text it rests on |
 | Proof | Test writer | A finding about the code becomes a test that fails on the code as it stands. A finding about the text quotes the two sentences that cannot both hold, or the one that leaves the case open, and goes the way of section 7. A finding that no test can try, such as a simpler way to the same end, is the lead's to take or leave. A finding that could be tried and is not proved is dropped. | Every finding is proved, decided by the lead, or dropped |
 | Repair | Builder | The new tests are made to pass. The reviewer then reads the repair's own diff, once. | The gate passes. After two rounds without that, the unit goes to the lead (section 7). |
@@ -187,6 +188,27 @@ unit's interface, and that unit's test writer finds it there.
 can then be built on it. It is **done** when it is joined and nothing of its own is owed.
 A stage's pull request lists what is still owed.
 
+**A working copy has the fetched files.** What `pipeline fetch` brings is in no commit, so
+a working copy cut for a unit has none of it. The lead copies `data/` into each working
+copy when it cuts it, the stage's own included. The gate fails a test that skipped for
+want of a fetched file, and can be told with `--no-data` that a tree has nothing fetched
+(`acceptance/README.md`, "A test that needs a fetched file"). No agent gives that option
+to a unit's gate, and the lead gives it to no join: under it a test that needs a file is
+owed and not run, and a unit would be joined untried.
+
+**How a unit is joined.** In the stage's working copy the lead merges the unit's branch,
+which is named `unit/` and the unit's name, without committing, adds the unit's line to `acceptance/joined.tsv` (`acceptance/README.md`
+gives its form), commits the two together, and only then runs the gate. The line holds the tree of the
+unit's folder of tests as the unit's branch has it. The gate holds a
+joined unit's tests to what the last commit holds, so a run made before the commit fails on
+that one line whatever the code is like. If the gate fails on the merged whole, the lead
+removes the join's commit from the stage's branch, which is not the same as reverting it,
+and merges the stage's branch into the unit's, so that the
+builder has the merged tree in the unit's own working copy for the round of repair
+(section 8). A change made to the
+stage's branch while a unit is being built, such as a dependency or a row of the text,
+reaches the unit's working copy by a merge of the stage's branch into the unit's.
+
 **A failure after the join.** The gate can fail for a unit that is already joined: when a
 later unit is joined, when the slow part is run, or when the sweep at the end of a stage
 finds a fault (section 5). The failing test is then the proof. The lead says which unit
@@ -209,6 +231,16 @@ could check. A test settles a finding in a way that a second reader's agreement 
 **Why the repair is reviewed.** Corrections bring faults of their own, at a falling rate.
 On the last branch of the architecture, 59 commits left 20 faults, the 17 that corrected
 them left 5, and the 5 that corrected those left none.
+
+**What a repair is asked to do.** The lead's instruction for a repair is the smallest
+change that closes the finding. Where the lead answers a finding with a rule of its own
+that reaches further than the finding did, the reviewer reads that rule before a builder
+builds it. In the pilot both routine units took a second round of repair, and in both the
+second round took back what the lead's first instruction had asked for beyond the finding:
+that no failure of the log, at any moment, should stop the service or lose an answer,
+where the finding was that the service ended when it next wrote to its log after the log's
+reader had gone; and the
+removal of every leftover file, where one temporary name had been left behind.
 
 ## 5. A workflow is put together for each unit
 
@@ -261,7 +293,9 @@ say, and no reader's opinion stands in for it.
   them.
 - **The seams**: every command that a joined unit builds, by the work list, exists in the
   code under the name, and with the arguments, that section 3 of its file gives it. A
-  script reads both.
+  script reads both. It holds a unit that is not joined yet to the same, from the
+  moment the gate is given that unit's tests, so that a builder sees a wrong name before
+  the join.
 - **The standing rules** (section 9), as far as a script can check them: the program as it
   runs calls nothing on the network; no English for an everyday word passes the boundary
   that file 01 section 3.3 sets; every dependency's licence is on the list of those
@@ -284,8 +318,8 @@ machine's failure, and is not counted as a round of repair.
 
 The gate is begun before the first unit, with the checks of the documents, of the work
 list and of the role files. It gains each language's tools with the scaffold, and each
-unit's tests with the unit. A check that this section names and that the gate does not
-do yet is reported as owed, by its name, until it is built.
+unit's tests with the unit. It does every check that this section names. A check added
+to this section is built in the change that adds it.
 
 ## 7. When a unit is stuck, and when the text is at fault
 
@@ -325,12 +359,18 @@ joined: it goes back to a builder with the merged tree, as a round of repair (se
 
 How many run at once is set by the machine more than by the runner. Each working copy
 compiles the Rust core for itself, and an M1 with 16 GB will not do that six times over.
-The pilot measures it. The starting width is two.
+The pilot did not measure it. Its three units were built one after another, beside one other
+session of the owner's that compiled and ran a harness on the same machine, and the gate's
+quick part took about two minutes in a working copy already compiled: between 104 and 137
+seconds in the lead's runs. The starting width stays
+two until a stage with units that do not depend on one another tries more.
 
 **Files that belong to no unit.** The workspace's manifests and lock files and the
 migrations of the two databases are shared by every unit. A builder that needs a change
 there makes it in its own working copy, in a commit that holds nothing else, and names
-that commit in what it returns. Its gate can then pass. At the join the lead takes the
+that commit in what it returns. Its gate can then pass. A new dependency is the exception: the builder returns the need
+for it, and the lead reads the dependency and adds it (`AGENTS.md`, "A dependency that
+sends"). At the join the lead takes the
 commit, or makes the change another way where two units ask for different things, and
 makes the lock files again from the manifests. The code of file 00's names is shared too.
 Unit `00.b` writes it, and once that unit is joined only the lead changes it: a builder
@@ -416,15 +456,86 @@ Sonnet 5.5 did. A subscription meters use in its own way, and in the same order.
 | Sonnet 5.6 | 2.00 | 10.00 | Builder of a routine unit, and test writer |
 | Haiku 5.5 | 0.10 | 0.50 | Scout and gate runner |
 
-What a unit will cost is not known, and no figure is given here for it. Four things keep
-it down: a brief that points at sections; tests written first, so that a fault is found by
-the gate and not by a second review; look-ups by the cheapest model; and a limit of two
-rounds of repair. The pilot's first job is to put a number on a unit, by role.
+Four things keep a unit's cost down: a brief that points at sections; tests written first,
+so that what a test can find is found by the gate; look-ups by the cheapest model; and a
+limit of two rounds of repair.
 
-The builder of a hard unit costs twice as much for each token as the builder of a routine
-one, and at xhigh effort it is likely to spend more of them. So the number of hard units
-decides much of the bill, and one of the pilot's three units is a hard one, so that this
-is measured.
+**What the pilot measured.** The pilot was run on 22 December 2026, in under three hours
+by the clock, on units `06.11a`, `01.1` and `06.6`, with the two checks of the gate that
+stage 1 needed first. The figures below are summed from the record that Claude Code keeps
+of every request an agent made. An agent sends what it has read so far again with each
+request, and the maker keeps that part ready, so that it is read back at a lower price:
+that is a **cached read**, and nine tokens in ten of the pilot were of that kind. The cost
+is worked out at the list prices above, with a cached read at a tenth of the price of
+reading. The first keeping of a text costs one and a quarter times that price where it is
+kept for five minutes, as the agents' was, and twice that price where it is kept for an
+hour, as the lead's was. That is the maker's usual rule, and it is not in the table above,
+so the dollars are an estimate. A subscription is not billed this way, and the figures say
+where the work went more than what was paid.
+
+| Work | Class | Rounds of repair | Tokens, millions | Of them written | Test writer | Builder | Reviewer | Others | All, in dollars |
+|---|---|---|---|---|---|---|---|---|---|
+| `06.11a`, the service | routine | 2 | 8.9 | 0.18 | 1.32 | 1.73 | 11.12 | 0.00 | 14.17 |
+| `01.1`, lock and fetch | routine | 2 | 7.6 | 0.20 | 1.84 | 1.19 | 7.36 | 0.05 | 10.44 |
+| `06.6`, pitch | hard | 0 | 11.9 | 0.28 | 1.56 | 5.97 | 6.36 | 0.04 | 13.93 |
+| The gate's checks of the seams and of English | | 1 | 13.0 | 0.14 | 0.42 | 10.09 | | 0.85 | 11.36 |
+| For the pilot as a whole | | | 4.4 | 0.07 | | | | 2.64 | 2.64 |
+| All the agents, up to the first check of this section | | | 45.8 | 0.87 | 5.14 | 18.98 | 24.84 | 3.58 | 52.54 |
+| The lead's own session, to the same moment | | | 46.0 | 0.30 | | | | | 62.12 |
+
+The columns from the test writer's to the last are dollars. "Others" are the scouts, the
+gate runner, two agents that were asked which model a short name stands for, and the
+agents that read a text and reported on it without a role of section 3: a check of the two
+gate checks, a check of two briefs before they were used, and a check of this section
+against the pilot's records. The row for the pilot as a whole holds those last two and
+the look-ups that served no one unit. The gate's two checks were built by one agent on
+Opus 5.6, which is counted as their builder.
+
+What the figures show is this.
+
+- **A unit cost between 10 and 14 dollars of agents' work**, and between 7.6 and 11.9
+  million tokens. The hard unit, which took no round of repair, cost as much as the dearer
+  of the two routine ones, which took two.
+- **The reviewer is the largest cost of every unit**, and nearly half of all the agents'
+  cost. Five of its seven reads found faults that the gate had passed, twelve findings
+  about the code in all, and the two reads that found nothing were the last of their
+  units.
+- **The lead cost more than all its agents together.** Each of its 200 requests read again
+  what the session then held, about 230,000 tokens on average, so the length of a session
+  is a cost of its own.
+- **A long run by one agent costs in the same way.** The gate's two checks were built by
+  one agent in 48 requests, over a first task and its repair, and cost as much as a unit.
+- **A round of repair cost between 1.4 and 6.0 dollars**, where a unit's first tests, build
+  and review cost 4.5 dollars for `06.11a` and 5.3 for `01.1`. The two rounds together cost
+  about as much as that first pass for `01.1` and about twice as much for `06.11a`, and
+  most of each round was the reviewer's read.
+- **The builder of a hard unit**, at xhigh effort, cost between three and five times what a
+  routine builder with two repairs did: 5.97 dollars against 1.73 and 1.19. It stopped
+  once before it wrote code, as its brief told it to do if the model's runtime reached for
+  the network, on finding that the runtime sent telemetry.
+- **Look-ups cost almost nothing**: twelve scouts, a tenth of a dollar in all.
+- **The briefs of `01.1` and `06.6` were read by a second model before any agent started
+  from them**, for 0.83 dollars. It returned ten findings and the briefs were written
+  again. The pilot cannot say what that saved: `01.1` still took two rounds of repair.
+- **The gate runner lost the exit status in its one run**, through a name that the shell
+  keeps for itself. Its role file now gives the line to use, and section 4 gives the run
+  to the lead where agents are started by hand.
+- **A working copy passed from one agent to the next as commits on the unit's branch.**
+  An agent that was taken up again for a repair kept what it had read and needed no new
+  brief. One agent's run grew so long that Claude Code cut what it held down to a summary:
+  the builder of the gate's two checks, during its repair. No unit's builder came to
+  that, and the builder of the largest unit, `06.6`, ended with about 250,000 tokens in
+  view.
+- **The owner was asked nothing while the pilot ran.** What the pilot left for the owner
+  goes into the stage's pull request.
+
+The message that Claude Code shows when an agent ends gives one number of tokens. That
+number is the size of the agent's last request, and not the sum of its requests. The lead
+took it for the sum while the pilot ran. Over all the pilot's agents the sums are ten
+times the numbers shown.
+
+The pilot's agents were started by hand, one unit at a time, so it did not try the scripts
+of section 5.
 
 Haiku 5.5's price holds for a request of up to 100,000 tokens and is five times that
 beyond, which is one more reason to ask a scout one small question at a time.
@@ -454,6 +565,10 @@ beyond, which is one more reason to ask a scout one small question at a time.
    and how long the owner's part took. It also shows what an outline cannot: how a working
    copy passes from one agent to the next, and whether the lightest model runs the gate
    reliably. This outline is corrected from what the pilot shows before the rest is begun.
+   Section 12 has what the pilot measured. What it changed is in sections 2, 4 and 8, in
+   two rules of `AGENTS.md` (a dependency that sends, and no crash report), in
+   `acceptance/README.md`, in the work list's opening, and in the role files of the gate
+   runner and of the two builders.
 6. Stages 1 to 9 in the README's order.
 
 Stage 0 and each later stage have a branch of their own, to which the lead joins the

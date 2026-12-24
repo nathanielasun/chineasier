@@ -11,8 +11,9 @@ here. Two things about how the lines are written:
   arguments. A hook has the word after its name: the `domains` hook of file 09 is
   `domains hook`.
 
-Some steps are large, as step 14 of file 02 is. None is cut for its size before the pilot
-has shown how much one builder holds.
+Some steps are large, as step 14 of file 02 is. None is cut for its size yet: the pilot's
+largest unit was held by one builder, which did not come to the end of what it could hold
+(the outline's section 12).
 
 `python3 tools/gate` compares every line below with what it points at, and
 `tools/gate/README.md` says what it holds the list to.
@@ -292,7 +293,7 @@ has shown how much one builder holds.
 - builds: `judge`
 - writes: `speech/`
 - needs: `06.6`
-- waits: `06.5`, `06.14`
+- waits: `06.5`, `06.9`, `06.14`
 - class: routine
 
 ### `06.11a` The service

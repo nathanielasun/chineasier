@@ -8,9 +8,29 @@ what the test writer committed, and the tests pass.
 
 What is owed fails nothing, and is returned apart from the failures: a test that waits
 for a unit not yet joined, a slow test with no result, a slow test whose result was made on
-another tree than the one that stands, and a check by hand with no result. A slow test's
-result names the commit it was made on, and says nothing of a tree that differs from that
-commit outside `RESULTS`, where the results are committed after it.
+another tree than the one that stands, a check by hand with no result, and a test that
+skipped itself for a fetched file which is not there. A slow test's result names the commit it
+was made on, and says nothing of a tree that differs from that commit outside `RESULTS`, where
+the results are committed after it.
+
+A test under `pipeline/` or `speech/` that needs a file under `data/` looks for it first, and
+where it is not there skips itself with the reason `needs data: ` and the file's path from
+the top of the tree: letters and digits of ASCII, `.`, `_`, `-` and `/`, beginning `data/`,
+with no part `..`, and nothing after it but white space, which pytest leaves out of its report.
+Such a skip fails, so that a tree where a file was not fetched does not pass in silence. Only
+where the gate is told with `--no-data` that the tree has nothing fetched, and it finds nothing
+at the path when it looks itself, is the test owed: it counts neither as passed nor as failed,
+its statement is owed unless one of its tests failed, and the slow part writes no result for
+it. Where something is at the path, the test failed, with the option or without it.
+
+Every other skip is a failure: one with a reason of another form, a skip of a whole module as
+it is collected (`allow_module_level`), and any skip under `tool/`, `rust/` or `web/`. A mark
+over a test or over a module (`pytestmark`) is judged test by test, by its reason. A test that
+pytest reports as an expected failure is no skip: under `acceptance/` it fails, with `--no-data`
+or without, and among a package's own tests it is left to pass. In the trial of an empty
+interface, a test of pytest that skipped never counts as one that failed on empty code: it did
+not run, and that fails the trial unless the test is owed. The tests of a package's own are read
+by `toolchain.py`.
 """
 
 from __future__ import annotations
@@ -110,9 +130,17 @@ class Report:
     owed: list[Failure] = field(default_factory=list)
 
 
-# What ran a folder's tests gives back: each test's name with whether it passed, and an
-# error where the tests could not be run at all.
-Outcome = tuple[dict[str, bool], str | None]
+@dataclass(frozen=True)
+class Skipped:
+    """A test of pytest of which no case failed and at least one skipped."""
+
+    paths: frozenset[str]  # The files that its cases skipped themselves for.
+    other: bool = False  # Whether a case skipped with a reason of another form.
+
+
+# What ran a folder's tests gives back: each test's name with whether it passed, or that it
+# skipped, and an error where the tests could not be run at all.
+Outcome = tuple[dict[str, bool | Skipped], str | None]
 Runner = Callable[[Path, str, str, list[int]], Outcome]
 # What is given a line naming each part of the work as it begins: in the gate, `Progress.part`
 # of `progress.py`, which writes it where standard error is a terminal.
@@ -450,15 +478,25 @@ def read_cargo(printed: str, status: int, last: str) -> Outcome:
 
 
 def read_junit(text: str) -> Outcome:
-    found: dict[str, bool] = {}
+    """What became of each test, by pytest's report. The cases of a parametrised test are one
+    test: it failed where one of them did, and otherwise skipped where one of them did."""
+    found: dict[str, bool | Skipped] = {}
     try:
         cases = list(ElementTree.fromstring(text).iter("testcase"))
     except ElementTree.ParseError:
         return {}, "the report that pytest left could not be read"
     for case in cases:
         name = (case.get("name") or "").split("[", 1)[0]
-        passed = not any(child.tag in ("failure", "error", "skipped") for child in case)
-        found[name] = found.get(name, True) and passed
+        marks = sum(child.tag in ("failure", "error", "skipped") for child in case)
+        reason = toolchain.skip_reason(case)
+        before = found.get(name, True)
+        if reason is not None and marks == 1:
+            if before is not False:
+                was = before if isinstance(before, Skipped) else Skipped(frozenset())
+                path = toolchain.data_needed(reason)
+                found[name] = Skipped(was.paths | ({path} if path else set()), was.other or path is None)
+        else:
+            found[name] = False if marks else before
     return found, None
 
 
@@ -623,6 +661,7 @@ def check_unit(
     slow: bool,
     run: Runner,
     tell: Teller = untold,
+    no_data: bool = False,
 ) -> Report:
     """Holds one unit's folder to `acceptance/README.md`, and runs its tests. Each folder of
     tests is told as it is run, by the unit's name and the runner's, with its slow tests
@@ -697,6 +736,8 @@ def check_unit(
 
     by_number = {statement.number: statement for statement in statements}
     passed: dict[int, bool] = {}
+    failed: set[int] = set()  # The statements with a test that failed.
+    needed: dict[int, set[str]] = {}  # For each statement, the files that are not there.
     for runner in RUNNERS:
         mine = [test for test in tests if test.runner == runner and test.number in by_number]
         mine = [test for test in mine if test.number not in left_out]
@@ -713,6 +754,7 @@ def check_unit(
             for test in mine:
                 assert test.number is not None
                 passed[test.number] = False
+                failed.add(test.number)
             continue
         # A runner that ran the tests and still says that something failed, by its status or
         # its error, fails the folder, unless a test of a statement failed and says why: a doc
@@ -723,6 +765,7 @@ def check_unit(
             for test in mine:
                 assert test.number is not None
                 passed[test.number] = False
+                failed.add(test.number)
         seen: set[str] = set()
         for test in mine:
             assert test.number is not None
@@ -733,9 +776,33 @@ def check_unit(
             if test.name not in outcomes:
                 fail(statement, f"`{test.name}` was not run")
                 passed[test.number] = False
+                failed.add(test.number)
                 continue
             good = outcomes[test.name]
+            if isinstance(good, Skipped):
+                # The gate looks for each file itself, and trusts nothing the test says beyond
+                # its path.
+                there = sorted(path for path in good.paths if toolchain.is_there(root, path))
+                if no_data and not good.other and not there:
+                    needed.setdefault(test.number, set()).update(good.paths)
+                    continue
+                if there or not good.other:
+                    told = toolchain.skip_told(there, sorted(good.paths))
+                else:
+                    told = "skipped"
+                if empty:
+                    message = f"`{test.name}` did not run, so it has not failed on empty code: it {told}"
+                elif there or not good.other:
+                    message = f"`{test.name}` {told}"
+                else:
+                    message = f"`{test.name}` fails"
+                fail(statement, message)
+                passed[test.number] = False
+                failed.add(test.number)
+                continue
             passed[test.number] = passed.get(test.number, True) and good
+            if not good:
+                failed.add(test.number)
             if empty:
                 if good and not statement.empty:
                     fail(statement, f"`{test.name}` passes before the unit has code, and is not marked as passing on empty code")
@@ -744,10 +811,16 @@ def check_unit(
             elif not good and not (slow and statement.slow):
                 fail(statement, f"`{test.name}` fails")
 
+    for number, paths in sorted(needed.items()):
+        if number not in failed:
+            names = ", ".join(f"`{path}`" for path in sorted(paths))
+            owe(by_number[number], f"it needs what has not been fetched: {names}")
+
     if slow and not empty:
         head = git(root, "rev-parse", "HEAD")[1]
         for statement in statements:
-            if statement.slow and statement.number in passed:
+            owed_for_data = statement.number in needed and statement.number not in failed
+            if statement.slow and statement.number in passed and not owed_for_data:
                 where = root / slow_result(unit, statement)
                 where.parent.mkdir(parents=True, exist_ok=True)
                 result = {
@@ -775,13 +848,15 @@ def check_units(
     slow: bool = False,
     run: Runner = run_tests,
     tell: Teller = untold,
+    no_data: bool = False,
 ) -> Report:
     """Holds every unit's folder under `acceptance/` to its rules.
 
     `titles` gives each unit of the work list its entry's title, and `steps` the text of
     its build step where it has one. `tests` names, for a unit in flight, the commit that
     holds its tests, and `empty` the units whose tests are tried before they have code.
-    `tell` is told each folder of tests as it is run.
+    `tell` is told each folder of tests as it is run. `no_data` says that the tree has nothing
+    fetched.
     """
     report = Report()
     tests = tests or {}
@@ -817,6 +892,7 @@ def check_units(
             slow,
             run,
             tell,
+            no_data,
         )
         report.failures += one.failures
         report.owed += one.owed
@@ -829,6 +905,7 @@ def check(
     empty: frozenset[str] = frozenset(),
     slow: bool = False,
     tell: Teller = untold,
+    no_data: bool = False,
 ) -> Report:
     """Runs the checks of the acceptance tests on the repository at `root`, and tells
     `tell` each folder of tests as it is run."""
@@ -838,7 +915,7 @@ def check(
         return Report()  # The checks of the work list say that it is missing.
     entries, _ = worklist.parse(Document(path.name, worklist.WORK_LIST, path.read_text()))
     titles = {entry.name: entry.title for entry in entries}
-    return check_units(root, titles, steps_of(list(titles), architecture), tests, empty, slow, tell=tell)
+    return check_units(root, titles, steps_of(list(titles), architecture), tests, empty, slow, tell=tell, no_data=no_data)
 
 
 def steps_of(names: list[str], architecture: Mapping[str, Document]) -> dict[str, str | None]:

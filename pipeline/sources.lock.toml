@@ -1,0 +1,123 @@
+# What `uv run pipeline fetch` downloads and holds to its checksum (docs/architecture/01-knowledge-graph.md
+# section 2.1). A new entry is written without `sha256` and `retrieved_on`; `fetch` reports the two
+# lines to write into it.
+
+[[source]]
+id = "mmah-dict"
+name = "Make Me a Hanzi dictionary.txt"
+version = "2018-10-16"
+url = "https://raw.githubusercontent.com/skishore/makemeahanzi/618dbab8a8ddefb958763c8b4afbaa741a4460de/dictionary.txt"
+file = "dictionary.txt"
+sha256 = "744bb05d5b0742e9ee35c37791f94d56a173349b3367569e7ca11e510364d203"
+licence = "LGPL-3.0-or-later"
+retrieved_on = "2026-12-22"
+
+[[source]]
+id = "mmah-graphics"
+name = "Make Me a Hanzi graphics.txt"
+version = "2018-10-16"
+url = "https://raw.githubusercontent.com/skishore/makemeahanzi/618dbab8a8ddefb958763c8b4afbaa741a4460de/graphics.txt"
+file = "graphics.txt"
+sha256 = "a28c478b5178e98f67f510b2d52fde08a69dc664654ef43498253b9b764d46ee"
+licence = "Arphic Public License"
+retrieved_on = "2026-12-22"
+
+[[source]]
+id = "animcjk"
+name = "animCJK graphicsZhHans.txt"
+version = "2026-11-23"
+url = "https://raw.githubusercontent.com/parsimonhi/animCJK/d6eab332a1a6f564af1c9d34f64fabd46c0f8297/graphicsZhHans.txt"
+file = "graphicsZhHans.txt"
+sha256 = "bb8fb4e896b3148fd90d459febb8e86b0973925667e96de0d914b47989853656"
+licence = "Arphic Public License"
+retrieved_on = "2026-12-22"
+
+[[source]]
+id = "unihan"
+name = "Unihan 18.0"
+version = "18.0.0"
+url = "https://www.unicode.org/Public/18.0.0/ucd/Unihan.zip"
+file = "Unihan.zip"
+sha256 = "4c93ea9c1f636451729a840978f1667a53886af37ba854fdcce109721c63d43e"
+licence = "Unicode License V3"
+retrieved_on = "2026-12-22"
+
+[[source]]
+id = "ucd"
+name = "Unicode Character Database, EquivalentUnifiedIdeograph.txt"
+version = "18.0.0"
+url = "https://www.unicode.org/Public/18.0.0/ucd/EquivalentUnifiedIdeograph.txt"
+file = "EquivalentUnifiedIdeograph.txt"
+sha256 = "c86c80f6a0d1d47c9a5aadfbf1c26f1a732d662d9ccb0ed2d397919ecc47bf72"
+licence = "Unicode License V3"
+retrieved_on = "2026-12-22"
+
+[[source]]
+id = "cedict"
+name = "CC-CEDICT"
+version = "2026-12-22"
+url = "https://www.mdbg.net/chinese/export/cedict/cedict_1_0_ts_utf-8_mdbg.txt.gz"
+file = "cedict_1_0_ts_utf-8_mdbg.txt.gz"
+sha256 = "cabe2c2c4272c339fa4235968017d428532429236aec26071226b064940a3ed7"
+licence = "CC BY-SA 4.0"
+retrieved_on = "2026-12-22"
+
+[[source]]
+id = "hsk"
+name = "2025 syllabus lists, from the ofou/hsk mirror"
+version = "2026-11-01"
+url = "https://codeload.github.com/ofou/hsk/tar.gz/14d4612ed99766f1385bd49730aabf8a96dc145f"
+file = "hsk-14d4612.tar.gz"
+sha256 = "d1e9d9f9976b3e1a0c86948bc63a1a6bb36a789d9f22b26ee60cf69d49304e7a"
+licence = "None stated for the official lists; the mirror's MIT covers its packaging"
+retrieved_on = "2026-12-22"
+
+[[source]]
+id = "wordfreq"
+name = "wordfreq 3.1.1 data"
+version = "3.1.1"
+url = "https://files.pythonhosted.org/packages/4c/cd/9581ff0ea2c581012d0caae4bba024f3ff6b46e030a55ddec1ce545e2caf/wordfreq-3.1.1.tar.gz"
+file = "wordfreq-3.1.1.tar.gz"
+sha256 = "7943098975f25c2a70e1151ee5a62083b14a5f86f6cc5703cc9526f716ceb408"
+licence = "CC BY-SA 4.0"
+retrieved_on = "2026-12-22"
+
+[[source]]
+id = "subtlex"
+name = "SUBTLEX-CH character frequencies"
+version = "2026-12-22"
+url = "https://www.ugent.be/pp/experimentele-psychologie/en/research/documents/subtlexch/subtlexchchr.zip"
+file = "subtlexchchr.zip"
+sha256 = "ac5f26c497bf3975bec52895cef039cdb72b667dc3c95f05e4ee35ca8cb97a1f"
+licence = "No formal licence; free for research"
+retrieved_on = "2026-12-22"
+
+[[source]]
+id = "chise"
+name = "CHISE IDS, from the cjkvi-ids mirror"
+version = "2019-02-06"
+url = "https://raw.githubusercontent.com/cjkvi/cjkvi-ids/86b4d16159f0079437870408f0ca186e529015db/ids.txt"
+file = "ids.txt"
+sha256 = "bfc70a8c09f9f5616ebf0543bd6681e67314e9f7ae2307e5ae8c6f15bdc5c6a6"
+licence = "GPL-2.0-or-later"
+retrieved_on = "2026-12-22"
+
+[[source]]
+id = "cnchar"
+name = "cnchar stroke-order dictionary"
+version = "2026-08-02"
+url = "https://codeload.github.com/theajack/cnchar/tar.gz/b8397db3e08e88ebbf8acf92b5cbab1a7e4c1550"
+file = "cnchar-b8397db.tar.gz"
+sha256 = "5b801605428d47feec8c7ec5c60cf80278523cb2c9ae1cf5122013d01e3a304a"
+licence = "MIT"
+retrieved_on = "2026-12-22"
+
+[[model]]
+id = "swift-f0"
+name = "SwiftF0 pitch model"
+version = "9495fd3"
+url = "https://raw.githubusercontent.com/lars76/swift-f0/9495fd31a532c28aa799fb24b93df77dd8bd7d31/swift_f0/model.onnx"
+file = "swift_f0.onnx"
+sha256 = "6385e8c2ebc3872e82c9ff5946228de44cd3be77a750ea53698b7dbfe94b0a22"
+licence = "MIT"
+retrieved_on = "2026-12-22"
