@@ -162,8 +162,13 @@
     in company. Any other value fails each `tool/` folder that the gate runs, whatever it
     holds, on a line that gives the variable's name and, in backticks, its value, and no
     test of the folder is run. The bound is one rule for the quick part and the slow part:
-    a test under `tool/` works in a tree or a temporary folder that it made, so a slow test
-    asks for nothing that a quick one does not.
+    no test under `tool/` holds a port, a lock of its own or a fixed path in the temporary
+    directory, and each slow test of statements 24 to 27 and 40 works in a copy of the
+    tree. The slow part costs more at once than one after another: the file of statements
+    24 to 27 and that of statement 40 each set up a copy of their own, where one process
+    set up one for both. Some tests of both parts build and set up in the working copy
+    itself, so two of them can be at work there together. A failure that comes of that is
+    a fault of those tests, and fails like any other.
     What the gate concludes from a folder stays what it was. Two tests of one name are one
     test and take the worse outcome, across two files as within one. A file that cannot be
     loaded, and a class whose set-up fails, are told as before, and the statements that are
