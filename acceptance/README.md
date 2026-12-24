@@ -114,10 +114,15 @@ make. A unit's gate and a join are never run with it (the outline's section 4), 
 that needs a file is always run before its unit is joined. A skip for any other cause
 fails with the option as without it.
 
-**Owed.** Four things are reported as owed and fail nothing: a test that waits for a unit
+**The gate of one unit.** In the phases of one unit the gate is run with `--unit 02.14`,
+which runs, of the tests, those of `02.14` and those of other units that wait for it
+(statement 53 of `00.a`). A join is run without the option, so every test is run there.
+
+**Owed.** Five things are reported as owed and fail nothing: a test that waits for a unit
 which is not joined yet, a slow test whose result is not there, a check by hand whose
-result is not there, and, only under `--no-data`, a test that skipped for a fetched file
-which is not there. Once the unit is joined the test is run like any other, and once a
+result is not there, only under `--no-data`, a test that skipped for a fetched file which
+is not there, and, only under `--unit`, each other unit's tests that the run did not run
+(statement 54 of `00.a`). Once the unit is joined the test is run like any other, and once a
 result is there the gate reads its verdict. A slow test's result counts only for the tree
 it was made on. The test is owed again where anything outside `tools/gate/results/`
 differs between the commit that the result names and the tree as it stands, or where the
