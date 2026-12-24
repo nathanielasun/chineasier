@@ -17,7 +17,8 @@ What is owed fails nothing and is printed only when `--owed` asks for it, after 
 failures, as lines whose check is `owed`: the tests of the units that are owed.
 
 With `--unit UNIT` the gate runs, of the acceptance tests, those of that unit and those that
-wait for it, and everything else as without it (`units.py`).
+wait for it, and everything else as without it, and says on standard error how many other
+units' tests it did not run (`units.py`).
 
 A test that skips itself for a fetched file fails, unless `--no-data` says that the tree has
 nothing fetched and the file is not there (`units.py`).
@@ -222,10 +223,17 @@ def gate(arguments: list[str] | None, told: progress.Progress) -> int:
     failures += report.failures
     told.found(len(failures))
     times.tests = report.seconds
+    times.unit = alone
     times.write(root)
     if options.times:
         for line in times.lines():
             print(line, file=sys.stderr)
+    if alone is not None:
+        print(
+            "gate: a run of the unit `%s` alone: other units with tests not run: %d; the whole is tried at the join"
+            % (alone, len(report.unrun)),
+            file=sys.stderr,
+        )
 
     printed = failures + (report.owed if options.owed else [])
     if options.json:

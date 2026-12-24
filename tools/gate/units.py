@@ -8,8 +8,9 @@ what the test writer committed, and the tests pass.
 
 What is owed fails nothing, and is returned apart from the failures: a test that waits
 for a unit not yet joined, a slow test with no result, a slow test whose result was made on
-another tree than the one that stands, a check by hand with no result, and a test that
-skipped itself for a fetched file which is not there. A slow test's result names the commit it
+another tree than the one that stands, a check by hand with no result, a test that skipped
+itself for a fetched file which is not there, and in a run of one unit (`--unit`) each other
+unit of which a test that the whole gate runs was not run. A slow test's result names the commit it
 was made on, and says nothing of a tree that differs from that commit outside `RESULTS`, where
 the results are committed after it.
 
@@ -131,11 +132,13 @@ class Test:
 
 @dataclass
 class Report:
-    """What does not hold, and what is owed, and the seconds that each unit's each runner took."""
+    """What does not hold, and what is owed, and the seconds that each unit's each runner took.
+    `unrun` holds, in a run of one unit, each other unit with a test that was not run."""
 
     failures: list[Failure] = field(default_factory=list)
     owed: list[Failure] = field(default_factory=list)
     seconds: dict[str, dict[str, float]] = field(default_factory=dict)
+    unrun: list[str] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -728,7 +731,8 @@ def check_unit(
     tests is told as it is run, by the unit's name and the runner's, with its slow tests
     named as such where they are among those run. Where the run is of the unit `alone`, and
     this is another, only its tests that wait for `alone` are run, unless `alone_empty`
-    says that `alone` has no code yet, and then none (statement 53 of `00.a`)."""
+    says that `alone` has no code yet, and then none, and each other unit of which a test
+    that the whole gate runs was not run is owed (statements 53 and 54 of `00.a`)."""
     report = Report()
     path = f"{ACCEPTANCE}/{unit}/{LIST}"
     file = root / path
@@ -809,6 +813,7 @@ def check_unit(
     if alone is not None and unit != alone:
         # Of another unit, a run of one unit runs the tests that wait for it where every other
         # unit they wait for is joined: for choosing them it counts as joined, and for nothing else.
+        whole = {test.number for test in tests if test.number in by_number and test.number not in left_out}
         chosen = {
             statement.number
             for statement in statements
@@ -817,6 +822,10 @@ def check_unit(
             and not (statement.by_hand or statement.slow or alone_empty)
         }
         left_out = [statement.number for statement in statements if statement.number not in chosen]
+        if whole - chosen:
+            report.unrun.append(unit)
+            message = f"the tests of `{unit}` were not run: this run is of `{alone}` alone"
+            report.owed.insert(0, Failure(OWED, path, 0, message))
     passed: dict[int, bool] = {}
     failed: set[int] = set()  # The statements with a test that failed.
     needed: dict[int, set[str]] = {}  # For each statement, the files that are not there.
@@ -1004,6 +1013,7 @@ def check_units(
         report.failures += one.failures
         report.owed += one.owed
         report.seconds.update(one.seconds)
+        report.unrun += one.unrun
     return report
 
 
