@@ -3,6 +3,6 @@
 #
 # The packages are laid out flat in node_modules/, each in a folder of its own and not as a
 # link into pnpm's store, so that git can say of any path under node_modules/ that the
-# harness's .gitignore keeps it out (acceptance/F.6/statements.md, statement 8): git
+# harness's .gitignore keeps it out (harness/F.6/statements.md, statement 8): git
 # answers nothing for a path that passes through a link.
 nodeLinker: hoisted

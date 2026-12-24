@@ -1,5 +1,9 @@
 # `F.1` The trackpad
 
+The tests of these statements were taken out of the tree when the test was finished (the
+outline, `docs/orchestration/README.md`, section 4). They stand at commit `53c0ef2`
+under `acceptance/F.1/tool/`.
+
 1. **The private framework reports a steady, usable pressure while a finger moves lightly.**
    - by hand: the owner has to hold the trackpad and draw thirty strokes at each of three forces. Result: `harness/F.1/s001.json`
 2. **A value for `force_full` is found from the owner's own firm strokes.**
