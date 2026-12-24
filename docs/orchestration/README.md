@@ -299,7 +299,9 @@ say, and no reader's opinion stands in for it.
 - **The standing rules** (section 9), as far as a script can check them: the program as it
   runs calls nothing on the network; no English for an everyday word passes the boundary
   that file 01 section 3.3 sets; every dependency's licence is on the list of those
-  allowed; nothing that file 01 keeps out of git is in it.
+  allowed; nothing that file 01 keeps out of git is in it, nor anything else that a
+  `.gitignore` of the repository tells git to ignore, such as a session's log beside a
+  harness.
 - **The documents**: the scripted checks that the README lists under "How the architecture
   files will be checked", and the checks of the work list: that each section, command,
   folder and unit an entry names is there. A role file is held to section 3: its model and

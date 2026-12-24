@@ -1,4 +1,4 @@
-"""What the gate says at a terminal while it works.
+"""What the gate says at a terminal while it works, and how long each part of it took.
 
 Where its standard error is a terminal, the gate writes a line there as each part of its
 work begins, naming the part, and one more when it ends, with the time it took and its
@@ -8,16 +8,34 @@ terminal sees nothing until the end and may take the gate for stuck.
 Nothing of this goes to standard output, and where standard error is no terminal nothing
 of it is written at all. So what a script, an agent or `--json` reads, on either stream,
 is byte for byte what it would be without this file.
+
+`keep` writes a file under `FOLDER`, where the gate leaves what it writes for whoever reads a
+run: what each runner of a unit's tests printed (`units.py`), and the times below.
+
+`Times` holds the seconds of each part of a run: the gate's own trials, each check, and
+each folder of a unit's tests. A run that gives a verdict writes them to
+`target/gate/times.json`, and with `--times` prints them on standard error as well, a line
+to each, at a terminal or not. Standard output is the same with the option and without it.
 """
 
 from __future__ import annotations
 
+import json
 import time
 from collections.abc import Callable
-from typing import TextIO
+from pathlib import Path
+from typing import TextIO, TypeVar
 
 # Each line begins as the gate's other lines on standard error do.
 PREFIX = "gate: "
+# The folder, from the top of the tree, where the gate leaves what it writes for whoever reads
+# a run. A file of the folder's own tells git to ignore all of it, that file too, so that a run
+# is no change in git's eyes, also in a tree whose `.gitignore` does not name `target/`.
+FOLDER = "target/gate"
+TIMES = "times.json"
+SELF_TEST = "self-test"
+
+Returned = TypeVar("Returned")
 
 
 class Progress:
@@ -58,6 +76,53 @@ class Progress:
         if self.on and self.stream is not None:
             self.stream.write(PREFIX + text + "\n")
             self.stream.flush()
+
+
+def keep(root: Path, name: str, text: str) -> None:
+    """Writes `text` to the file `name` under `FOLDER` of the tree at `root`, in place of what
+    was there, with the file that tells git to ignore the folder."""
+    folder = root / FOLDER
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / ".gitignore").write_text("*\n")
+    (folder / name).write_text(text, encoding="utf-8", errors="replace")
+
+
+class Times:
+    """The seconds of each part of one run of the gate, to a thousandth.
+
+    `take` runs a part and keeps its seconds by its name: `SELF_TEST`, or that of a check.
+    `tests` holds, for each unit that had a folder of tests run, the seconds of each runner.
+    """
+
+    def __init__(self, clock: Callable[[], float] = time.monotonic) -> None:
+        self.clock = clock
+        self.parts: dict[str, float] = {}
+        self.tests: dict[str, dict[str, float]] = {}
+
+    def take(self, name: str, run: Callable[..., Returned], *arguments: object) -> Returned:
+        """Runs `run` with `arguments`, keeps the seconds it took by `name`, and returns what
+        it returned."""
+        started = self.clock()
+        returned = run(*arguments)
+        self.parts[name] = round(self.clock() - started, 3)
+        return returned
+
+    def as_json(self) -> dict[str, object]:
+        """What `times.json` holds: `self-test`, `checks` by their names, and `tests`."""
+        checks = {name: seconds for name, seconds in self.parts.items() if name != SELF_TEST}
+        return {SELF_TEST: self.parts.get(SELF_TEST, 0.0), "checks": checks, "tests": self.tests}
+
+    def lines(self) -> list[str]:
+        """A line for each time, as `--times` prints it: the self-test, each check, then each
+        runner of each unit, as `gate: time: 00.b rust: 41.2`, in seconds to a tenth."""
+        named = [(SELF_TEST, self.parts.get(SELF_TEST, 0.0))]
+        named += [(name, seconds) for name, seconds in self.parts.items() if name != SELF_TEST]
+        named += [(f"{unit} {runner}", s) for unit, runners in self.tests.items() for runner, s in runners.items()]
+        return [f"{PREFIX}time: {name}: {seconds:.1f}" for name, seconds in named]
+
+    def write(self, root: Path) -> None:
+        """Writes `times.json` under `FOLDER`, in place of an earlier run's."""
+        keep(root, TIMES, json.dumps(self.as_json(), indent=2) + "\n")
 
 
 def at_terminal(stream: TextIO | None) -> bool:

@@ -1,0 +1,8 @@
+# A session with a harness writes its log, and the trace of a hand in it, under `data/`.
+# These rules keep such a file out of git when one lands anywhere under `harness/` instead:
+# no trace of anyone's handwriting goes into git, and a session's log is no result. A file
+# they name that git tracks all the same fails the gate, which reads the rules without regard
+# to the case of the letters a to z.
+*.log
+*.jsonl
+*.ndjson

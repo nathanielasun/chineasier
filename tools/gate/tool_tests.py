@@ -5,6 +5,8 @@
 The numbers are those of statements whose tests are left out. The last line printed
 begins with `MARK` and holds, as JSON, each test's name with `pass`, `fail` or `skip`,
 and an error where the folder's files could not be loaded. `units.py` reads that line.
+Before it comes the traceback of each test that failed, which `units.py` keeps with the
+rest of what was printed.
 A test is named by its method, so two classes of one folder that give a method the same
 name count as one test: it fails if either does, and is skipped if either is. A method
 that is a generator fails, since calling it would run none of its body, and so does a
@@ -59,14 +61,30 @@ class Outcomes(unittest.TestResult):
         self._set(test, "skip")
 
     def addExpectedFailure(self, test: unittest.TestCase, err: object) -> None:
+        super().addExpectedFailure(test, err)  # type: ignore[arg-type]
         self._set(test, "fail")
 
     def addUnexpectedSuccess(self, test: unittest.TestCase) -> None:
+        super().addUnexpectedSuccess(test)
         self._set(test, "fail")
 
     def addSubTest(self, test: unittest.TestCase, subtest: unittest.TestCase, err: object) -> None:
+        super().addSubTest(test, subtest, err)  # type: ignore[arg-type]
         if err is not None:
             self._set(test, "fail")
+
+    def print_errors(self) -> None:
+        """Prints the traceback of each test that failed, as unittest's own runner does, so
+        that the message of a failure is among what the gate keeps of the run."""
+        unexpected = [(test, "it is marked as an expected failure, and passed\n") for test in self.unexpectedSuccesses]
+        for word, listed in (
+            ("FAIL", self.failures),
+            ("ERROR", self.errors),
+            ("EXPECTED FAILURE", self.expectedFailures),
+            ("UNEXPECTED SUCCESS", unexpected),
+        ):
+            for test, traceback in listed:
+                print(f"\n{'=' * 70}\n{word}: {test}\n{'-' * 70}\n{traceback}")
 
 
 def flat(suite: unittest.TestSuite) -> list[unittest.TestCase]:
@@ -107,6 +125,7 @@ def main(arguments: list[str]) -> int:
     broken = [str(error) for error in loader.errors] + outcomes.broken
     error = broken[0].strip().splitlines()[-1] if broken else None
     sys.stdout.flush()
+    outcomes.print_errors()
     # A test, or a process it started, may have left a line unfinished.
     print("\n" + MARK + json.dumps({"tests": outcomes.found, "error": error}))
     return 0
