@@ -142,7 +142,8 @@ class AtOnce(Runs):
         status, lines = self.gate_at(made, "1")
         self.assertEqual((1, {1, 2}), (status, self.failed(lines)), f"two files ran together: {lines}")
         self.assert_apart(made[0], 2)
-        status, lines = self.gate_at(made, "2")
+        # A run that must pass has a tree of its own, whose tests wait as long as `COMES`.
+        status, lines = self.gate_at(self.made(meeting(2, 2, COMES), 2), "2")
         self.assertEqual((0, []), (status, lines), "with the bound at two they do not run together")
 
     def test_s052_the_bound_is_how_many_files_run_together_and_no_more(self) -> None:
@@ -151,7 +152,8 @@ class AtOnce(Runs):
         three = self.made(meeting(3, 3, ALONE), 3)
         status, lines = self.gate_at(three, "2")
         self.assertEqual((1, {1, 2, 3}), (status, self.failed(lines)), f"more than two files ran together: {lines}")
-        self.assertEqual((0, []), self.gate_at(three, "3"), "with the bound at three the three do not run together")
+        together = self.made(meeting(3, 3, COMES), 3)
+        self.assertEqual((0, []), self.gate_at(together, "3"), "with the bound at three the three do not run together")
 
     def test_s052_without_the_variable_the_bound_is_half_the_processors_and_at_most_four(self) -> None:
         # `PYTHON_CPU_COUNT`, which Python has had since 3.13, sets what `os.cpu_count()`
