@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -28,6 +29,7 @@ import network
 import progress
 import roles
 import seams
+import tool_tests
 import toolchain
 import units
 import worklist
@@ -458,6 +460,7 @@ def tried(
     run: units.Runner = units.run_tests,
     told: bool = False,
     no_data: bool = False,
+    alone: str | None = None,
 ) -> list[Failure]:
     """Runs the checks of the acceptance tests on a small repository made for the trial.
 
@@ -474,6 +477,7 @@ def tried(
     `results`, `{head}` stands for the commit that is the head as it is written. `run`
     stands in for what runs a folder's tests. What is owed comes back after the failures,
     and after both, where `told` asks for them, the lines that the run gave its teller.
+    `alone` is the unit that a run of one unit is of, as `--unit` gives it.
     """
     with tempfile.TemporaryDirectory() as folder:
         root = Path(folder)
@@ -530,6 +534,7 @@ def tried(
             run,
             lines.append,
             no_data,
+            alone,
         )
         found = report.failures + report.owed
         if told:
@@ -658,6 +663,52 @@ def kept_of(passes: bool) -> list[Failure]:
         return [Failure("trial", "", 0, line) for line in kept.read_text().splitlines() if line.startswith("AssertionError")]
 
 
+def killed(name: str) -> str:
+    """A file of tests for a `tool/` folder whose one test leaves a line unfinished, then kills
+    its own process, by the signal that leaves no crash report."""
+    return (
+        "import os\nimport signal\nimport unittest\n\n\nclass Killed(unittest.TestCase):\n"
+        f"    def {name}(self):\n        os.write(1, b'unfinished')\n        os.kill(os.getpid(), signal.SIGKILL)\n"
+    )
+
+
+def meets(name: str, mine: str, other: str, wait: float) -> str:
+    """A file of tests for a `tool/` folder whose one test leaves the mark `mine` beside the
+    folder and passes only where the mark `other` comes within `wait` seconds. One that gives
+    up takes its own mark away."""
+    return (
+        "import time\nimport unittest\nfrom pathlib import Path\n\n\nclass Met(unittest.TestCase):\n"
+        f"    def {name}(self):\n"
+        "        marks = Path(__file__).resolve().parents[1] / 'marks'\n"
+        "        marks.mkdir(exist_ok=True)\n"
+        f"        (marks / '{mine}').write_text('')\n"
+        f"        deadline = time.monotonic() + {wait}\n"
+        f"        while not (marks / '{other}').exists():\n"
+        "            if time.monotonic() > deadline:\n"
+        f"                (marks / '{mine}').unlink()\n"
+        "                self.fail('alone')\n"
+        "            time.sleep(0.02)\n"
+    )
+
+
+def driven(files: dict[str, str], jobs: str) -> list[Failure]:
+    """What `tool_tests.py` says of a `tool/` folder of these files, with `GATE_TOOL_JOBS` as
+    `jobs`: a failure for each test that did not pass, one for the error, and one for each
+    line of what it printed that names a file."""
+    with tempfile.TemporaryDirectory() as scratch:
+        folder = Path(scratch) / "tool"
+        folder.mkdir()
+        for name, text in files.items():
+            (folder / name).write_text(text)
+        environment = {**toolchain.offline_environment(), tool_tests.JOBS: jobs}
+        words = [sys.executable, str(Path(tool_tests.__file__).resolve()), str(folder)]
+        done = subprocess.run(words, cwd=scratch, env=environment, capture_output=True, text=True, errors="replace", check=False)
+        outcomes, error = units.read_tool(done.stdout, "it printed nothing")
+        found = [Failure("trial", name, 0, "did not pass") for name, good in sorted(outcomes.items()) if not good]
+        found += [Failure("trial", "", 0, str(error))] if error is not None else []
+        return found + [Failure("trial", "", 0, line) for line in done.stdout.splitlines() if line.startswith("--- file: ")]
+
+
 # A report of vitest's in which one test failed and one file of tests could not be run.
 VITEST_FAILED = json.dumps(
     {
@@ -758,6 +809,13 @@ def timed() -> list[Failure]:
     times.tests = {"00.b": {"rust": 41.2}}
     held = [Failure("trial", "", 0, f"holds {json.dumps(times.as_json())}")]
     return held + [Failure("trial", "", 0, f"wrote {line!r}") for line in times.lines()]
+
+
+def alone_timed() -> dict[str, object]:
+    """What `times.json` holds of a run of the unit `06.6` alone in which nothing was timed."""
+    times = progress.Times()
+    times.unit = "06.6"
+    return times.as_json()
 
 
 # ---------------------------------------------------------------------------------------
@@ -3313,6 +3371,56 @@ CASES = [
         ("owed: statement 2: its test waits for `03.9`", "the tests under `tool/` failed, and no test of a statement there says why: ModuleNotFoundError"),
     ),
     Case(
+        "tool tests: two files of a folder are run at once, as the bound lets them",
+        lambda: driven({"test_a.py": meets("test_s001_a", "a", "b", 20.0), "test_b.py": meets("test_s002_b", "b", "a", 20.0)}, "2"),
+        ("--- file: test_a.py ---", "--- file: test_b.py ---"),
+    ),
+    Case(
+        "tool tests: with the bound at one, no two files are run at once",
+        lambda: driven({"test_a.py": meets("test_s001_a", "a", "b", 0.5), "test_b.py": meets("test_s002_b", "b", "a", 0.5)}, "1"),
+        ("test_s001_a:0: trial: did not pass", "test_s002_b:0: trial: did not pass", "--- file: test_a.py ---", "--- file: test_b.py ---"),
+    ),
+    Case(
+        "tool tests: a bound that is no whole number written in digits alone",
+        lambda: driven({"test_a.py": tool_test(("test_s001_a", True))}, "+2"),
+        ("the environment variable `GATE_TOOL_JOBS` is `+2`",),
+    ),
+    Case(
+        "tool tests: a bound of nought",
+        lambda: driven({"test_a.py": tool_test(("test_s001_a", True))}, "0"),
+        ("the environment variable `GATE_TOOL_JOBS` is `0`",),
+    ),
+    Case(
+        "tool tests: a file whose process is killed after it left a line unfinished, beside one whose test fails",
+        lambda: driven({"test_a.py": killed("test_s001_a"), "test_b.py": tool_test(("test_s002_b", False))}, "2"),
+        (
+            "test_s002_b:0: trial: did not pass",
+            "the process of `test_a.py` ended without saying what became of its tests, by the signal SIGKILL",
+            "--- file: test_a.py ---",
+            "--- file: test_b.py ---",
+        ),
+    ),
+    Case(
+        "tests: a file of a `tool/` folder whose process is killed, beside a file whose test fails",
+        lambda: tried(
+            {
+                "02.14/statements.md": TWO + "   - test\n",
+                "02.14/tool/test_replay.py": tool_test(("test_s001_same_state", False)),
+                "02.14/tool/test_scorers.py": killed("test_s002_scorers"),
+            }
+        ),
+        (
+            "statement 1: `test_s001_same_state` fails",
+            "statement 2: `test_s002_scorers` was not run",
+            "the tests under `tool/` failed: the process of `test_scorers.py` ended without saying what became of its tests",
+        ),
+    ),
+    Case(
+        "tests: a folder of one file whose process is killed",
+        lambda: tried({"02.14/tool/test_replay.py": killed("test_s001_same_state")}),
+        ("the tests under `tool/` could not be run: the process of `test_replay.py` ended without saying",),
+    ),
+    Case(
         "tests: the step that a unit's opening words are looked for in",
         lambda: tried(step=stepped("## 8. Build steps\n\n14. **Replay.** A record\n   replayed twice gives one state.\n15. **Next.** More.\n")),
     ),
@@ -3415,6 +3523,57 @@ CASES = [
         "tests: the gate is given a unit that has no folder",
         lambda: tried(given={"07.1": "later"}),
         ("the gate was given `07.1`, which has no folder",),
+    ),
+    Case(
+        "tests: a run of one unit runs, of another unit, the tests that wait for it, and owes that unit a line for the rest",
+        lambda: tried(
+            {
+                "02.14/statements.md": TWO + "   - test, waits for `03.9`\n",
+                "02.14/tool/test_replay.py": tool_test(("test_s001_same_state", False), ("test_s002_scorers", False)),
+                **OTHER_UNIT,
+            },
+            alone="03.9",
+        ),
+        ("statement 2: `test_s002_scorers` fails", "owed: the tests of `02.14` were not run: this run is of `03.9` alone"),
+    ),
+    Case(
+        "tests: a run of one unit not yet joined counts it as joined to choose the tests that wait for it, and for nothing else",
+        lambda: tried(
+            {
+                "02.14/statements.md": TWO + "   - test, waits for `03.9`\n",
+                "02.14/tool/test_replay.py": tool_test(("test_s001_same_state", False), ("test_s002_scorers", False)),
+                **OTHER_UNIT,
+            },
+            joined=None,
+            given={"03.9": "later"},
+            alone="03.9",
+        ),
+        (
+            "statement 2: `test_s002_scorers` fails",
+            "owed: statement 2: its test waits for `03.9`, which is not joined",
+            "owed: the tests of `02.14` were not run",
+            "the unit is not joined, and the gate was not given its tests' commit",
+        ),
+    ),
+    Case(
+        "tests: a run of one unit before it has code runs none of the tests that wait for it",
+        lambda: tried(
+            {
+                "03.9/statements.md": "# `03.9` Scoring\n\n1. **A stroke is scored** once.\n   - test, waits for `02.14`\n",
+                "03.9/tool/test_scoring.py": tool_test(("test_s001_scored", False)),
+            },
+            empty=True,
+            alone="02.14",
+        ),
+        (
+            "statement 1: `test_s001_same_state` passes before the unit has code",
+            "owed: the tests of `03.9` were not run: this run is of `02.14` alone",
+        ),
+    ),
+    Case(
+        "tests: a run of one unit that has no folder",
+        lambda: tried(alone="07.1"),
+        ("the gate was given `07.1`, which has no folder", "owed: the tests of `02.14` were not run: this run is of `07.1` alone"),
     ),
     Case(
         "tests: a unit's folder with no list of statements",
@@ -4828,6 +4987,11 @@ CASES = [
         ),
     ),
     Case(
+        "times: the file names the unit that a run of one unit was of",
+        lambda: [Failure("trial", "", 0, f"holds {json.dumps(alone_timed())}")],
+        ('holds {"unit": "06.6", "self-test": 0.0, "checks": {}, "tests": {}}',),
+    ),
+    Case(
         "terminal: each folder of tests is told with its unit's name as it is run",
         lambda: tried(OTHER_UNIT, told=True),
         ("told 'the acceptance tests of 02.14 under tool/'", "told 'the acceptance tests of 03.9 under tool/'"),
@@ -4858,9 +5022,16 @@ def run() -> list[str]:
     """Runs every case and returns a line for each that did not hold."""
     problems: list[str] = []
     # Many trials start a process or two, so they are run several at a time. Each works in
-    # a folder of its own, and what is reported keeps the order of the cases.
-    with ThreadPoolExecutor(max_workers=8) as pool:
-        returned = list(pool.map(lambda case: case.run(), CASES))
+    # a folder of its own, and what is reported keeps the order of the cases. They run the
+    # files of a `tool/` folder at the bound that a trial sets, whatever bound the gate was
+    # given, which reaches the folders of the tree only.
+    given = os.environ.pop(tool_tests.JOBS, None)
+    try:
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            returned = list(pool.map(lambda case: case.run(), CASES))
+    finally:
+        if given is not None:
+            os.environ[tool_tests.JOBS] = given
     for case, found in zip(CASES, returned, strict=True):
         messages = [str(failure) for failure in found]
         unmatched = list(messages)

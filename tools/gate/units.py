@@ -8,8 +8,9 @@ what the test writer committed, and the tests pass.
 
 What is owed fails nothing, and is returned apart from the failures: a test that waits
 for a unit not yet joined, a slow test with no result, a slow test whose result was made on
-another tree than the one that stands, a check by hand with no result, and a test that
-skipped itself for a fetched file which is not there. A slow test's result names the commit it
+another tree than the one that stands, a check by hand with no result, a test that skipped
+itself for a fetched file which is not there, and in a run of one unit (`--unit`) each other
+unit of which a test that the whole gate runs was not run. A slow test's result names the commit it
 was made on, and says nothing of a tree that differs from that commit outside `RESULTS`, where
 the results are committed after it.
 
@@ -131,11 +132,13 @@ class Test:
 
 @dataclass
 class Report:
-    """What does not hold, and what is owed, and the seconds that each unit's each runner took."""
+    """What does not hold, and what is owed, and the seconds that each unit's each runner took.
+    `unrun` holds, in a run of one unit, each other unit with a test that was not run."""
 
     failures: list[Failure] = field(default_factory=list)
     owed: list[Failure] = field(default_factory=list)
     seconds: dict[str, dict[str, float]] = field(default_factory=dict)
+    unrun: list[str] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -146,9 +149,22 @@ class Skipped:
     other: bool = False  # Whether a case skipped with a reason of another form.
 
 
+@dataclass(frozen=True)
+class Unsaid:
+    """The error of a `tool/` folder of which the process of a file, or more, ended without
+    saying what became of its tests: a sentence for each such file, which is told whatever
+    else fails in the folder, and the folder's other error, if it has one."""
+
+    ended: tuple[str, ...]
+    error: str | None = None
+
+    def __str__(self) -> str:
+        return "; ".join(self.ended + ((self.error,) if self.error is not None else ()))
+
+
 # What ran a folder's tests gives back: each test's name with whether it passed, or that it
 # skipped, and an error where the tests could not be run at all.
-Outcome = tuple[dict[str, bool | Skipped], str | None]
+Outcome = tuple[dict[str, bool | Skipped], str | Unsaid | None]
 Runner = Callable[[Path, str, str, list[int]], Outcome]
 # What is given a line naming each part of the work as it begins: in the gate, `Progress.part`
 # of `progress.py`, which writes it where standard error is a terminal.
@@ -502,7 +518,9 @@ def read_tool(printed: str, last: str) -> Outcome:
         told = json.loads(printed[at + len(tool_tests.MARK) :].splitlines()[0])
     except (ValueError, IndexError):
         return {}, "what the tests' runner printed could not be read"
-    return {name: word == "pass" for name, word in told["tests"].items()}, told["error"]
+    ended = tuple(told.get("ended") or ())
+    found = {name: word == "pass" for name, word in told["tests"].items()}
+    return found, Unsaid(ended, told["error"]) if ended else told["error"]
 
 
 # A line of what `cargo test` prints for one test: `test NAME ... ok`, or for a test marked
@@ -706,10 +724,15 @@ def check_unit(
     run: Runner,
     tell: Teller = untold,
     no_data: bool = False,
+    alone: str | None = None,
+    alone_empty: bool = False,
 ) -> Report:
     """Holds one unit's folder to `acceptance/README.md`, and runs its tests. Each folder of
     tests is told as it is run, by the unit's name and the runner's, with its slow tests
-    named as such where they are among those run."""
+    named as such where they are among those run. Where the run is of the unit `alone`, and
+    this is another, only its tests that wait for `alone` are run, unless `alone_empty`
+    says that `alone` has no code yet, and then none, and each other unit of which a test
+    that the whole gate runs was not run is owed (statements 53 and 54 of `00.a`)."""
     report = Report()
     path = f"{ACCEPTANCE}/{unit}/{LIST}"
     file = root / path
@@ -787,6 +810,22 @@ def check_unit(
                 result_of(statement, slow_result(unit, statement), "its test is slow", stored=True)
 
     by_number = {statement.number: statement for statement in statements}
+    if alone is not None and unit != alone:
+        # Of another unit, a run of one unit runs the tests that wait for it where every other
+        # unit they wait for is joined: for choosing them it counts as joined, and for nothing else.
+        whole = {test.number for test in tests if test.number in by_number and test.number not in left_out}
+        chosen = {
+            statement.number
+            for statement in statements
+            if alone in statement.waits
+            and all(other in joined for other in statement.waits if other != alone)
+            and not (statement.by_hand or statement.slow or alone_empty)
+        }
+        left_out = [statement.number for statement in statements if statement.number not in chosen]
+        if whole - chosen:
+            report.unrun.append(unit)
+            message = f"the tests of `{unit}` were not run: this run is of `{alone}` alone"
+            report.owed.insert(0, Failure(OWED, path, 0, message))
     passed: dict[int, bool] = {}
     failed: set[int] = set()  # The statements with a test that failed.
     needed: dict[int, set[str]] = {}  # For each statement, the files that are not there.
@@ -817,6 +856,15 @@ def check_unit(
                 failed.add(test.number)
             name_printed(since, [log])
             continue
+        if isinstance(error, Unsaid):
+            # A file's process that ended without saying fails the folder, whatever else fails.
+            for sentence in error.ended:
+                report.failures.append(Failure(CHECK, path, 1, f"the tests under `{runner}/` failed: {sentence}"))
+            for test in mine:
+                assert test.number is not None
+                passed[test.number] = False
+                failed.add(test.number)
+            error = error.error
         # A runner that ran the tests and still says that something failed, by its status or
         # its error, fails the folder, unless a test of a statement failed and says why: a doc
         # test may have failed, or a test whose name the gate does not find in the source.
@@ -913,6 +961,7 @@ def check_units(
     run: Runner = run_tests,
     tell: Teller = untold,
     no_data: bool = False,
+    alone: str | None = None,
 ) -> Report:
     """Holds every unit's folder under `acceptance/` to its rules.
 
@@ -920,7 +969,7 @@ def check_units(
     its build step where it has one. `tests` names, for a unit in flight, the commit that
     holds its tests, and `empty` the units whose tests are tried before they have code.
     `tell` is told each folder of tests as it is run. `no_data` says that the tree has nothing
-    fetched.
+    fetched. `alone` names the unit that a run of one unit is of, as `--unit` gives it.
     """
     report = Report()
     tests = tests or {}
@@ -939,7 +988,8 @@ def check_units(
         if unit not in found:
             message = f"`{unit}` is joined, and has no folder under `{ACCEPTANCE}/`"
             report.failures.append(Failure(CHECK, JOINED, 0, message))
-    for unit in list(tests) + sorted(empty):
+    given = list(tests) + sorted(empty)
+    for unit in given + ([alone] if alone is not None and alone not in given else []):
         if unit not in found:
             message = f"the gate was given `{unit}`, which has no folder under `{ACCEPTANCE}/`"
             report.failures.append(Failure(CHECK, f"{ACCEPTANCE}/{unit}", 0, message))
@@ -957,10 +1007,13 @@ def check_units(
             run,
             tell,
             no_data,
+            alone,
+            alone in empty,
         )
         report.failures += one.failures
         report.owed += one.owed
         report.seconds.update(one.seconds)
+        report.unrun += one.unrun
     return report
 
 
@@ -971,16 +1024,18 @@ def check(
     slow: bool = False,
     tell: Teller = untold,
     no_data: bool = False,
+    alone: str | None = None,
 ) -> Report:
     """Runs the checks of the acceptance tests on the repository at `root`, and tells
-    `tell` each folder of tests as it is run."""
+    `tell` each folder of tests as it is run. `alone` is the unit of `--unit`."""
     architecture, _ = load_architecture(root)
     path = root / worklist.WORK_LIST
     if not path.is_file():
         return Report()  # The checks of the work list say that it is missing.
     entries, _ = worklist.parse(Document(path.name, worklist.WORK_LIST, path.read_text()))
     titles = {entry.name: entry.title for entry in entries}
-    return check_units(root, titles, steps_of(list(titles), architecture), tests, empty, slow, tell=tell, no_data=no_data)
+    steps = steps_of(list(titles), architecture)
+    return check_units(root, titles, steps, tests, empty, slow, tell=tell, no_data=no_data, alone=alone)
 
 
 def steps_of(names: list[str], architecture: Mapping[str, Document]) -> dict[str, str | None]:
