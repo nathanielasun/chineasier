@@ -551,6 +551,10 @@ class OneUnit(Runs):
 # ---------------------------------------------------------------------------------------
 
 
+# The gate's modules that each have a check, the tools of each language among them.
+CHECKS = ("documents", "worklist", "roles", "toolchain", "seams", "licences", "kept_out", "network", "english")
+
+
 class Chosen(OneUnit):
     def test_s053_the_units_own_tests_and_those_that_wait_for_it_are_run_and_no_other(self) -> None:
         made = self.three()
@@ -613,14 +617,18 @@ class Chosen(OneUnit):
 
         patches = (
             "from documents import Failure\n"
-            "documents.check = lambda *a, **k: [Failure('documents', 'docs/x.md', 1, 'zz-the-check-ran')]\n"
-            f"selftest.run = lambda: open({str(folder.parent / 'tried')!r}, 'w').write('x') and []\n"
+            + "".join(
+                f"{name}.check = lambda *a, **k: [Failure('{name}', 'docs/x.md', 1, 'zz-ran-{name}')]\n"
+                for name in CHECKS
+            )
+            + f"selftest.run = lambda: open({str(folder.parent / 'tried')!r}, 'w').write('x') and []\n"
         )
         status, failures, _ = self.of_unit(made, "--unit", "F.9", patches=patches)
         text = "\n".join(failures)
         self.assertEqual(1, status)
         self.assertTrue((folder.parent / "tried").is_file(), "the gate's trial of itself was not run")
-        self.assertIn("zz-the-check-ran", text)
+        for name in CHECKS:
+            self.assertIn(f"docs/x.md: zz-ran-{name}", failures, f"the check of `{name}` was not run")
         for wanted in (
             r"harness/F\.8/s002\.json: statement 2 of `F\.8` fails, by its result",
             r"tools/gate/results/F\.8/s003\.json: statement 3 of `F\.8` fails, by its result",
@@ -628,7 +636,7 @@ class Chosen(OneUnit):
             r"acceptance/F\.7/statements\.md: the folder is not what `acceptance/joined\.tsv` holds",
         ):
             self.assertRegex(text, wanted)
-        self.assertEqual(5, len(failures), f"{failures}")
+        self.assertEqual(4 + len(CHECKS), len(failures), f"{failures}")
         self.assertEqual(OF_F9, self.ran(made))
 
     def test_s053_a_unit_with_no_folder_is_told_as_tests_tells_it(self) -> None:

@@ -203,9 +203,10 @@
     Everything that is not a run of tests is as without the option: the gate's trial of
     itself, every check, and for every folder under `acceptance/` the rules that need no
     run, which are the list of statements, its coverage by tests, the keeping of the tests,
-    the results made by hand and the stored results of slow tests.
-    Of the tests it runs those of `UNIT`, and those of another unit's statements that wait
-    for `UNIT`, wherever every other unit that such a statement waits for is joined. For
+    the results made by hand and the stored results of slow tests. The tools of each
+    language, which run the packages' own tests, are checks, and run whole.
+    Of the acceptance tests it runs those of `UNIT`, and those of another unit's
+    statements that wait for `UNIT`, wherever every other unit that such a statement waits for is joined. For
     choosing these, `UNIT` counts as joined, whether or not `acceptance/joined.tsv` has it.
     Why: at the join such a test is run for the first time, and where it fails the join is
     undone, so it is run where the unit's builder can see it. With `--empty UNIT` the tests
