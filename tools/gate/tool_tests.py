@@ -145,6 +145,7 @@ def run_folder(folder: str, left_out: list[str]) -> int:
         )
         print("\n" + MARK + json.dumps({"tests": {}, "error": error, "ended": []}))
         return 0
+    # Half the processors, at most 4: statement 52 of `00.a` gives the figures that chose it.
     bound = int(given) if given else max(1, min(4, (os.cpu_count() or 1) // 2))
     files = files_of(Path(folder))
     # Stopped by its process id, the runner stops the files' processes before it ends.
