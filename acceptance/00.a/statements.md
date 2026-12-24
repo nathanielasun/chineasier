@@ -155,9 +155,10 @@
     them, so that `+2`, ` 2` and `1_0` are none. The gate hands it on to the runner of the
     folder, and the tests see it as the gate was given it, set or not, as does a gate that
     one of them starts. It is a variable and no option because the gate's
-    options say what is checked and this says only how: the verdict is the same at every
-    bound. Where it is unset or empty, the bound is half the processors that
-    `os.cpu_count()` counts, rounded down, and at least 1 and at most 4. Why four at most:
+    options say what is checked and this says only how: what the gate concludes from what
+    became of the tests is the same at every bound. Where it is unset or empty, the bound
+    is half the processors that `os.cpu_count()` counts, rounded down, and at least 1 and
+    at most 4. Why four at most:
     on the machine of eight processors, with the owner at work on it, the folder's quick
     tests took 166 s in one process, 88 s at a bound of 2, 68 to 70 s at 4 and 68 to 70 s
     at all eight files at once, where one file alone takes nearly all of that time. Why half
@@ -172,8 +173,9 @@
     tree. The slow part costs more at once than one after another: the file of statements
     24 to 27 and that of statement 40 each set up a copy of their own, where one process
     set up one for both. Some tests of both parts build and set up in the working copy
-    itself, so two of them can be at work there together. A failure that comes of that is
-    a fault of those tests, and fails like any other.
+    itself, as those of statements 11 and 45 both build the site into `app/build`, so two
+    of them can be at work there together, and one can then fail that passes alone. That
+    is a fault of those tests, and the gate takes the failure as it takes any other.
     What the gate concludes from a folder stays what it was. Two tests of one name are one
     test and take the worse outcome, across two files as within one. A file that cannot be
     loaded, and a class whose set-up fails, are told as before, and the statements that are
