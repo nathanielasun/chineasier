@@ -19,6 +19,7 @@ import re
 import shutil
 import signal
 import sys
+import tempfile
 import threading
 import time
 import unittest
@@ -184,12 +185,18 @@ class AtOnce(Runs):
         self.assertEqual((0, []), self.gate_at(together, "3"), "with the bound at three the three do not run together")
 
     def test_s052_without_the_variable_the_bound_is_half_the_processors_and_at_most_four(self) -> None:
-        # `PYTHON_CPU_COUNT`, which Python has had since 3.13, sets what `os.cpu_count()`
-        # counts in the gate and in every process that it starts.
+        # A `sitecustomize` of the test's own, which every Python reads as it starts, sets
+        # what `os.cpu_count()` counts in the gate and in every process that it starts.
+        site = Path(tempfile.mkdtemp(prefix="chineasier-00a-site-")).resolve()
+        self.addCleanup(shutil.rmtree, site, True)
+        path = os.pathsep.join(filter(None, (str(site), os.environ.get("PYTHONPATH"))))
         for processors, bound in ((16, 4), (7, 3), (2, 1), (1, 1)):
-            with self.subTest(processors=processors), mock.patch.dict(os.environ, PYTHON_CPU_COUNT=str(processors)):
+            write(site, "sitecustomize.py", f"import os\nos.cpu_count = os.process_cpu_count = lambda: {processors}\n")
+            # No compiled file of the last count is read for this one.
+            shutil.rmtree(site / "__pycache__", ignore_errors=True)
+            with self.subTest(processors=processors), mock.patch.dict(os.environ, PYTHONPATH=path):
                 counted = run([sys.executable, "-c", "import os; print(os.cpu_count())"])
-                self.assertEqual(f"{processors}\n", counted.stdout, "this Python does not take PYTHON_CPU_COUNT")
+                self.assertEqual(f"{processors}\n", counted.stdout, "the count of processors was not set")
                 files = bound + 1
                 reached = self.made(meeting(files, bound, COMES), files)
                 self.assertEqual((0, []), self.gate_at(reached, None), f"{bound} files do not run together")
