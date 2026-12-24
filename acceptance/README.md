@@ -116,7 +116,8 @@ fails with the option as without it.
 
 **The gate of one unit.** In the phases of one unit the gate is run with `--unit 02.14`,
 which runs, of the tests, those of `02.14` and those of other units that wait for it
-(statement 53 of `00.a`). A join is run without the option, so every test is run there.
+(statement 53 of `00.a`). At a join the gate is run without the option, so no unit's tests
+are left out there.
 
 **Owed.** Five things are reported as owed and fail nothing: a test that waits for a unit
 which is not joined yet, a slow test whose result is not there, a check by hand whose
