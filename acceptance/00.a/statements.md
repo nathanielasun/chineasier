@@ -229,7 +229,8 @@
     they are owed as without the option; where it is joined, their unit is counted and told
     as statement 54 has it.
     The option may be given with `--tests`. A `UNIT` that has no folder under `acceptance/`
-    is told as `--tests` tells it. A run without the option runs what it ran before.
+    is told as `--tests` tells it. A run without the option runs what it ran before: every
+    unit's tests but those that it owes, and no line of it says that tests were not run.
    - test
 54. **What a run of one unit did not run is said.** Why: the verdict of such a run is of one
     unit, and nobody may take it for the whole's. It is said in three places and nowhere

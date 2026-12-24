@@ -710,6 +710,12 @@ class Chosen(OneUnit):
         line = "statement 2: its test waits for `F.9`, which is not joined"
         self.assertIn(("acceptance/F.7/statements.md", line), [(one["path"], one["message"]) for one in owed])
 
+    def test_s053_a_run_without_the_option_runs_what_it_ran_before(self) -> None:
+        made = self.three()
+        _, _, owed = self.of_unit(made)
+        self.assertEqual({"F.9-s001", "F.8-s001", "F.8-s002", "F.7-s001"}, self.ran(made))
+        self.assertEqual([], [line for line in owed if "were not run" in line["message"]])
+
     def test_s053_the_same_once_the_unit_is_joined(self) -> None:
         made = self.units({"F.9": F9, "F.8": F8, "F.7": F7}, ("F.8", "F.7", "F.9"))
         status, failures, _ = self.of_unit(made, "--unit", "F.9")
