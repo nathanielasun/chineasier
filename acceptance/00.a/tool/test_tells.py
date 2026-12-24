@@ -149,6 +149,9 @@ class Ignored(unittest.TestCase):
             "harness/X.9/s001.json",
             "harness/X.9/statements.md",
             "harness/X.9/app/main.js",
+            # Code that is named for a log, which a wider rule, as `log.*`, would name.
+            "harness/X.9/app/src/log.rs",
+            "harness/X.9/app/page/log.js",
             "acceptance/X.9/tool/trace.jsonl",
             "pipeline/x.jsonl",
         ):
