@@ -16,6 +16,11 @@ printed to standard output.
 What is owed fails nothing and is printed only when `--owed` asks for it, after the
 failures, as lines whose check is `owed`: the tests of the units that are owed.
 
+With `--unit UNIT` the gate runs, of the acceptance tests, those of that unit and those that
+wait for it, and everything else as without it, and says on standard error how many other
+units' tests it did not run (`units.py`). With `--slow`, or with `--empty` of another unit,
+it is refused, as no verdict.
+
 A test that skips itself for a fetched file fails, unless `--no-data` says that the tree has
 nothing fetched and the file is not there (`units.py`).
 
@@ -23,6 +28,10 @@ At a terminal the gate says what it is doing: where standard error is a terminal
 there names each part of the work as it begins, and one more at the end gives the time it
 took and the verdict in words (`progress.py`). Where it is no terminal, nothing of this is
 written, and standard output is the same either way.
+
+A run that gives a verdict writes the seconds of each part to `target/gate/times.json`, and
+`--times` prints them on standard error too (`progress.py`). What a runner of a unit's tests
+printed is kept beside them (`units.py`).
 
 `docs/orchestration/README.md` section 6 says what the gate decides and which parts it
 gains as the program is built. Today it has the checks of the documents, of the work
@@ -127,6 +136,19 @@ def gate(arguments: list[str] | None, told: progress.Progress) -> int:
         action="store_true",
         help="print the commands of the tools of each language, one to a line, and run none",
     )
+    parser.add_argument(
+        "--times",
+        action="store_true",
+        help="print the seconds of each part on standard error, as target/gate/times.json holds them",
+    )
+    parser.add_argument(
+        "--unit",
+        action="append",
+        default=[],
+        metavar="UNIT",
+        help="run, of the acceptance tests, only those of the unit and those that wait for it; "
+        "the trials and every check are run as without it",
+    )
     options = parser.parse_args(arguments)
     in_flight = {}  # type: dict[str, str]
     for pair in options.tests:
@@ -134,6 +156,24 @@ def gate(arguments: list[str] | None, told: progress.Progress) -> int:
         if not unit or not equals or not commit:
             parser.error("--tests takes UNIT=COMMIT, and was given %r" % pair)
         in_flight[unit] = commit
+    if len(options.unit) > 1:
+        parser.error("--unit takes one unit, and was given %d" % len(options.unit))
+    alone = options.unit[0] if options.unit else None
+    if alone is not None and options.slow:
+        print(
+            "gate: no verdict is given: --unit is not taken with --slow: the slow part is of the whole tree, "
+            "and its results name the commit",
+            file=sys.stderr,
+        )
+        return 2
+    others = [unit for unit in options.empty if unit != alone]
+    if alone is not None and others:
+        print(
+            "gate: no verdict is given: --unit %s is not taken with --empty %s: the tests of %s itself would "
+            "not be run" % (alone, others[0], others[0]),
+            file=sys.stderr,
+        )
+        return 2
 
     if options.checks:
         for command in toolchain.commands():
@@ -159,7 +199,8 @@ def gate(arguments: list[str] | None, told: progress.Progress) -> int:
         return 2
 
     told.part("its own trials: a fault put before each check, which the check must find")
-    problems = selftest.run()
+    times = progress.Times()
+    problems = times.take(progress.SELF_TEST, selftest.run)
     if problems:
         for problem in problems:
             print("gate: a check failed its own trial: " + problem, file=sys.stderr)
@@ -168,27 +209,28 @@ def gate(arguments: list[str] | None, told: progress.Progress) -> int:
     languages = ", ".join(dict.fromkeys(command.check for command in toolchain.commands()))
     try:
         told.part("the documents")
-        failures = documents.check(root)
+        failures = times.take("documents", documents.check, root)
         told.part("the work list")
-        failures += worklist.check(root)
+        failures += times.take(worklist.CHECK, worklist.check, root)
         told.part("the role files")
-        failures += roles.check(root)
+        failures += times.take(roles.CHECK, roles.check, root)
         told.part("the tools of each language, run at once: " + languages)
         failures += toolchain.check(root)
+        times.parts.update(toolchain.seconds)
         if options.no_data:
             failures = [line for line in failures if not isinstance(line, toolchain.Unfetched)]
         told.part("the seams: each command that a joined unit, or one in flight, builds")
-        failures += seams.check(root, in_flight)
+        failures += times.take(seams.CHECK, seams.check, root, in_flight)
         told.part("the licences of the dependencies")
-        failures += licences.check(root)
+        failures += times.take(licences.CHECK, licences.check, root)
         told.part("what is kept out of git")
-        failures += kept_out.check(root)
+        failures += times.take(kept_out.CHECK, kept_out.check, root)
         told.part("the network")
-        failures += network.check(root)
+        failures += times.take(network.CHECK, network.check, root)
         told.part("the English that may not reach the web view")
-        failures += english.check(root)
+        failures += times.take(english.CHECK, english.check, root)
         report = units.check(
-            root, in_flight, frozenset(options.empty), options.slow, told.part, options.no_data
+            root, in_flight, frozenset(options.empty), options.slow, told.part, options.no_data, alone
         )
     except (OSError, UnicodeError) as error:
         print("gate: a file could not be read, and no verdict is given: %s" % error, file=sys.stderr)
@@ -198,6 +240,18 @@ def gate(arguments: list[str] | None, told: progress.Progress) -> int:
         return 2
     failures += report.failures
     told.found(len(failures))
+    times.tests = report.seconds
+    times.unit = alone
+    times.write(root)
+    if options.times:
+        for line in times.lines():
+            print(line, file=sys.stderr)
+    if alone is not None:
+        print(
+            "gate: a run of the unit `%s` alone: other units with tests not run: %d; the whole is tried at the join"
+            % (alone, len(report.unrun)),
+            file=sys.stderr,
+        )
 
     printed = failures + (report.owed if options.owed else [])
     if options.json:

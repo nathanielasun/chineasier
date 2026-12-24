@@ -1,5 +1,5 @@
 # What a build and an install of the harness leave, which git keeps out
-# (acceptance/F.6/statements.md, statement 8).
+# (harness/F.6/statements.md, statement 8).
 #
 # Cargo's build of the application, and the schemas that tauri-build writes beside the
 # manifest on every build.

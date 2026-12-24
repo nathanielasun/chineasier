@@ -20,6 +20,7 @@ from scaffold import (
     run,
     said,
     set_up_copy,
+    without_any_tests,
     without_own_tests,
     write,
 )
@@ -152,15 +153,35 @@ class Checks(unittest.TestCase):
 
     # -- Slow: each puts a fault into a copy of the tree, where setup has been run. -------
 
+    # What the gate said of the shared copy before any fault, with the copy it was said of.
+    # One run serves every fault: see `_faulted` and `tearDownClass`.
+    _clean: tuple[Path, list[dict]] | None = None
+
+    @staticmethod
+    def _bare_copy() -> Path:
+        """The shared copy as it was set up, with the acceptance tests of no unit: statements
+        24 to 27 are of the tools and of a unit the test writes itself, and the tests of the
+        joined units would only be run again in every run of the copy's gate."""
+        folder = set_up_copy()
+        reset(folder)
+        without_any_tests(folder)
+        return folder
+
     def _faulted(self, files: dict[str, str], check: str, appended: bool = False) -> None:
         """Puts a fault into a copy where setup has been run. With `appended`, each text is
         added to the end of the file, which must be there already. A copy has nothing
-        fetched, which the gate is told."""
-        folder = set_up_copy()
-        reset(folder)
-        without_own_tests(folder)
+        fetched, which the gate is told.
+
+        The gate is run on the copy without a fault once for the process, and not once for
+        each fault. `reset` keeps what is ignored, so an earlier fault can leave something in
+        a cache. Two things keep that from passing for a later fault's failure: the line must
+        be on the file the fault was put into, and `tearDownClass` runs the copy without a
+        fault once more, after the last of them."""
+        folder = self._bare_copy()
         try:
-            _, before = gate_failures(folder, "--no-data")
+            if Checks._clean is None or Checks._clean[0] != folder:
+                Checks._clean = (folder, gate_failures(folder, "--no-data")[1])
+            before = Checks._clean[1]
             self.assertEqual([], [f for f in before if f["check"] == check], "the copy fails before the fault")
             for relative, text in files.items():
                 if appended:
@@ -170,13 +191,31 @@ class Checks(unittest.TestCase):
             self.assertEqual(1, status)
             mine = [f for f in after if f["check"] == check]
             self.assertTrue(mine, f"no line of check {check!r} for the fault")
+            on_file = [f for f in mine if f["path"] in files]
+            self.assertTrue(on_file, f"no line is on the file of the fault: {mine}")
             if check == "rust":
-                # The fault is in a file that the crate compiles, so the line is a tool's own,
-                # and not the one that says that no target compiles a file.
-                tools = [f for f in mine if "compiles this file" not in f["message"]]
-                self.assertTrue(tools, f"only the line about a file that no target compiles: {mine}")
+                # The fault is in a file that the crate compiles, so one line is both on that
+                # file and a tool's own, and not the one that says that no target compiles it.
+                tools = [f for f in on_file if "compiles this file" not in f["message"]]
+                self.assertTrue(tools, f"no tool's own line is on the file of the fault: {mine}")
         finally:
             reset(folder)
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        """Where a fault was put in: the copy, with every fault taken back, still fails no
+        check of a language. A failure here fails the whole folder of tests."""
+        if Checks._clean is None:
+            return
+        Checks._clean = None
+        folder = cls._bare_copy()
+        try:
+            _, after = gate_failures(folder, "--no-data")
+        finally:
+            reset(folder)
+        left = [f for f in after if f["check"] in CHECKS]
+        if left:
+            raise AssertionError(f"after the faults were taken back the copy still fails: {left}")
 
     LESSON = "crates/lesson/src/lib.rs"
 
@@ -241,9 +280,7 @@ class Checks(unittest.TestCase):
         self._faulted(self._python_faults("speech")["test"], "speech")
 
     def test_s027_failing_acceptance_tests_in_the_four_folders_fail_the_gate(self) -> None:
-        folder = set_up_copy()
-        reset(folder)
-        without_own_tests(folder)
+        folder = self._bare_copy()
         try:
             lines = self._put_unit(folder, passing=False)
             status, failures = gate_failures(folder, "--no-data", "--tests", f"99.1={self._commit(folder)}")
@@ -259,9 +296,7 @@ class Checks(unittest.TestCase):
             reset(folder)
 
     def test_s027_the_same_tests_passing_fail_nothing(self) -> None:
-        folder = set_up_copy()
-        reset(folder)
-        without_own_tests(folder)
+        folder = self._bare_copy()
         try:
             self._put_unit(folder, passing=True)
             _, failures = gate_failures(folder, "--no-data", "--tests", f"99.1={self._commit(folder)}")

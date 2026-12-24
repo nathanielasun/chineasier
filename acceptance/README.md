@@ -1,11 +1,12 @@
 # The acceptance tests
 
 Each unit of the build has a folder here, under the name the work list gives it:
-`acceptance/02.14/`, `acceptance/06.11a/`, `acceptance/00.a/`, `acceptance/F.1/`. The
+`acceptance/02.14/`, `acceptance/06.11a/`, `acceptance/00.a/`, `acceptance/F.2/`. The
 folder holds the unit's numbered list of statements and one test or more for each.
 `docs/orchestration/README.md`, called the outline here, says why the tests are kept
 apart from the code and who writes them (its section 4). This file is the home of how
-they are written down, so that the gate can read them.
+they are written down, so that the gate can read them. A feasibility test that is
+finished has no folder here (the outline's section 4).
 
 Only a test writer writes in a unit's folder, and only the lead writes `joined.tsv`. No
 builder writes anywhere under `acceptance/`.
@@ -113,15 +114,23 @@ make. A unit's gate and a join are never run with it (the outline's section 4), 
 that needs a file is always run before its unit is joined. A skip for any other cause
 fails with the option as without it.
 
-**Owed.** Four things are reported as owed and fail nothing: a test that waits for a unit
+**The gate of one unit.** In a unit's phases before its join the gate is run with
+`--unit 02.14`, which runs, of the tests, those of `02.14` and those of other units that
+wait for it (statement 53 of `00.a`). At a join the gate is run without the option, so no
+unit's tests are left out there. The outline's section 6 says how a repair is gated.
+
+**Owed.** Five things are reported as owed and fail nothing: a test that waits for a unit
 which is not joined yet, a slow test whose result is not there, a check by hand whose
-result is not there, and, only under `--no-data`, a test that skipped for a fetched file
-which is not there. Once the unit is joined the test is run like any other, and once a
-result is there the gate reads its verdict. A slow test's result counts only for the tree
-it was made on. The test is owed again where anything outside `tools/gate/results/`
-differs between the commit that the result names and the tree as it stands, or where the
-repository does not know that commit. So the slow part is run on the head that a stage's
-pull request offers, and its results are committed last.
+result is not there, only under `--no-data`, a test that skipped for a fetched file which
+is not there, and, only under `--unit`, each other unit's tests that the run did not run
+(statement 54 of `00.a`). Once the unit is joined the test is run like any other, and once a
+result is there the gate reads its verdict. One kind of test is run before its unit is
+joined: under `--unit UNIT` a test that waits for `UNIT` is run though `UNIT` is not
+joined, keeps its owed line, and fails the run where it fails (statement 53 of `00.a`). A
+slow test's result counts only for the tree it was made on. The test is owed again where
+anything outside `tools/gate/results/` differs between the commit that the result names and
+the tree as it stands, or where the repository does not know that commit. So the slow part
+is run on the head that a stage's pull request offers, and its results are committed last.
 
 **Before the unit has code**, the gate is asked with `--empty 02.14` whether the tests
 are fit to build against: each must fail, unless its statement is marked as passing on
@@ -137,7 +146,8 @@ since the line is written before the join is committed, and
 `git rev-parse HEAD:acceptance/02.14` on the stage's branch once a later proof is
 committed there). The lead adds the line as it joins the unit, and
 writes it again when a proof adds a test to a joined unit's folder. A unit is joined, for
-the gate, exactly when it has a line.
+the gate, exactly when it has a line. A feasibility test that is finished has none, and
+counts as joined for the units that need it (the outline's section 4).
 
 ## A result
 
