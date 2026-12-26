@@ -418,12 +418,17 @@ export function effectOf(why, before, picked) {
  * - `inHand`, whether the page holds a touch in hand, and `record`, its record;
  * - `line`, the line's tile at `T`, and `before`, the tile picked before;
  * - `lastLift`, the last `lift` of the leg as `{ n, upAt, left }`, or null;
- * - `geometry`, as `takeBack` takes it, and `takeBackRule`, `TAKE_BACK` unless given.
+ * - `geometry`, as `takeBack` takes it, and `takeBackRule`, `TAKE_BACK` unless given;
+ * - `tapPicks`, whether a tap-to-click picks, true unless given; round 6 alone gives false (the plan of
+ *   round 6, section 2.3).
  *
  * Gives `{ rule, atPress, raw, earlier, young, pathMm, depthMm, sinceMs, cam, back300, back150, back100,
  * longest, liftN, picked, effect, why }`, tiles by `ord` with -1 for none and numbers null for none.
  *
  * - With no leg of 5d, nothing is reckoned: `why` is `leg`.
+ * - With `tapPicks` false, a tap-to-click reckons nothing and picks nothing, whatever the count of
+ *   fingers: `why` is `tap` and every other field is as it starts (file 08 section 4.8, "A light tap
+ *   only moves the line"). A press is as below, `unknown` among them.
  * - A tap-to-click reckons nothing from a record: it picks the `left` of the last lift where that lift's
  *   `upAt` is no more than `TAP_LIFT_MS` before `T`, whatever the rule (`liftN`).
  * - A press (`press`, or `unknown`, which is taken as one) with no touch in hand gives the line's tile
@@ -434,7 +439,7 @@ export function effectOf(why, before, picked) {
  * - `picked` is none wherever `why` is not `none`; else the lift's `left` for a tap-to-click, and for a
  *   press the tile its `rule` names: `atPress` under `at_press`, `back300` under `back300`.
  */
-export function pickOf({ T, how, fingers, rule, leg, inHand, record, line, before, lastLift, geometry, takeBackRule = TAKE_BACK }) {
+export function pickOf({ T, how, fingers, rule, leg, inHand, record, line, before, lastLift, geometry, takeBackRule = TAKE_BACK, tapPicks = true }) {
   const out = {
     rule,
     atPress: -1,
@@ -456,6 +461,11 @@ export function pickOf({ T, how, fingers, rule, leg, inHand, record, line, befor
   };
   if (!leg) return out;
   const press = how !== "tap";
+  if (!press && !tapPicks) {
+    out.why = "tap";
+    out.effect = effectOf(out.why, before, out.picked);
+    return out;
+  }
   let near = null;
   if (!press) {
     near = lastLift !== null && lastLift !== undefined && T - lastLift.upAt <= TAP_LIFT_MS ? lastLift : null;
