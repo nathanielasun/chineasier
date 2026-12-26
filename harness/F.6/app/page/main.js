@@ -60,13 +60,13 @@ import { invoke, line, raw, flush, num } from "./log.js";
 import { ask, sameSheet } from "./reply.js";
 import { makeApplication, readPixel, channels, strength, clamp, PAPER, BLANK } from "./draw.js";
 import { Atlas, HEIGHT as ATLAS_HEIGHT } from "./atlas.js";
-import { KEPT, FAMILY_REST_MS, FADE_MS, marksOf, CLICK_RULE, TAKE_BACK, TAPS_D } from "./kept.js";
+import { KEPT, FAMILY_REST_MS, FADE_MS, marksOf, CLICK_RULE, TAKE_BACK, TAPS_D, PRESS_SETTLE_MS } from "./kept.js";
 import { drawPictures, pictureSource } from "./marks.js";
 import { Scene, P_NEAR, SQUARES_PX, SLID_KINDS, pickRingPx } from "./scene.js";
 import { frameUniforms } from "./batch.js";
 import { AZURITE, apartBy, nearestMix, insidePlate, inSquares, pickColour, farFromMixes, lightness, nearTo } from "./readings.js";
 import { runTrials, aimAt } from "./trial.js";
-import { HitTable, Finger, touchSelects, padToSheet, sheetToPad, offBlock, takeBack, pickOf, ruleOf, lineAt, pathBetween, cut3 } from "./select.js";
+import { HitTable, Finger, touchSelects, padToSheet, sheetToPad, offBlock, takeBack, pickOf, ruleOf, lineAt, pathBetween, cut3, slipOf, effectOf } from "./select.js";
 import { showNamed } from "./named.js";
 import {
   chooseTargets,
@@ -1004,6 +1004,9 @@ function liftD(scene, event) {
   const n = clicks.lifts;
   const at = sinceLegBegan();
   const r = takeBack(finger.record, event.at, TAKE_BACK, geometryOf(scene), scene.selected);
+  // Round 6 takes nothing back at a lift (the plan of round 6, section 2.4): it moves no line, and the lift
+  // leaves the tile the line stands on, the take-back's `shown`. In every other leg, the take-back's own.
+  const { acted, gives } = sixOn(dLeg) ? { acted: false, gives: r.shown } : r;
   line("lift", {
     n,
     leg: running.name,
@@ -1016,14 +1019,14 @@ function liftD(scene, event) {
     depth_mm: orNone(r.depthMm),
     since_ms: orNone(r.sinceMs),
     cam: r.cam,
-    acted: r.acted ? 1 : 0,
-    left: nodeOf(scene, r.gives),
+    acted: acted ? 1 : 0,
+    left: nodeOf(scene, gives),
     after_click: orNone(finger.clicked),
     p: running.camera.p,
   });
-  if (r.acted) select(scene, r.gives, "lift", at);
-  clicks.lastLift = { n, upAt: event.at, left: r.gives };
-  if (dLeg.onLift) dLeg.onLift({ n, at, upAt: event.at, left: r.gives, acted: r.acted, afterClick: finger.clicked });
+  if (acted) select(scene, gives, "lift", at);
+  clicks.lastLift = { n, upAt: event.at, left: gives };
+  if (dLeg.onLift) dLeg.onLift({ n, at, upAt: event.at, left: gives, acted, afterClick: finger.clicked });
 }
 
 /**
@@ -1104,6 +1107,11 @@ function clickDown(message) {
   const shownAt = scene !== null && d.shown ? d.shown() : null;
   const early = shownAt !== null && T - shownAt < hello.durations.early_touch_ms ? 1 : 0;
   const before = scene !== null ? scene.picked : -1;
+  // Round 6's leg takes its clicks by its own rules (`clickSix`; the plan of round 6, sections 2.3 to 2.5).
+  if (scene !== null && sixOn(d)) {
+    clickSix(message, { n, T, d, scene, inHand, at, early, before });
+    return;
+  }
   const r = pickOf({
     T,
     how: message.how,
@@ -7135,6 +7143,9 @@ async function stretchSix(n, sheet) {
         n: last === null ? "none" : last.n,
         ago_ms: last === null ? "none" : at - last.at,
       });
+    } else if (k === "x") {
+      event.preventDefault();
+      letGoSix(sinceLegBegan());
     }
   };
   const script = plan.scripted ? scriptedSix(n, scene, camera) : null;
@@ -7161,6 +7172,9 @@ async function stretchSix(n, sheet) {
       before: (k, at) => {
         if (k === 0) {
           tapsLineD();
+          // The mark of the pick is the plate, every stretch, with no key M to change it (2.6): round 5d's start
+          // put the ring in force (`beginRoundD`).
+          setMark("plate", "start", 0, "six");
           line("show", { sheet: scene.name, at: 0, p: hands.camera.p });
           window.addEventListener("keydown", onKey);
         }
@@ -7217,8 +7231,106 @@ function lightsSix(at, lights, scene, p, write) {
   });
   if (r.leave && lights.arriving) lights.leave(at, write);
   const built = lights.frame(at, { scene: { selected: r.tile }, since: r.since, by: r.by, on: r.on, rest: r.rest, p, write });
+  if (six.letGo !== null) {
+    // The pick let go since the frame before: `kept` where a finger resting on its word keeps its threads
+    // (`lightsFor`'s rule 2), `left` where they leave, decided here so that the line and the stage agree (2.10).
+    const kept = six.shown.kind === "pick" && r.next.kind === "line";
+    line("let-go", { at: six.letGo.at, tile: nodeOf(scene, six.letGo.tile), by: six.letGo.by, lights: kept ? "kept" : "left" });
+    six.letGo = null;
+  }
   six.shown = lightsShown(r.next, built);
   return built;
+}
+
+/**
+ * A click's down in round 6's leg (the plan of round 6, sections 2.3 to 2.5), from `clickDown`'s one branch on the
+ * switch, which has counted it (`n`) and found the touch in hand, the leg's time, `early` and the pick before. The
+ * rule is round 5d's (`pickOf`, with `at_press` in force), with two changes. A light tap picks nothing
+ * (`tapPicks` false: `why=tap`), while `unknown` stays a press. And a press forgives a slip (`slipOf`, over the
+ * record of the touch in hand at the click's `at`, with `PRESS_SETTLE_MS`): where the press itself picks, with a
+ * touch in hand, and the line came onto its tile less than 100 ms before from a tile it had stood on 100 ms or
+ * more in that touch, the pick is that earlier tile, its effect worked out again from the pick before. The `click`
+ * line is round 5d's, with what `at_press` reckoned, and gains `slip_from` and `slip_onto` (`none` where there is
+ * no slip); on a slip its `rule` is `slip` and its `picked` and `effect` the slip's. Where the line is still on the
+ * tile slipped onto, it goes back to the earlier tile by a direct `select … by=press`, which asks for no tap, and
+ * the take-back is written into the touch's record, which then holds the tile slipped onto (`Finger.tookBack`, on
+ * the application's clock); where a later point has put the line on a third tile, it stays there. A pick let go by
+ * a press with the line on no tile is noted for the `let-go` line of the next frame (`lightsSix`).
+ */
+function clickSix(message, { n, T, d, scene, inHand, at, early, before }) {
+  const reckoned = pickOf({
+    T,
+    how: message.how,
+    fingers: message.fingers,
+    rule: ruleOf(d.entry, plan.scripted),
+    leg: true,
+    inHand,
+    record: finger.record,
+    line: scene.selected,
+    before,
+    lastLift: clicks.lastLift,
+    geometry: geometryOf(scene),
+    tapPicks: false,
+  });
+  // A slip only where `pickOf` gave `why=none` for a press with a touch in hand: two fingers, a tap and a press
+  // with no record make none.
+  const slip = reckoned.why === "none" && inHand ? slipOf(finger.record, T, PRESS_SETTLE_MS) : null;
+  const r = slip === null ? reckoned : { ...reckoned, rule: "slip", picked: slip.from, effect: effectOf("none", before, slip.from) };
+  const node = (tile) => nodeOf(scene, tile);
+  line("click", {
+    n,
+    leg: d.name,
+    edge: "down",
+    at,
+    down_at: T,
+    how: message.how,
+    fingers: message.fingers,
+    pressure_ms: typeof message.pressure_ms === "number" ? message.pressure_ms : "none",
+    early,
+    before: node(before),
+    at_press: node(r.atPress),
+    raw: node(r.raw),
+    earlier: node(r.earlier),
+    young: orNone(r.young),
+    path_mm: orNone(r.pathMm),
+    depth_mm: orNone(r.depthMm),
+    since_ms: orNone(r.sinceMs),
+    cam: orNone(r.cam),
+    rule: r.rule,
+    back300: node(r.back300),
+    back150: node(r.back150),
+    back100: node(r.back100),
+    longest: node(r.longest),
+    lift_n: orNone(r.liftN),
+    picked: node(r.picked),
+    effect: r.effect,
+    why: r.why,
+    slip_from: slip === null ? "none" : node(slip.from),
+    slip_onto: slip === null ? "none" : node(slip.onto),
+    p: running.camera.p,
+  });
+  clicks.down = { n, downAt: T, touch: inHand ? finger.touch : null, scene, late: 0 };
+  if (inHand) finger.clicked = n;
+  if (r.effect === "select" || r.effect === "move" || r.effect === "clear") setPick(scene, r.picked, "click", n, at);
+  if (slip !== null && scene.selected === slip.onto) {
+    select(scene, slip.from, "press", at);
+    finger.tookBack(slip.from, slip.onto, T);
+  }
+  if (r.effect === "clear") hands.six.letGo = { by: "click", tile: before, at };
+  if (d.onClick) d.onClick({ n, at, downAt: T, early, ...r });
+}
+
+/**
+ * The key X in round 6's leg (the owner's answer to Q188, for this trial only; the plan of round 6, section 2.5),
+ * at the leg's time `at`: where a word is picked, the pick let go with its one `pick what=none by=key` line, and
+ * noted for the `let-go` line of the next frame (`lightsSix`); where none is, nothing.
+ */
+function letGoSix(at) {
+  const scene = hands.scene;
+  if (scene.picked < 0) return;
+  const tile = scene.picked;
+  setPick(scene, -1, "key", null, at);
+  hands.six.letGo = { by: "key", tile, at };
 }
 
 /**
@@ -7226,9 +7338,9 @@ function lightsSix(at, lights, scene, p, write) {
  * last stage of the round's build writes. Given the stretch's number `n` (1 or 2), its scene, and its camera (the
  * owner's hands', which the leg moves and keeps by reference), it gives `{ secs, step }`: `secs`, the stretch's
  * length in s, which is its ceiling; and `step(k, at)`, which the leg calls before each of its frames `k`, at its
- * time `at` in ms, once the first frame's own work is done (its `taps` and `show` lines and the key listener), and
- * which plays the touches, clicks, pinches, slides and keys due by then. Until it is written it plays nothing, and
- * each stretch runs to `SCRIPTED_STRETCH_S`.
+ * time `at` in ms, once the first frame's own work is done (its `taps`, `mark` and `show` lines and the key
+ * listener), and which plays the touches, clicks, pinches, slides and keys due by then. Until it is written it
+ * plays nothing, and each stretch runs to `SCRIPTED_STRETCH_S`.
  */
 function scriptedSix(n, scene, camera) {
   return { secs: SCRIPTED_STRETCH_S, step: () => {} };
