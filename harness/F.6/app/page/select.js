@@ -368,6 +368,33 @@ export function lineAt(record, at, line = -1) {
 }
 
 /**
+ * The slip of a press (round 6; file 08 section 4.8, "A slip as the pad goes down"; the plan of round 6,
+ * section 2.4), over the record of the touch in hand at the press's `T`, with `settleMs` the
+ * `press_settle_ms` in force (`PRESS_SETTLE_MS` of `kept.js`): `{ from, onto }` where the line came onto
+ * the tile `onto` less than `settleMs` before `T`, from the tile `from` on which it had stood in that
+ * touch for `settleMs` or more; else null. With `i` the last sample at or before `T` and `c` the last
+ * sample at or before `i` that changed the line: null where there is no `i` or no `c`, where `c` is the
+ * touch's first sample (a slip never crosses a touch's `down`), or where `c` is a take-back's sample
+ * (`back`), which is no point of a touch. `onto` is `c`'s line and `from` the line of the sample before
+ * it, and both must be tiles and differ. The stand on `from` runs from `b`, the last sample before `c`
+ * that changed the line (a take-back's among them), or the touch's first sample where none did, to `c`.
+ */
+export function slipOf(record, T, settleMs) {
+  const i = lastAtOrBefore(record, T);
+  let c = i;
+  while (c >= 0 && !record[c].changed) c -= 1;
+  if (c <= 0 || record[c].back === true) return null;
+  const onto = record[c].line;
+  const from = record[c - 1].line;
+  if (onto < 0 || from < 0 || onto === from) return null;
+  if (!(T - record[c].at < settleMs)) return null;
+  let b = c - 1;
+  while (b > 0 && !record[b].changed) b -= 1;
+  if (!(record[c].at - record[b].at >= settleMs)) return null;
+  return { from, onto };
+}
+
+/**
  * The path of a touch between two moments, in mm of the trackpad, uncut: the sum of the straight
  * distances between successive samples from the last at or before `from` (the touch's first where it
  * has none so early) to the last at or before `to`; 0 for an empty record. A click's `slid_mm`, from its
