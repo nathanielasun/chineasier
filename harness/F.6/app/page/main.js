@@ -85,7 +85,22 @@ import {
 } from "./choices.js";
 import { FamilyIndex } from "./families.js";
 import { Taps, PATTERNS, MAIN_UNCHOSEN, probeGaps, kindSchedule } from "./taps.js";
-import { STRETCH_MAX_S, middleOf, keepCase, keepAt, slideLimit, latchOf, lightsFor, lightsShown } from "./six.js";
+import {
+  STRETCH_MAX_S,
+  SLIDE_GAP_MS,
+  middleOf,
+  keepCase,
+  keepAt,
+  slideLimit,
+  latchOf,
+  dropOf,
+  glideStart,
+  glideKey,
+  glideMagnify,
+  glideAt,
+  lightsFor,
+  lightsShown,
+} from "./six.js";
 
 const PIXI = window.PIXI;
 
@@ -7192,6 +7207,7 @@ async function stretchSix(n, sheet) {
       },
       path: (k, at) => {
         lastAt = at;
+        glideFrameSix(at);
         return { ...hands.camera };
       },
       band: () => `${sheet.words} words. X lets the picked word go. W: a press that picked a word you did not mean. = and -: nearer and further.`,
@@ -7199,6 +7215,8 @@ async function stretchSix(n, sheet) {
     });
   } finally {
     window.removeEventListener("keydown", onKey);
+    // A glide still running ends with the leg, where it stands (2.8).
+    glideEndSix("leg", lastAt);
     hands.six = null;
     hands.disc = null;
   }
@@ -7209,14 +7227,82 @@ async function stretchSix(n, sheet) {
 /**
  * The pen's messages in round 6's leg, its `hook`, which `onPen` calls once the finger and round 5d's part have
  * taken each: a `down` notes its time on the leg's clock (`hands.six.downAt`), from which a finger's rest is
- * counted for the families (2.2).
+ * counted for the families (2.2); drops the latch of a pinch, ends the dropping of a slide's coasting, and ends a
+ * glide where it stands, unless it is the brush of a finger as a pinch lifts, which drops no latch and ends no
+ * glide (2.7, 2.8).
  */
 function penSix(event) {
   const six = hands.six;
   if (six === null || event.kind !== "down") return;
   six.downAt = sinceLegBegan();
-  // A `down` ends the pinch whose case the latch holds, unless it is the brush of a finger as the pinch lifts (2.7).
-  six.latch = latchOf(six.latch, { kind: "down", at: event.at, dx: 0, dy: 0 }).latch;
+  const l = latchOf(six.latch, { kind: "down", at: event.at, dx: 0, dy: 0 });
+  six.latch = l.latch;
+  dropSix({ kind: "down", at: event.at, dx: 0, dy: 0 });
+  if (!l.brush) glideEndSix("touch", six.downAt);
+}
+
+/**
+ * The dropping of an earlier slide's coasting (the plan of round 6, section 2.8), after one event as `dropOf` takes
+ * it, on the application's clock: a key's glide begun, the pen's `down`, or a `scroll`, every one. Writes the `drop`
+ * line as the dropping begins (`why=glide`) and as it ends (`why=down`, or for a `scroll` `gap` where it came more
+ * than `SLIDE_GAP_MS` after the one before and `end` where it came after one of zero deltas). Gives whether a
+ * `scroll` is to be treated as having come.
+ */
+function dropSix(event) {
+  const six = hands.six;
+  const was = six.drop;
+  const { drop, apply } = dropOf(was, event);
+  six.drop = drop;
+  if (!was.dropping && drop.dropping) {
+    line("drop", { at: sinceLegBegan(), on: 1, why: "glide" });
+  } else if (was.dropping && !drop.dropping) {
+    const why = event.kind === "down" ? "down" : event.at - was.last > SLIDE_GAP_MS ? "gap" : "end";
+    line("drop", { at: sinceLegBegan(), on: 0, why });
+  }
+  return apply;
+}
+
+/**
+ * A `glide` line (the plan of round 6, section 2.10), at the start of the glide in hand or at a new start of it, by
+ * a key or a pinch, at the leg's time `at`: its word and middle, the distance it goes from and, where it has one,
+ * to (`none` where the fingers have the distance), and the offset of the middle from the stage's centre in px.
+ */
+function glideLineSix(by, at) {
+  const g = hands.six.glide;
+  line("glide", { at, by, tile: nodeOf(hands.scene, g.tile), mx: g.M.x, my: g.M.y, p_from: g.p0, p_to: g.dist ? g.p1 : "none", off_x: g.o0.x, off_y: g.o0.y });
+}
+
+/**
+ * The glide in hand ends, where it stands, for `why` (`arrived`, `touch`, `slide`, `pick` or `leg`), with its
+ * `glide-end` line at the leg's time `at` and the camera as it stands. A glide that ends in any way but by
+ * arriving drops the latch, so that the rest of a pinch asks its case afresh (2.7). With no glide, nothing.
+ */
+function glideEndSix(why, at) {
+  const six = hands.six;
+  const g = six.glide;
+  if (g === null) return;
+  six.glide = null;
+  const c = hands.camera;
+  line("glide-end", { at, tile: nodeOf(hands.scene, g.tile), why, p: c.p, cx: c.cx, cy: c.cy });
+  if (why !== "arrived") six.latch = latchOf(six.latch, { kind: "hands", at: null, dx: 0, dy: 0 }).latch;
+}
+
+/**
+ * The glide's part of a frame of round 6's leg (the plan of round 6, section 2.8), from the leg's `path` at its
+ * time `at`, before the frame copies the camera, so that a movement shows in the frame it is made for: the camera
+ * where `glideAt` puts it, the word's middle travelling in a straight line on the stage to its centre; and the
+ * glide's end where it has arrived, or where its word is no longer the pick.
+ */
+function glideFrameSix(at) {
+  const g = hands.six.glide;
+  if (g === null) return;
+  if (hands.scene.picked !== g.tile) {
+    glideEndSix("pick", at);
+    return;
+  }
+  const v = glideAt(g, at, hands.camera.p);
+  Object.assign(hands.camera, v.camera);
+  if (v.arrived) glideEndSix("arrived", at);
 }
 
 /**
@@ -7231,19 +7317,46 @@ function keepLineSix(by, kase, at, p) {
 }
 
 /**
- * The keys `=` and `-` in round 6's leg (the plan of round 6, section 2.7), `step` the factor of the distance
- * (`zoom_step` or its inverse) and `repeat` whether the press is a repeat. The case is asked at each, press or
- * repeat, of the camera as it stands (`keepCase`): with a middle to keep (a pick's on the stage, or with no pick
- * the line's), one step about it and no easing (`keepAt`), which the disc does not pull back; with none, one step
- * about the stage's centre, which a slide's limit never moves. A step that changes nothing, at a limit, writes no
- * line; any other writes its `keep` line.
+ * The keys `=` and `-` in round 6's leg (the plan of round 6, sections 2.7 and 2.8), `step` the factor of the distance
+ * (`zoom_step` or its inverse) and `repeat` whether the press is a repeat. A press while a glide runs belongs to
+ * that glide (`glideKey`), whatever the case would now be, and gives it a new start; a repeat neither starts a glide
+ * nor gives one a new start (2.8). Otherwise the case is asked, at each press or repeat, of the camera as it stands
+ * (`keepCase`): a pick off the stage, a glide to it begun by a press (`glideStart`), and nothing for a repeat; a
+ * middle to keep (a pick's on the stage, or with no pick the line's), one step about it and no easing (`keepAt`),
+ * which the disc does not pull back; none, one step about the stage's centre, which a slide's limit never moves. A
+ * step that changes nothing, at a limit, writes no line; any other, and each glide begun, writes its `keep` line,
+ * and a glide its `glide` line at each start. A key's glide begins the dropping of a slide's coasting, reckoned from
+ * the press on the application's clock (`lastKeyAt`, which is then let go).
  */
 function keySix(step, repeat) {
+  const six = hands.six;
   const c = hands.camera;
   const scene = hands.scene;
   const at = sinceLegBegan();
+  const keyAt = lastKeyAt;
+  lastKeyAt = null;
+  // A press with no time of its own begins no dropping (the builder's choice: every key of a run with the pad has
+  // one, and a scripted pass gives its own as round 5c gives Space's).
+  const dropFrom = () => {
+    if (keyAt !== null) dropSix({ kind: "glide", at: keyAt, dx: 0, dy: 0 });
+  };
+  if (six.glide !== null) {
+    if (repeat) return;
+    six.glide = glideKey(six.glide, { camera: c, at, step, min: hands.min, max: hands.max });
+    glideLineSix("key", at);
+    dropFrom();
+    return;
+  }
   const kase = keepCase({ picked: scene.picked, line: scene.selected, scene, camera: c, stage });
   const p = c.p;
+  if (kase.kind === "glide") {
+    if (repeat) return;
+    six.glide = glideStart({ camera: c, tile: kase.tile, M: middleOf(scene, kase.tile), at, by: "key", step, min: hands.min, max: hands.max });
+    keepLineSix("key", kase, at, p);
+    glideLineSix("key", at);
+    dropFrom();
+    return;
+  }
   const next = clamp(p * step, hands.min, hands.max);
   if (next === p) return;
   if (kase.kind === "free") c.p = next;
@@ -7252,31 +7365,45 @@ function keySix(step, repeat) {
 }
 
 /**
- * The channel's slides and pinches in round 6's leg (the plan of round 6, section 2.7), from `onMove`'s one line on
- * `hands.six`: nothing once the leg's last frame has run (`running` null or `movesLeg` false), nor before its first
- * frame, before which its line and pick are not yet cleared. A `scroll` slides the sheet under the limit of a slide
- * (`slideLimit`), which never jumps it back and never takes it further past the disc than it stands, and one with
- * a delta drops the latch. A `magnify` belongs to the latch in force, or sets one (`latchOf`, on the application's
- * clock), whose case is asked then, of the camera as it stands (`keepCase`), with its `keep` line, and held for the
- * pinch: with a middle to keep, `p` changes about it (`keepAt`); with none, about the point between the fingers, as
- * before, under the limit of a slide. Neither calls `zoomAt` or `holdOnSheet`.
+ * The channel's slides and pinches in round 6's leg (the plan of round 6, sections 2.7 and 2.8), from `onMove`'s
+ * one line on `hands.six`: nothing once the leg's last frame has run (`running` null or `movesLeg` false), nor before
+ * its first frame, before which its line and pick are not yet cleared.
+ *
+ * A `scroll` is asked of the dropping of a coasting first (`dropSix`), every one, and one that it drops is as if it
+ * had not come. One that is applied, with a delta, drops the latch; then, while a glide whose distance a key has
+ * runs, it does nothing; while a pinch's glide runs, one with a delta ends that glide's place where it stands and
+ * slides the sheet; otherwise it slides the sheet. A slide is held by the limit of a slide (`slideLimit`), which
+ * never jumps the sheet back and never takes it further past the disc than it stands.
+ *
+ * A `magnify` belongs to the latch in force, or sets one (`latchOf`, on the application's clock), whose case is asked
+ * then, of the camera as it stands (`keepCase`), with its `keep` line, and held for the pinch. While a glide runs it
+ * belongs to that glide, whose distance it takes from a key (`glideMagnify`), and changes `p` alone. A latch whose
+ * case is the glide begins a pinch's glide (`glideStart`) and changes `p` alone, the place moving by the clock. With
+ * a middle to keep, `p` changes about it (`keepAt`), as it does about the word a pinch's glide came to once it has
+ * arrived; with none, about the point between the fingers, as before, under the limit of a slide. Neither calls
+ * `zoomAt` or `holdOnSheet`.
  */
 function moveSix(event) {
   const six = hands.six;
   if (!running || !movesLeg || running.camera === null || !hands.camera) return;
   const c = hands.camera;
   const scene = hands.scene;
-  applied.events += 1;
+  const at = sinceLegBegan();
   if (event.kind === "scroll") {
+    if (!dropSix({ kind: "scroll", at: event.at, dx: event.dx, dy: event.dy })) return;
+    applied.events += 1;
     hands.slides += 1;
     six.latch = latchOf(six.latch, { kind: "scroll", at: event.at, dx: event.dx, dy: event.dy }).latch;
+    const g = six.glide;
+    if (g !== null && g.dist) return;
+    if (g !== null && (event.dx !== 0 || event.dy !== 0)) glideEndSix("slide", at);
     const to = slideLimit(c, { cx: c.cx - event.dx / c.p, cy: c.cy - event.dy / c.p }, hands.disc);
     c.cx = to.cx;
     c.cy = to.cy;
     return;
   }
+  applied.events += 1;
   hands.pinches += 1;
-  const at = sinceLegBegan();
   const p = c.p;
   const l = latchOf(six.latch, { kind: "magnify", at: event.at, dx: 0, dy: 0 });
   if (l.fresh) {
@@ -7288,6 +7415,17 @@ function moveSix(event) {
   }
   const latch = six.latch;
   const next = clamp(p * (1 + event.by), hands.min, hands.max);
+  if (six.glide !== null) {
+    if (six.glide.dist) six.glide = glideMagnify(six.glide);
+    c.p = next;
+    return;
+  }
+  if (l.fresh && latch.kind === "glide") {
+    six.glide = glideStart({ camera: c, tile: latch.tile, M: middleOf(scene, latch.tile), at, by: "pinch", step: 1, min: hands.min, max: hands.max });
+    glideLineSix("pinch", at);
+    c.p = next;
+    return;
+  }
   if (latch.kind === "free") {
     // The point of the sheet under the fingers stays under them, as `zoomAt` keeps it, under the slide's limit.
     const x = (event.x - 0.5) * stage.width;
@@ -7349,7 +7487,8 @@ function lightsSix(at, lights, scene, p, write) {
  * tile slipped onto, it goes back to the earlier tile by a direct `select … by=press`, which asks for no tap, and
  * the take-back is written into the touch's record, which then holds the tile slipped onto (`Finger.tookBack`, on
  * the application's clock); where a later point has put the line on a third tile, it stays there. A pick let go by
- * a press with the line on no tile is noted for the `let-go` line of the next frame (`lightsSix`).
+ * a press with the line on no tile is noted for the `let-go` line of the next frame (`lightsSix`), and a glide whose
+ * word is no longer the pick ends where it stands.
  */
 function clickSix(message, { n, T, d, scene, inHand, at, early, before }) {
   const reckoned = pickOf({
@@ -7411,13 +7550,17 @@ function clickSix(message, { n, T, d, scene, inHand, at, early, before }) {
     finger.tookBack(slip.from, slip.onto, T);
   }
   if (r.effect === "clear") hands.six.letGo = { by: "click", tile: before, at };
+  // A glide ends where it stands once its word is no longer the pick (2.8).
+  const glide = hands.six.glide;
+  if (glide !== null && scene.picked !== glide.tile) glideEndSix("pick", at);
   if (d.onClick) d.onClick({ n, at, downAt: T, early, ...r });
 }
 
 /**
  * The key X in round 6's leg (the owner's answer to Q188, for this trial only; the plan of round 6, section 2.5),
- * at the leg's time `at`: where a word is picked, the pick let go with its one `pick what=none by=key` line, and
- * noted for the `let-go` line of the next frame (`lightsSix`); where none is, nothing.
+ * at the leg's time `at`: where a word is picked, the pick let go with its one `pick what=none by=key` line, noted
+ * for the `let-go` line of the next frame (`lightsSix`), and a glide to it ended where it stands (2.8); where none
+ * is, nothing.
  */
 function letGoSix(at) {
   const scene = hands.scene;
@@ -7425,6 +7568,7 @@ function letGoSix(at) {
   const tile = scene.picked;
   setPick(scene, -1, "key", null, at);
   hands.six.letGo = { by: "key", tile, at };
+  glideEndSix("pick", at);
 }
 
 /**
