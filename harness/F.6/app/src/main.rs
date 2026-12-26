@@ -2,6 +2,9 @@
 //! under `page/`, with the content security policy of the program's own window.
 //!
 //! ```text
+//! f6-harness --sitting 6             the owner's session of round 6: free use of the map, as
+//!                                    often as the owner likes, after the test was finished;
+//!                                    it measures nothing and gives no result
 //! f6-harness --sitting 5d            the owner's session of round 5d
 //! f6-harness --sitting 5c            the owner's session of round 5c, as it was sat; kept
 //!                                    as a record, and asked of nobody again
@@ -20,18 +23,24 @@
 //!                                    the main screen's working area, in front, on every
 //!                                    desktop, and the rest off the working area (but for the
 //!                                    Dock's band, see `aside.rs`); it never takes the keyboard
+//! f6-harness --scripted-6 [--into DIR]
+//!                                    an agent's run of round 6's own session, so that its
+//!                                    code has run once before the owner's sitting; it gives no
+//!                                    result, and its session is written and its window stands
+//!                                    aside as `--scripted`'s are
 //! f6-harness --sheets-out DIR        writes the three made-up sheets into DIR as day.json,
 //!                                    mid.json and full.json, and ends, opening no window
 //! ```
 //!
-//! `F6_HIDE_IN=<leg>:<ms>` in the environment of a scripted run makes its page act, once, as though
+//! `F6_HIDE_IN=<leg>:<ms>` in the environment of `--scripted` makes its page act, once, as though
 //! it had been hidden for `ms` in the leg named, so that the running again of a hidden leg can be
-//! tried (harness/F.6/SESSION.md). Every other start with the word is refused with status 2.
+//! tried (harness/F.6/SESSION.md). Every other start with the word is refused with status 2,
+//! `--scripted-6` among them.
 //!
 //! The plain start, with no word, opens no window: it prints the usage and ends with status
 //! 2, so that no start of an owner's session is made by habit or by a slip (the plan of
-//! round 5b, section 1). So does `--sitting` with any word but `5a`, `5b`, `5c` and `5d`, or
-//! beside any other word.
+//! round 5b, section 1). So does `--sitting` with any word but `5a`, `5b`, `5c`, `5d` and
+//! `6`, or beside any other word.
 //!
 //! A session's last line on the standard output, at every end of the window, is the full
 //! path of the session's folder and nothing else; but where a scripted run's main thread has not
@@ -39,10 +48,11 @@
 //! line (`end_now`).
 //!
 //! The pad, carried from unit F.1, is the library `f6_harness` (`src/lib.rs`, `src/pad/`). What
-//! the process is, a run with the pad (`--sitting 5b`, `--sitting 5c` or `--sitting 5d`) or
-//! without it (every other start), is set first thing (`pad/run.rs`). Every start with a window
-//! takes the session's lock before its folder is made, ending with status 75 where another
-//! session holds it, and writes the pad's own log, `pad.jsonl`, beside the session's.
+//! the process is, a run with the pad (`--sitting 5b`, `--sitting 5c`, `--sitting 5d` or
+//! `--sitting 6`) or without it (every other start, `--scripted-6` among them), is set first
+//! thing (`pad/run.rs`). Every start with a window takes the session's lock before its folder
+//! is made, ending with status 75 where another session holds it, and writes the pad's own log,
+//! `pad.jsonl`, beside the session's.
 
 mod aside;
 mod panel;
@@ -73,8 +83,8 @@ use power::Power;
 use session::Session;
 use sheet::{Covered, Made};
 
-const USAGE: &str = "usage: f6-harness --sitting 5d | --sitting 5c | --sitting 5b | --sitting 5a | --sleep | --scripted [--into DIR] | --sheets-out DIR\n\
-    f6-harness opens no window without one of these: the owner's session of round 5d is `--sitting 5d`";
+const USAGE: &str = "usage: f6-harness --sitting 6 | --sitting 5d | --sitting 5c | --sitting 5b | --sitting 5a | --sleep | --scripted [--into DIR] | --scripted-6 [--into DIR] | --sheets-out DIR\n\
+    f6-harness opens no window without one of these: the owner's session of round 6 is `--sitting 6`";
 
 /// The word of the environment that makes a hidden page in a scripted run.
 const HIDE_IN: &str = "F6_HIDE_IN";
@@ -88,8 +98,9 @@ struct Hide {
     ms: u64,
 }
 
-/// What `F6_HIDE_IN` asks of a start: nothing with no word. With one, only a scripted run takes it, and only as
-/// `<leg>:<ms>`, `<leg>` of lower-case letters, digits and hyphens and `<ms>` a whole number from 1 to 5000.
+/// What `F6_HIDE_IN` asks of a start: nothing with no word. With one, only `--scripted` takes it (not
+/// `--scripted-6`, whose round is not `Round::All`), and only as `<leg>:<ms>`, `<leg>` of lower-case letters,
+/// digits and hyphens and `<ms>` a whole number from 1 to 5000.
 fn seam(mode: &Mode, word: Option<&OsStr>) -> Result<Option<Hide>, String> {
     let Some(word) = word else {
         return Ok(None);
@@ -138,10 +149,16 @@ enum Round {
     C,
     /// `--sitting 5d`: the owner's session of round 5d (the plan of round 5d, section 5).
     D,
+    /// `--sitting 6`: the owner's session of round 6, free use with the pad, as often as the owner
+    /// likes (the plan of round 6, section 1). Its word is `6`, which it shares with `SixScripted`.
+    Six,
     /// `--scripted`: an agent's run, through the parts of round 5a, then those of round 5b, then
     /// those of round 5c (the plan of round 5c, section 1, and its question L8), and those of round
     /// 5d last (the plan of round 5d, section 1).
     All,
+    /// `--scripted-6`: an agent's run of round 6's own session, without the pad (the plan of round 6,
+    /// section 5). Its word is `6`, as `Six`'s is; the two differ in `scripted` alone.
+    SixScripted,
     /// `--sleep`: the owner's session of the sleep part alone.
     Sleep,
 }
@@ -154,21 +171,23 @@ impl Round {
             Self::B => "5b",
             Self::C => "5c",
             Self::D => "5d",
+            Self::Six | Self::SixScripted => "6",
             Self::All => "all",
             Self::Sleep => "sleep",
         }
     }
 
-    /// An agent's run, which gives no result.
+    /// An agent's run, which gives no result: `--scripted` and `--scripted-6`.
     fn scripted(self) -> bool {
-        self == Self::All
+        matches!(self, Self::All | Self::SixScripted)
     }
 
-    /// A run with the pad: the owner's sittings of rounds 5b, 5c and 5d, and no other start (the
-    /// plan of round 5c, section 9, step 5, and the plan of round 5d, section 9, step 6). Every other
-    /// round's start is a run without the pad.
+    /// A run with the pad: the owner's sittings of rounds 5b, 5c, 5d and 6, and no other start (the
+    /// plan of round 5c, section 9, step 5, the plan of round 5d, section 9, step 6, and the plan of
+    /// round 6, section 3). Every other round's start is a run without the pad, `--scripted-6` among
+    /// them.
     fn pad(self) -> bool {
-        matches!(self, Self::B | Self::C | Self::D)
+        matches!(self, Self::B | Self::C | Self::D | Self::Six)
     }
 }
 
@@ -193,9 +212,15 @@ fn mode(words: &[String]) -> Result<Mode, String> {
         [flag, word] if flag == "--sitting" && word == "5b" => window(Round::B, None),
         [flag, word] if flag == "--sitting" && word == "5c" => window(Round::C, None),
         [flag, word] if flag == "--sitting" && word == "5d" => window(Round::D, None),
+        [flag, word] if flag == "--sitting" && word == "6" => window(Round::Six, None),
         [flag] if flag == "--scripted" => window(Round::All, None),
         [a, b, dir] if a == "--scripted" && b == "--into" => window(Round::All, Some(dir)),
         [a, dir, b] if a == "--into" && b == "--scripted" => window(Round::All, Some(dir)),
+        // Round 6's scripted pass, alone or followed by its folder (the plan of round 6, section 3).
+        [flag] if flag == "--scripted-6" => window(Round::SixScripted, None),
+        [a, b, dir] if a == "--scripted-6" && b == "--into" => {
+            window(Round::SixScripted, Some(dir))
+        }
         [flag] if flag == "--sleep" => window(Round::Sleep, None),
         [flag, dir] if flag == "--sheets-out" => Ok(Mode::SheetsOut(PathBuf::from(dir))),
         // The plain start, `--sitting` with any other word or beside another, and every other
@@ -426,8 +451,8 @@ impl Face {
 
 /// What the application holds while it runs.
 struct Harness {
-    /// The round of the session. A scripted run (`Round::All`) never sleeps the machine, never
-    /// goes to full screen, and its window stands aside (`aside.rs`).
+    /// The round of the session. A scripted run (`Round::All` or `Round::SixScripted`) never sleeps
+    /// the machine, never goes to full screen, and its window stands aside (`aside.rs`).
     round: Round,
     /// The three made-up sheets, made before the first asking.
     sheets: Vec<Made>,
@@ -461,8 +486,9 @@ struct Plan {
     scripted: bool,
     /// The session is the sleep part alone (`--sleep`).
     sleep: bool,
-    /// The round of the session, as its `session` line names it: `5a`, `5b`, `5c`, `5d`, `all`
-    /// or `sleep`.
+    /// The round of the session, as its `session` line names it: `5a`, `5b`, `5c`, `5d`, `6`,
+    /// `all` or `sleep`. Round 6's sitting and its scripted pass share the word `6`, and `scripted`
+    /// tells them apart.
     round: &'static str,
     /// The session's folder, its full path.
     session: String,
@@ -762,13 +788,16 @@ fn run(round: Round, into: Option<PathBuf>, hide: Option<Hide>) -> tauri::Result
         Round::B => Some("5b"),
         Round::C => Some("5c"),
         Round::D => Some("5d"),
-        Round::All | Round::Sleep => None,
+        Round::Six => Some("6"),
+        // A scripted run is no sitting, `--scripted-6` no more than `--scripted`, so that its page
+        // keeps its own key events.
+        Round::All | Round::SixScripted | Round::Sleep => None,
     };
     f6_harness::commands::started(&name, scripted, sitting);
-    // The pad's half of the start: the permit, granted by `--sitting 5b`, `--sitting 5c` and
-    // `--sitting 5d` alone, the attach of an ordinary start, the guard, the watcher and the ticker,
-    // each of which makes no call and puts nothing in place outside a run with the pad
-    // (`pad/commands.rs`, `start`).
+    // The pad's half of the start: the permit, granted by `--sitting 5b`, `--sitting 5c`,
+    // `--sitting 5d` and `--sitting 6` alone, the attach of an ordinary start, the guard, the
+    // watcher and the ticker, each of which makes no call and puts nothing in place outside a run
+    // with the pad (`pad/commands.rs`, `start`).
     f6_harness::commands::start(&folder, &lock);
     // Read once, as the harness starts, and written into the `power` line.
     let power = Power::read();
@@ -970,21 +999,34 @@ mod tests {
 
     #[test]
     fn a_scripted_run_takes_its_folder_and_nothing_else_does() {
-        let into = |line: &str| match mode(&words(line)) {
-            Ok(Mode::Window {
-                round: Round::All,
-                into,
-            }) => into,
-            _ => panic!("`{line}` is no scripted run"),
+        let into = |line: &str, scripted: Round| match mode(&words(line)) {
+            Ok(Mode::Window { round, into }) if round == scripted => into,
+            _ => panic!("`{line}` is no scripted run of {scripted:?}"),
         };
-        assert_eq!(into("--scripted"), None);
-        assert_eq!(into("--scripted --into /x"), Some(PathBuf::from("/x")));
-        assert_eq!(into("--into /x --scripted"), Some(PathBuf::from("/x")));
+        assert_eq!(into("--scripted", Round::All), None);
+        assert_eq!(
+            into("--scripted --into /x", Round::All),
+            Some(PathBuf::from("/x"))
+        );
+        assert_eq!(
+            into("--into /x --scripted", Round::All),
+            Some(PathBuf::from("/x"))
+        );
+        // Round 6's scripted pass, alone or followed by its folder.
+        assert_eq!(into("--scripted-6", Round::SixScripted), None);
+        assert_eq!(
+            into("--scripted-6 --into /x", Round::SixScripted),
+            Some(PathBuf::from("/x"))
+        );
         for refused in [
             "--into /x",
             "--sleep --into /x",
             "--sheets-out",
             "--sheet /x",
+            "--into /x --scripted-6",
+            "--scripted-6 --into",
+            "--scripted-6 /x",
+            "--sitting 6 --into /x",
         ] {
             assert!(mode(&words(refused)).is_err(), "{refused}");
         }
@@ -1004,27 +1046,68 @@ mod tests {
         assert_eq!(round("--sitting 5c"), Round::C);
         assert_eq!(round("--sitting 5b"), Round::B);
         assert_eq!(round("--sitting 5a"), Round::A);
+        assert_eq!(round("--sitting 6"), Round::Six);
         assert_eq!(round("--sleep"), Round::Sleep);
         assert_eq!(round("--scripted"), Round::All);
+        assert_eq!(round("--scripted-6"), Round::SixScripted);
         assert_eq!(
-            ["5a", "5b", "5c", "5d", "all", "sleep"],
-            [Round::A, Round::B, Round::C, Round::D, Round::All, Round::Sleep].map(Round::word)
+            ["5a", "5b", "5c", "5d", "6", "all", "6", "sleep"],
+            [
+                Round::A,
+                Round::B,
+                Round::C,
+                Round::D,
+                Round::Six,
+                Round::All,
+                Round::SixScripted,
+                Round::Sleep,
+            ]
+            .map(Round::word)
         );
-        // Only the scripted run is scripted: it never sleeps the machine nor goes to full
+        // Only the two scripted runs are scripted: they never sleep the machine nor go to full
         // screen.
         assert!(Round::All.scripted());
-        for owner in [Round::A, Round::B, Round::C, Round::D, Round::Sleep] {
+        assert!(Round::SixScripted.scripted());
+        for owner in [
+            Round::A,
+            Round::B,
+            Round::C,
+            Round::D,
+            Round::Six,
+            Round::Sleep,
+        ] {
             assert!(!owner.scripted(), "{owner:?}");
         }
-        // The plain start prints the usage, which names the owner's start of round 5d.
+        // The plain start prints the usage, which names the owner's start of round 5d, and that
+        // of round 6.
         match mode(&[]) {
-            Err(usage) => assert!(usage.contains("--sitting 5d"), "{usage}"),
+            Err(usage) => assert!(
+                usage.contains("--sitting 5d") && usage.contains("--sitting 6"),
+                "{usage}"
+            ),
             Ok(_) => panic!("the plain start opened a window"),
         }
         // `--sitting` with any other word, with none, or beside any other word.
         for refused in [
             "--sitting",
             "--sitting 5e",
+            "--sitting 06",
+            "--sitting 6a",
+            "--sitting six",
+            "--sitting 6 5d",
+            "--sitting 5d 6",
+            "--sitting 6 --scripted-6",
+            "--scripted-6 --sitting 6",
+            "--sitting 6 --scripted",
+            "--sitting 6 --sleep",
+            "--sitting 6 --sheets-out /x",
+            "--scripted-6 --into /x --sitting 6",
+            "--scripted-6 --scripted",
+            "--scripted --scripted-6",
+            "--scripted-6 --sleep",
+            "--scripted 6",
+            "--scripted6",
+            "6",
             "--sitting 5D",
             "--sitting 5C",
             "--sitting c",
@@ -1098,10 +1181,13 @@ mod tests {
             "--sitting 5b",
             "--sitting 5c",
             "--sitting 5d",
+            "--sitting 6",
             "--sleep",
             "--sheets-out /x",
             "--scripted",
             "--scripted --into /x",
+            "--scripted-6",
+            "--scripted-6 --into /x",
         ] {
             assert_eq!(tried(line, None), Ok(None), "{line}");
         }
@@ -1123,14 +1209,18 @@ mod tests {
             tried("--into /x --scripted", Some("free:5000")),
             Ok(hide("free", 5000))
         );
-        // With the word, a start that is not `--scripted` is refused, a sitting among them, whatever its form.
+        // With the word, a start that is not `--scripted` is refused, a sitting among them, and
+        // round 6's scripted pass, whatever its form.
         for line in [
             "--sitting 5a",
             "--sitting 5b",
             "--sitting 5c",
             "--sitting 5d",
+            "--sitting 6",
             "--sleep",
             "--sheets-out /x",
+            "--scripted-6",
+            "--scripted-6 --into /x",
         ] {
             for word in ["click-mid-2:600", "", "nonsense"] {
                 let refused = tried(line, Some(word)).expect_err(line);
@@ -1158,11 +1248,12 @@ mod tests {
     }
 
     #[test]
-    fn only_the_sittings_of_5b_5c_and_5d_are_runs_with_the_pad() {
+    fn only_the_sittings_of_5b_5c_5d_and_6_are_runs_with_the_pad() {
         assert!(Round::B.pad());
         assert!(Round::C.pad());
         assert!(Round::D.pad());
-        for without in [Round::A, Round::All, Round::Sleep] {
+        assert!(Round::Six.pad());
+        for without in [Round::A, Round::All, Round::SixScripted, Round::Sleep] {
             assert!(!without.pad(), "{without:?}");
         }
     }
