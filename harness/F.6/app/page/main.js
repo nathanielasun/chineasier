@@ -7820,12 +7820,13 @@ function scriptedSix(n, scene, camera) {
     click("up");
     await pause(400);
 
-    // 2. The same touch over three other words, resting 300 ms on the second: nothing more lights.
+    // 2. The same touch over three other words, resting at least 300 ms on the second: nothing more lights. The wait
+    // is 350 ms, since the rest is reckoned between the two moves' stamps, and a move onto C stamped late shortens it.
     await mark("2", { b: node(B2), c: node(C2), d: node(D2) });
     touch(1, "moved", onTile(B2));
     await pause(200);
     touch(1, "moved", onTile(C2));
-    await pause(300);
+    await pause(350);
     touch(1, "moved", onTile(D2));
     await pause(200);
     touch(1, "ended", onTile(D2));
