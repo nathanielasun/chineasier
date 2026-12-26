@@ -7056,24 +7056,50 @@ async function sessionSix(face) {
  * The stretches of round 6 (the plan of round 6, section 3, "The loop of stretches"), its own loop, since
  * `padLeg` offers N only after a cut and returns after one run. It keeps `padLeg`'s steps exactly, which are what
  * makes a let-go end the leg. For each stretch: the sheet that is next drawn still behind the panel and named in
- * the band; the panel that asks for T (`askHold`, with N offered from the first), where anything but `held` ends
- * the session; `hold.cut` cleared and `hold.leg` set, the stretch run (in a scripted run as `tried` runs it, and
- * otherwise only where the pad is held, else the cause of its last let-go is the cut), `hold.leg` cleared, the
- * cause read from `hold.cut` and cleared, and the pad let go by the page; then the `stretch` line, with the cause
- * of the let-go that ended it or `ceiling`, and its length in s. A scripted pass makes two stretches and ends.
+ * the band; a listener for S alone, which changes the sheet that is next, draws it and names it (2.9), from before
+ * the panel until it is left; the panel that asks for T (`askHold`, with N offered from the first), where anything
+ * but `held` ends the session; `hold.cut` cleared and `hold.leg` set, the stretch run (in a scripted run as `tried`
+ * runs it, and otherwise only where the pad is held, else the cause of its last let-go is the cut), `hold.leg`
+ * cleared, the cause read from `hold.cut` and cleared, and the pad let go by the page; then the `stretch` line, with
+ * the cause of the let-go that ended it or `ceiling`, and its length in s. A scripted pass makes two stretches,
+ * playing S while the second one's panel waits, and ends.
  */
 async function stretchesSix() {
   part = "stretches";
   await setPadPart(SIX_ENTRY.part);
-  const next = 0;
+  /** The sheet that is next, among `SHEETS_SIX`, which `S` changes on the panel. */
+  let next = 0;
   for (let n = 1; ; n++) {
-    const sheet = SHEETS_SIX[next];
-    drawStill(scenes[sheet.name], { cx: 0, cy: 0, p: MIDDLE_OF_READ });
-    note(`Next: the sheet of ${sheet.words} words.`);
-    const got = await askHold(
-      "Use the map",
-      `<p>Press <kbd>T</kbd> to hold the pad and use the sheet named in the band beneath the map, for as long as you
-       like. Leaving the stretch out with <kbd>N</kbd> ends the session.</p>
+    const drawNext = () => {
+      const sheet = SHEETS_SIX[next];
+      drawStill(scenes[sheet.name], { cx: 0, cy: 0, p: MIDDLE_OF_READ });
+      note(`Next: the sheet of ${sheet.words} words. S changes it.`);
+    };
+    drawNext();
+    // S alone, from before the panel asks for T until it is left, changes the sheet that is next (2.9).
+    const onS = (event) => {
+      if (event.metaKey || event.ctrlKey || event.altKey || event.repeat) return;
+      if (keyOf(event.code) !== "s") return;
+      event.preventDefault();
+      next = (next + 1) % SHEETS_SIX.length;
+      drawNext();
+    };
+    window.addEventListener("keydown", onS);
+    // A scripted pass plays S while the second stretch's panel waits (`askHold` waits PANEL_MS in it), so that the
+    // listener has run before the owner's sitting and the second stretch is on the other sheet.
+    if (plan.scripted && n === 2) {
+      setTimeout(() => {
+        line("played", { what: "key", leg: "none", n: 1 });
+        play("s");
+      }, PANEL_MS / 2);
+    }
+    let got;
+    try {
+      got = await askHold(
+        "Use the map",
+        `<p>Press <kbd>T</kbd> to hold the pad and use the sheet named in the band beneath the map, for as long as you
+       like. Before that, <kbd>S</kbd> changes the sheet, between the sheets of 13,000 words and of 60,000. Leaving
+       the stretch out with <kbd>N</kbd> ends the session.</p>
        <p>One finger moves the blue line, and the trackpad taps as the line comes onto a word. A press of the
        trackpad picks the word the line is round, and the picked word turns into a blue plate. A light tap picks
        nothing: it only moves the line. If your finger slips onto the next word just as you press, the press picks
@@ -7091,9 +7117,13 @@ async function stretchesSix() {
        sheet's edge, finds some.</p>
        <p>A stretch is best ended with <kbd>Escape</kbd>, since its lines are written as it ends. It also ends after
        sixty seconds without a touch or a key, and after five minutes at the most; then this panel comes back.</p>`,
-      { leave: true, offered: true },
-    );
+        { leave: true, offered: true },
+      );
+    } finally {
+      window.removeEventListener("keydown", onS);
+    }
     if (got !== "held") break;
+    const sheet = SHEETS_SIX[next];
     /** The stretch's length in s, from its leg's first frame to its last; 0 where it never ran. */
     let secs = 0;
     hold.cut = null;
