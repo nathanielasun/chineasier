@@ -85,7 +85,7 @@ import {
 } from "./choices.js";
 import { FamilyIndex } from "./families.js";
 import { Taps, PATTERNS, MAIN_UNCHOSEN, probeGaps, kindSchedule } from "./taps.js";
-import { STRETCH_MAX_S, lightsFor, lightsShown } from "./six.js";
+import { STRETCH_MAX_S, middleOf, keepCase, keepAt, slideLimit, latchOf, lightsFor, lightsShown } from "./six.js";
 
 const PIXI = window.PIXI;
 
@@ -496,8 +496,8 @@ function layoutStage(kind) {
  * slides and pinches move it, and `=` and `-` (round 5a's legs). `keys`: `=` and `-` alone, in round
  * 5b's legs with the pad, whose slides and pinches come on the pad's channel. `disc`: where not
  * null, the radius in units within which the stage's centre is held of the sheet's middle, in
- * place of the box of round 5a's legs. `six`: while round 6's leg runs, its own state (`stretchSix`);
- * null at every other time.
+ * place of the box of round 5a's legs. `six`: while round 6's leg runs, its own state (`stretchSix`),
+ * through which the channel's slides and pinches go to round 6's rules (`moveSix`); null at every other time.
  */
 const hands = { on: false, keys: false, disc: null, camera: null, min: 0, max: 0, slides: 0, pinches: 0, gesture: null, scene: null, six: null };
 
@@ -1201,12 +1201,15 @@ function clickUp(message) {
  * least from over it (`far`); and a slide that `holdOnSheet` brings back onto the disc's edge, once
  * for each arrival there (`edge`), the centre leaving the edge at a slide after which it lies more
  * than one unit inside the disc. The keys `=` and `-` make none.
+ *
+ * In round 6's leg, while its state stands (`hands.six`), both go to round 6's own rules (`moveSix`).
  */
 function onMove(event) {
   if (probe && probe.move) {
     probe.move(event);
     return;
   }
+  if (hands.six !== null) return moveSix(event);
   if (!movesLeg || !hands.camera) return;
   applied.events += 1;
   const c = hands.camera;
@@ -7131,8 +7134,15 @@ async function stretchSix(n, sheet) {
   const onKey = (event) => {
     // After the leg's last frame its lines are written while this listener stands: it then reads nothing.
     if (!running || !movesLeg) return;
-    if (event.metaKey || event.ctrlKey || event.altKey || event.repeat) return;
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
     const k = keyOf(event.code);
+    // `=` and `-` are heard here, `hands.keys` being false, and a repeat steps as a press does (2.7).
+    if (k === "=" || k === "-") {
+      event.preventDefault();
+      keySix(k === "=" ? ZOOM_STEP : 1 / ZOOM_STEP, event.repeat === true);
+      return;
+    }
+    if (event.repeat) return;
     if (k === "w") {
       event.preventDefault();
       const at = sinceLegBegan();
@@ -7205,6 +7215,90 @@ function penSix(event) {
   const six = hands.six;
   if (six === null || event.kind !== "down") return;
   six.downAt = sinceLegBegan();
+  // A `down` ends the pinch whose case the latch holds, unless it is the brush of a finger as the pinch lifts (2.7).
+  six.latch = latchOf(six.latch, { kind: "down", at: event.at, dx: 0, dy: 0 }).latch;
+}
+
+/**
+ * A `keep` line (the plan of round 6, section 2.10): a change of distance by a key or a pinch (`by`) at the leg's
+ * time `at`, its case and tile as `keepCase` gave them, the kept middle in units or `none`, and `p` as it stood
+ * when the case was asked.
+ */
+function keepLineSix(by, kase, at, p) {
+  const scene = hands.scene;
+  const M = kase.tile >= 0 ? middleOf(scene, kase.tile) : null;
+  line("keep", { at, by, case: kase.kind, tile: nodeOf(scene, kase.tile), mx: M === null ? "none" : M.x, my: M === null ? "none" : M.y, p });
+}
+
+/**
+ * The keys `=` and `-` in round 6's leg (the plan of round 6, section 2.7), `step` the factor of the distance
+ * (`zoom_step` or its inverse) and `repeat` whether the press is a repeat. The case is asked at each, press or
+ * repeat, of the camera as it stands (`keepCase`): with a middle to keep (a pick's on the stage, or with no pick
+ * the line's), one step about it and no easing (`keepAt`), which the disc does not pull back; with none, one step
+ * about the stage's centre, which a slide's limit never moves. A step that changes nothing, at a limit, writes no
+ * line; any other writes its `keep` line.
+ */
+function keySix(step, repeat) {
+  const c = hands.camera;
+  const scene = hands.scene;
+  const at = sinceLegBegan();
+  const kase = keepCase({ picked: scene.picked, line: scene.selected, scene, camera: c, stage });
+  const p = c.p;
+  const next = clamp(p * step, hands.min, hands.max);
+  if (next === p) return;
+  if (kase.kind === "free") c.p = next;
+  else Object.assign(c, keepAt(c, middleOf(scene, kase.tile), next, hands.min, hands.max));
+  keepLineSix("key", kase, at, p);
+}
+
+/**
+ * The channel's slides and pinches in round 6's leg (the plan of round 6, section 2.7), from `onMove`'s one line on
+ * `hands.six`: nothing once the leg's last frame has run (`running` null or `movesLeg` false), nor before its first
+ * frame, before which its line and pick are not yet cleared. A `scroll` slides the sheet under the limit of a slide
+ * (`slideLimit`), which never jumps it back and never takes it further past the disc than it stands, and one with
+ * a delta drops the latch. A `magnify` belongs to the latch in force, or sets one (`latchOf`, on the application's
+ * clock), whose case is asked then, of the camera as it stands (`keepCase`), with its `keep` line, and held for the
+ * pinch: with a middle to keep, `p` changes about it (`keepAt`); with none, about the point between the fingers, as
+ * before, under the limit of a slide. Neither calls `zoomAt` or `holdOnSheet`.
+ */
+function moveSix(event) {
+  const six = hands.six;
+  if (!running || !movesLeg || running.camera === null || !hands.camera) return;
+  const c = hands.camera;
+  const scene = hands.scene;
+  applied.events += 1;
+  if (event.kind === "scroll") {
+    hands.slides += 1;
+    six.latch = latchOf(six.latch, { kind: "scroll", at: event.at, dx: event.dx, dy: event.dy }).latch;
+    const to = slideLimit(c, { cx: c.cx - event.dx / c.p, cy: c.cy - event.dy / c.p }, hands.disc);
+    c.cx = to.cx;
+    c.cy = to.cy;
+    return;
+  }
+  hands.pinches += 1;
+  const at = sinceLegBegan();
+  const p = c.p;
+  const l = latchOf(six.latch, { kind: "magnify", at: event.at, dx: 0, dy: 0 });
+  if (l.fresh) {
+    const kase = keepCase({ picked: scene.picked, line: scene.selected, scene, camera: c, stage });
+    six.latch = { ...l.latch, kind: kase.kind, tile: kase.tile };
+    keepLineSix("pinch", kase, at, p);
+  } else {
+    six.latch = l.latch;
+  }
+  const latch = six.latch;
+  const next = clamp(p * (1 + event.by), hands.min, hands.max);
+  if (latch.kind === "free") {
+    // The point of the sheet under the fingers stays under them, as `zoomAt` keeps it, under the slide's limit.
+    const x = (event.x - 0.5) * stage.width;
+    const y = (event.y - 0.5) * stage.height;
+    const to = slideLimit(c, { cx: c.cx + x / p - x / next, cy: c.cy + y / p - y / next }, hands.disc);
+    c.cx = to.cx;
+    c.cy = to.cy;
+    c.p = next;
+  } else {
+    Object.assign(c, keepAt(c, middleOf(scene, latch.tile), next, hands.min, hands.max));
+  }
 }
 
 /**
