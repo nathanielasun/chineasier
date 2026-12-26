@@ -3,7 +3,8 @@
 // harness/F.6/SESSION.md. The application says which round the session is of (`plan.round`):
 // `5a` (`--sitting 5a`), `5b` (`--sitting 5b`), `5c` (`--sitting 5c`), `5d` (`--sitting 5d`), `all`
 // (`--scripted`, the parts of 5a, then those of 5b, then those of 5c, then those of 5d) or `sleep`
-// (`--sleep`).
+// (`--sleep`); or `6`, round 6's free use after the test (`--sitting 6`, and its scripted pass
+// `--scripted-6`, which `plan.scripted` tells apart), whose part stands near the end of this file.
 //
 // Round 5b (the plan of round 5b, section 2) begins with its own start: the start lines, the
 // trial, the atlas at the height kept, the `kept` line, one reply each of `mid` and `full`, and
@@ -84,6 +85,7 @@ import {
 } from "./choices.js";
 import { FamilyIndex } from "./families.js";
 import { Taps, PATTERNS, MAIN_UNCHOSEN, probeGaps, kindSchedule } from "./taps.js";
+import { STRETCH_MAX_S } from "./six.js";
 
 const PIXI = window.PIXI;
 
@@ -101,9 +103,9 @@ const PIXI = window.PIXI;
 const nativeKeys = { on: false };
 /**
  * The owner's sittings that are runs with the pad, as `pad_hello` and the `session` line name them: 5b,
- * and from round 5c on 5c, and from round 5d on 5d.
+ * and from round 5c on 5c, from round 5d on 5d, and from round 6 on 6, which its scripted pass is not.
  */
-const SITTINGS_WITH_THE_PAD = ["5b", "5c", "5d"];
+const SITTINGS_WITH_THE_PAD = ["5b", "5c", "5d", "6"];
 window.addEventListener(
   "keydown",
   (event) => {
@@ -494,9 +496,10 @@ function layoutStage(kind) {
  * slides and pinches move it, and `=` and `-` (round 5a's legs). `keys`: `=` and `-` alone, in round
  * 5b's legs with the pad, whose slides and pinches come on the pad's channel. `disc`: where not
  * null, the radius in units within which the stage's centre is held of the sheet's middle, in
- * place of the box of round 5a's legs.
+ * place of the box of round 5a's legs. `six`: while round 6's leg runs, its own state (`stretchSix`);
+ * null at every other time.
  */
-const hands = { on: false, keys: false, disc: null, camera: null, min: 0, max: 0, slides: 0, pinches: 0, gesture: null, scene: null };
+const hands = { on: false, keys: false, disc: null, camera: null, min: 0, max: 0, slides: 0, pinches: 0, gesture: null, scene: null, six: null };
 
 /**
  * Gives the owner's hands `scene` with the camera `camera` (kept by reference, so that a sheet
@@ -6947,6 +6950,248 @@ async function questionsD(entry) {
   return true;
 }
 
+// ---------------------------------------------------------------- round 6
+
+/*
+ * Round 6 (the plan of round 6): free use of the map after the test, opened by the owner, to try by hand what
+ * file 08 gained from the sitting of round 5d. Nothing is measured and nothing is asked at the end. Its session
+ * (`sessionSix`) is the round's panel, the start as round 5d has it, the way out and the trial as round 5d has
+ * them (`wayOutC`, whole), the stretches as often as the owner likes (`stretchesSix`), and the end (`done`).
+ * `--sitting 6` is the owner's, with the pad; `--scripted-6` is an agent's, without it, which passes every panel
+ * by itself and makes two stretches, one on each sheet (the plan's section 5, `scriptedSix`).
+ *
+ * Every rule of the round is taken in its own leg alone, `six`, whose entry carries the switch (`six: true`,
+ * read by `sixOn`). The shared functions read the switch, each at one branch, and with it off do what they did.
+ */
+
+/** The entry of round 6's leg, as `dLeg.entry` holds it: it carries the switch (`sixOn`), and no other entry does. */
+const SIX_ENTRY = { part: 1, leg: "six", six: true };
+
+/**
+ * Whether `d`, the leg of round 5d's kind that runs (`dLeg`, or null), is round 6's leg: the switch that every
+ * new behaviour of round 6 is taken behind (the plan of round 6, section 2.1).
+ */
+function sixOn(d) {
+  return d !== null && d.entry !== null && d.entry.six === true;
+}
+
+/** The sheets of a stretch of round 6, in the order `S` takes them (2.9), with the words the band names each by. */
+const SHEETS_SIX = [
+  { name: "mid", words: "13,000" },
+  { name: "full", words: "60,000" },
+];
+
+/**
+ * The length of each stretch of a scripted pass, in s, its ceiling, until the scripted pass sizes each stretch to
+ * the steps it plays (the plan of round 6, section 5).
+ */
+const SCRIPTED_STRETCH_S = 20;
+
+/**
+ * Round 6's session (the plan of round 6, section 1): the round's panel and Return, full screen in the owner's
+ * sitting (a scripted run never goes to full screen), the start as round 5d has it (`startParts`, then the sheets
+ * `mid` and `full` made ready by `startD`), the way out and the trial whole (`wayOutC`), the stretches
+ * (`stretchesSix`), and the end (`done`). Round 6 measures nothing, so no panel asks for mains power, which
+ * round 5d's did for its frames (the builder's choice: the plan's section 1 lists no such panel). Where
+ * `wayOutC` gives `false` it has ended the session itself, and nothing follows it.
+ */
+async function sessionSix(face) {
+  show(
+    "Round 6",
+    `<p>This session is free use of the map, after the test. Nothing is measured, and nothing is asked at the end:
+     use the map for about as long as you like, in stretches of up to five minutes, and end the session when you
+     have seen enough. It lets you try what the text of the map gained from the last sitting: the picked word keeps
+     its threads, a light tap picks nothing, a change of distance goes by the picked word and comes to it when it is
+     off the stage, and a picked word can be let go.</p>
+     <p>At times the pointer will be frozen and hidden. The way out is on the sheet, and the band beneath the map
+     shows its first three steps whenever the pad is held.</p>
+     <p>Press <kbd>Return</kbd> to go to full screen.</p>`,
+  );
+  await key(["Enter"], "Enter");
+  if (!plan.scripted) {
+    await invoke("set_full", { on: true });
+    await settle();
+  }
+  await startParts(face);
+  part = "start";
+  show("Starting", "<p>Nothing to do: wait while the page prepares the sheets, about half a minute.</p>");
+  await painted();
+  await startD();
+  if (!(await wayOutC())) return;
+  await stretchesSix();
+  await setPadPart(2);
+  await done();
+}
+
+/**
+ * The stretches of round 6 (the plan of round 6, section 3, "The loop of stretches"), its own loop, since
+ * `padLeg` offers N only after a cut and returns after one run. It keeps `padLeg`'s steps exactly, which are what
+ * makes a let-go end the leg. For each stretch: the sheet that is next drawn still behind the panel and named in
+ * the band; the panel that asks for T (`askHold`, with N offered from the first), where anything but `held` ends
+ * the session; `hold.cut` cleared and `hold.leg` set, the stretch run (in a scripted run as `tried` runs it, and
+ * otherwise only where the pad is held, else the cause of its last let-go is the cut), `hold.leg` cleared, the
+ * cause read from `hold.cut` and cleared, and the pad let go by the page; then the `stretch` line, with the cause
+ * of the let-go that ended it or `ceiling`, and its length in s. A scripted pass makes two stretches and ends.
+ */
+async function stretchesSix() {
+  part = "stretches";
+  await setPadPart(SIX_ENTRY.part);
+  const next = 0;
+  for (let n = 1; ; n++) {
+    const sheet = SHEETS_SIX[next];
+    drawStill(scenes[sheet.name], { cx: 0, cy: 0, p: MIDDLE_OF_READ });
+    note(`Next: the sheet of ${sheet.words} words.`);
+    const got = await askHold(
+      "Use the map",
+      `<p>Press <kbd>T</kbd> to hold the pad and use the sheet named in the band beneath the map, for as long as you
+       like. Leaving the stretch out with <kbd>N</kbd> ends the session.</p>
+       <p>One finger moves the blue line, and the trackpad taps as the line comes onto a word. A press of the
+       trackpad picks the word the line is round, and the picked word turns into a blue plate. A light tap picks
+       nothing: it only moves the line. If your finger slips onto the next word just as you press, the press picks
+       the word it came from. Press <kbd>W</kbd> each time a press picks a word you did not mean.</p>
+       <p>The threads of the picked word stay lit wherever your finger goes. With no word picked, threads come to a
+       word only when your finger rests on it; they stay when you lift, and go when the blue line leaves the
+       word.</p>
+       <p>Two fingers slide and pinch, and <kbd>=</kbd> and <kbd>-</kbd> bring the sheet nearer and further. The
+       sheet grows and shrinks about the picked word, and where the picked word is off the stage it comes to it.
+       With no word picked, it goes by the word the blue line is round, where that word is on the stage.</p>
+       <p><kbd>X</kbd> lets the picked word go. It stands in for Escape in this trial only: in the program Escape
+       lets a selection go, but here Escape gives the pointer back and ends the stretch. A press also lets the
+       picked word go, but only where the touch began on paper and has reached no word. Paper is a place with no
+       tile, not the line between two plates, and close in there is often none: <kbd>-</kbd>, or a slide to the
+       sheet's edge, finds some.</p>
+       <p>A stretch is best ended with <kbd>Escape</kbd>, since its lines are written as it ends. It also ends after
+       sixty seconds without a touch or a key, and after five minutes at the most; then this panel comes back.</p>`,
+      { leave: true, offered: true },
+    );
+    if (got !== "held") break;
+    /** The stretch's length in s, from its leg's first frame to its last; 0 where it never ran. */
+    let secs = 0;
+    hold.cut = null;
+    hold.leg = true;
+    const run = async () => {
+      // A try run again after one whose page was hidden (`repeated`) must not find the first try's cause.
+      hold.cut = null;
+      secs = await stretchSix(n, sheet);
+    };
+    if (plan.scripted) await tried(run);
+    else if (hold.on) await run();
+    else hold.cut = (hold.last && hold.last.cause) || "none";
+    hold.leg = false;
+    const cut = hold.cut;
+    hold.cut = null;
+    await letGo();
+    line("stretch", { n, sheet: sheet.name, ended: cut ?? "ceiling", secs });
+    await flush();
+    if (plan.scripted && n === 2) break;
+  }
+  note("");
+}
+
+/**
+ * One stretch of round 6, its `n`th, on the sheet `sheet` (the plan of round 6, sections 2 and 3): the leg `six`,
+ * a sibling of `free` with the pad held, opening with nothing picked, the line on no tile, nothing lit, and the
+ * sheet's middle at the stage's centre at 6.125 px to a unit; moved by two fingers within 6.125 to 48 px to a unit
+ * on the disc of the sheet's reach; its entry carries the switch. It has no change of sheet, so `clearForSheetD`
+ * is not called (2.9), and no key `M`. W writes a `wrong` line naming the last click down or lift, as in `free`;
+ * the leg's key listener is added at its first frame and removed as it ends, and does nothing once the leg's last
+ * frame has run. The leg's own state, `hands.six`, is made as it begins and is null again as it ends. It ends at
+ * its ceiling, `STRETCH_MAX_S` (in a scripted pass the length the scripted pass gives), or at once where the pad
+ * is let go. Gives its length in s, from its first frame to its last.
+ */
+async function stretchSix(n, sheet) {
+  const scene = scenes[sheet.name];
+  const camera = { cx: 0, cy: 0, p: MIDDLE_OF_READ };
+  scene.lights.reset(-1);
+  setHands(scene, camera, MIDDLE_OF_READ, P_NEAR, true);
+  // The leg's state at its start (the lead's decision 5 of the plan's section 4).
+  hands.six = {
+    latch: null,
+    glide: null,
+    drop: { dropping: false, last: null, zero: false },
+    shown: { kind: "none", tile: -1 },
+    downAt: null,
+    letGo: null,
+  };
+  /** The time of the leg's last frame drawn, in ms of the leg. */
+  let lastAt = 0;
+  /** The last click down or lift of the leg, `{ what, n, at }`, which W names; null before either. */
+  let last = null;
+  const onKey = (event) => {
+    // After the leg's last frame its lines are written while this listener stands: it then reads nothing.
+    if (!running || !movesLeg) return;
+    if (event.metaKey || event.ctrlKey || event.altKey || event.repeat) return;
+    const k = keyOf(event.code);
+    if (k === "w") {
+      event.preventDefault();
+      const at = sinceLegBegan();
+      line("wrong", {
+        at,
+        leg: "six",
+        after: last === null ? "none" : last.what,
+        n: last === null ? "none" : last.n,
+        ago_ms: last === null ? "none" : at - last.at,
+      });
+    }
+  };
+  const script = plan.scripted ? scriptedSix(n, scene, camera) : null;
+  try {
+    await leg("six", scene, {
+      secs: script !== null ? script.secs : STRETCH_MAX_S,
+      hand: true,
+      pFrom: MIDDLE_OF_READ,
+      pTo: P_NEAR,
+      roundB: true,
+      moves: true,
+      families: true,
+      touch: { select: true, hook: null, taps: true },
+      roundD: {
+        entry: SIX_ENTRY,
+        shown: null,
+        onClick: (down) => {
+          last = { what: "click", n: down.n, at: down.at };
+        },
+        onLift: (lift) => {
+          last = { what: "lift", n: lift.n, at: lift.at };
+        },
+      },
+      before: (k, at) => {
+        if (k === 0) {
+          tapsLineD();
+          line("show", { sheet: scene.name, at: 0, p: hands.camera.p });
+          window.addEventListener("keydown", onKey);
+        }
+        if (script !== null) script.step(k, at);
+      },
+      path: (k, at) => {
+        lastAt = at;
+        return { ...hands.camera };
+      },
+      band: () => `${sheet.words} words. X lets the picked word go. W: a press that picked a word you did not mean. = and -: nearer and further.`,
+      extra: tapsFieldsD(),
+    });
+  } finally {
+    window.removeEventListener("keydown", onKey);
+    hands.six = null;
+    hands.disc = null;
+  }
+  scene.lights.reset(-1);
+  return lastAt / 1000;
+}
+
+/**
+ * THE PLACE OF THE SCRIPTED PASS of round 6 (the plan of round 6, section 5), which `--scripted-6` plays and the
+ * last stage of the round's build writes. Given the stretch's number `n` (1 or 2), its scene, and its camera (the
+ * owner's hands', which the leg moves and keeps by reference), it gives `{ secs, step }`: `secs`, the stretch's
+ * length in s, which is its ceiling; and `step(k, at)`, which the leg calls before each of its frames `k`, at its
+ * time `at` in ms, once the first frame's own work is done (its `taps` and `show` lines and the key listener), and
+ * which plays the touches, clicks, pinches, slides and keys due by then. Until it is written it plays nothing, and
+ * each stretch runs to `SCRIPTED_STRETCH_S`.
+ */
+function scriptedSix(n, scene, camera) {
+  return { secs: SCRIPTED_STRETCH_S, step: () => {} };
+}
+
 /**
  * The last panel: where the log is, in text that can be copied, and that the lead works out
  * the results: the owner makes no folder and runs no reckoning. The `done` line is written once
@@ -7052,7 +7297,7 @@ async function startLines() {
 }
 
 /**
- * What the window says where, in the owner's sitting of 5b, 5c or 5d, the application's key monitor is
+ * What the window says where, in the owner's sitting of 5b, 5c, 5d or 6, the application's key monitor is
  * not in place (`pad_hello`): T, which only the monitor reads, would reach nothing, and no panel would
  * say why.
  */
@@ -7071,7 +7316,7 @@ async function main() {
     if (document.visibilityState === "hidden") pageSeen();
   }
   await startLines();
-  // The owner's sittings of 5b, 5c and 5d alone, before any panel asks for anything: never a scripted
+  // The owner's sittings of 5b, 5c, 5d and 6 alone, before any panel asks for anything: never a scripted
   // run or 5a.
   if (SITTINGS_WITH_THE_PAD.includes(plan.round) && !plan.scripted && hello.monitor !== true) {
     await failed(NO_MONITOR);
@@ -7098,6 +7343,7 @@ async function main() {
   if (plan.round === "5b") await sessionB(face);
   else if (plan.round === "5c") await sessionC(face);
   else if (plan.round === "5d") await sessionD(face);
+  else if (plan.round === "6") await sessionSix(face);
   else await session(face);
 }
 
