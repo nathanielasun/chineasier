@@ -755,7 +755,7 @@ rule of the forms of 5a, 5b and 5c stands for every line that this section does 
 
 A `target` line without these fields is read as `mark=none tempt=none from=none`.
 
-`target n=4 leg=marks tile=w03307 chars=2 w=3 h=2 mm_w=2.154 mm_h=1.437 shown_at=81233412.5 p=6.125 ring=none mark=plate tempt=none from=none plate=filled value=0.71`
+`target n=4 leg=marks tile=w:3307 chars=2 w=3 h=2 mm_w=2.154 mm_h=1.437 shown_at=81233412.5 p=6.125 ring=none mark=plate tempt=none from=none plate=filled value=0.71`
 
 **`select … by=<down, move, cancel, script or lift>`.** 5b's line, with one value more. `by=lift` is written where the take-back at a lift moves the line, directly after its `lift` line. Four more rules hold in round 5d's legs:
 
