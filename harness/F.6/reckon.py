@@ -1971,6 +1971,15 @@ class Given:
     5d has no legs of 5d, and its statements of 5d lack their legs), and one of `both` for 5a and 5b."""
 
     def __init__(self, sessions: list[Session]) -> None:
+        # A session of round 6, free use after the test was finished, gives no result and fails nothing: each is left out
+        # first, with a line that says so, so that nothing below sees it (the plan of round 6, section 3).
+        kept: list[Session] = []
+        for session in sessions:
+            if session.round == "6":
+                print(f"left out {session.stamp} (a session of round 6, free use after the test, which gives no result)")
+            else:
+                kept.append(session)
+        sessions = kept
         by_round: dict[str, Session] = {}
         for session in sessions:
             if session.round not in ROUNDS:
