@@ -3,9 +3,127 @@
 > **The sittings of this test are over.** Round 5d, the last, was sat on 22 December 2026,
 > on the marks in blue. The results are the files named `sNNN.json` in this folder. The harness
 > stays as a reference until the map is built (the outline, `docs/orchestration/README.md`,
-> section 4), and nothing more is asked of you. The text below is kept as it was written for
-> the sittings. The tests and the gate's runs that it speaks of are no longer made: the
-> tests stand at commit `53c0ef2`.
+> section 4), and nothing more of the test is asked of you. After it, by your decision, comes
+> round 6: free use of the map, which gives no result. Its section is next. The text after it
+> is kept as it was written for the sittings. The tests and the gate's runs that it speaks of
+> are no longer made: the tests stand at commit `53c0ef2`.
+
+## Round 6: free use after the test
+
+Round 6 came after the test was finished, by your decision, so that you can try by hand what
+file 08 gained from the sitting of round 5d, which no sitting has tried. It is free use only:
+nothing is measured, nothing is asked at the end, it gives no result, and it changes no
+statement of the test. Use the map for as long as you like.
+
+**What is in**, each as file 08 now has it:
+
+1. **The picked word keeps its threads.** A word you pick lights its families at once and
+   keeps them, wherever your finger goes, and no other word lights anything meanwhile.
+2. **A light tap picks nothing.** Only a press of the trackpad, down until it clicks, picks a
+   word. A light tap only moves the blue line.
+3. **A press forgives a slip, and a lift takes nothing back.** If your finger slips onto the
+   next word just as you press, the press picks the word it came from. Lifting your finger
+   never moves the blue line.
+4. **A change of distance goes by a word**: by the picked word where there is one, and with
+   none by the word the blue line is round. Where the picked word is off the stage, the view
+   glides to it.
+5. **Letting go of the picked word**: a press by a touch that began on paper and has reached
+   no word.
+6. **With no word picked, threads come only to a finger that rests** on a word. They stay
+   when you lift, and go when the blue line leaves the word.
+
+**What is not in:**
+
+- **Escape.** In file 08, Escape lets a selection go. Here it gives the pointer back at every
+  press, which is the way out, and it is not touched. In its place, for this trial only, the
+  key **X** lets the picked word go. That is your decision (Q188), for this trial only: it
+  decides nothing for the program or for the text, where Escape lets a selection go.
+- Cards, regions, the detail view, the arrow keys, search and attempts: the made-up sheets
+  have none of them.
+- A view further out than round 5d's free use went. A stretch opens at that furthest view.
+- Reduced motion.
+- Anything measured.
+
+The press on paper is often not there to make. Paper is a place with no tile, not the line
+between two plates, and close in there is often none on the stage, above all on the sheet of
+60,000 words. `-`, or a slide to the sheet's edge, finds some. That is why X is there.
+
+### Before you start
+
+- **Save and close what you cannot lose.** The last step of the way out logs you out of the
+  machine, as it always has.
+- **Keep the terminal that starts the harness open, behind its window.** It is a step of the
+  way out.
+- "Force Click and haptic feedback" stays on, as for round 5d, and every other setting of the
+  trackpad as it is.
+- The lead builds the harness for this round in its own copy of the repository. Start it from
+  that copy's top folder, as below, and do not build there yourself between the lead's build
+  and your session.
+- A second start while another session of the harness runs ends at once by itself, an
+  agent's scripted run among them. Wait until it has ended, and start again.
+
+### The command
+
+The lead gives you this round's two commands by their whole paths. The harness is started
+from the top folder of the copy `.worktrees/F.6`, which lies in the top folder of the
+repository:
+
+    cd .worktrees/F.6
+    harness/F.6/app/target/release/f6-harness --sitting 6
+
+The way out is as before ("The way out", below). Its sixth step, `f6-restore`, is run from
+that same copy's top folder:
+
+    harness/F.6/app/target/release/f6-restore
+
+If the harness ends at once with a sentence that names `F6_CURSOR_TRAP`, run `unset
+F6_CURSOR_TRAP` in that terminal and start it again, as for round 5d. Make no folder and run
+no reckoning. When the harness has closed, the terminal shows the session's folder as its
+last line: tell the lead, and give that line.
+
+### The keys
+
+The keys are read by their place on the keyboard, as an English keyboard marks them:
+
+- **Return** goes on. **Y** and **N** answer the two questions of the trial.
+- **T** holds the pad, where a panel asks for it, and nowhere else.
+- **S**, on the panel of a stretch, changes the sheet for that stretch, between the sheets of
+  13,000 words and of 60,000.
+- **N**, on the panel of a stretch, ends the session.
+- **Escape** lets the pad go and gives the pointer back, at every press. It also ends the
+  stretch, and it is the best way to end one, since a stretch's lines are written as it ends.
+- **X** lets the picked word go (above).
+- **W**: press it each time a press picks a word you did not mean.
+- **=** and **-** bring the sheet nearer and further.
+
+### The session
+
+- **The introduction.** Press Return. The window goes to full screen.
+- **The start** (about half a minute). Nothing to do but wait. Then the way out, whole, once
+  more: press Return when you have read it. Then the trial of five seconds, as in round 5d:
+  press T once, the pointer jumps to the middle of the window, stops and vanishes; touch the
+  trackpad once near its lower left corner; after five seconds the pointer comes back by
+  itself. Then the two questions, did the pointer vanish and did it come back. If you answer
+  that it did not come back, no stretch begins, and the window gives the keys that close the
+  harness.
+- **The stretches, as many as you like.** A panel says what the hand does, and the band
+  beneath the map names the sheet that is next, with that sheet drawn behind the panel. S
+  changes it. Press T to hold the pad and use the map. One finger moves the blue line, and
+  the trackpad taps as the line comes onto a word. A press picks the word the blue line is
+  round, and the picked word turns into a blue plate. Two fingers slide and pinch. The
+  stretch ends when the pad is let go: by Escape, by sixty seconds without a touch or a key,
+  or by anything else that lets it go. It also ends by itself after five minutes at the
+  most. Then the panel comes back, for the next stretch. Each stretch begins with nothing
+  picked, the blue line on no word, nothing lit, and the sheet's middle at the middle of the
+  stage at its furthest view.
+- **The end.** Press N on the panel of a stretch. The window says that the session is done
+  and shows its folder. Press Return to close the harness.
+
+## Round 5d's session (done)
+
+What follows, up to "Other ways to start it", is the sheet of round 5d as it was written for
+its sitting. Its parts "Before the session", "The way out" and "Installing, building and
+starting" are also the ones that round 6's section refers to.
 
 The plans that the harness's form (`SESSION.md`) and its files name were the lead's working
 papers for each round and are kept outside the repository. The form and the list of statements
@@ -359,6 +477,19 @@ trackpad tap or click anything.
   A click on it makes the harness the active application, with nothing in it to type into,
   until you click back into your own window. Its session is marked as scripted and gives no
   result: the reckoning only prints its numbers.
+- `harness/F.6/app/target/release/f6-harness --scripted-6` makes a session of round 6 with no
+  person, under the same conditions as `--scripted`: `F6_CURSOR_TRAP=1` in the same command,
+  `--into DIR` after it where its folder is to be made under DIR, the same small square at the
+  lower left corner of the screen, no full screen, no hold of the pad, no tap made and nothing
+  clicked. It passes round 6's panels, its start and its way out as `--scripted` passes round
+  5d's, and makes no trial. Then it plays two stretches, the first on the sheet of 13,000
+  words and the second on that of 60,000: made-up touches through the application's rule of
+  the finger, made-up clicks and their pressure into the application's own functions, slides
+  and pinches made up as in round 5b, and the keys of round 6 played inside the page. It lets
+  the pad go at the end of its first stretch by handing the page the message that the
+  application sends, which touches no pointer. It ends by itself within about three minutes.
+  Its session says `round=6` and is marked as scripted, and the reckoning leaves it out with a
+  printed line.
 - `harness/F.6/app/target/release/f6-harness --sheets-out DIR` writes the three made-up
   sheets, `day`, `mid` and `full`, into DIR as `day.json`, `mid.json` and `full.json` in the
   form of `SESSION.md`, prints their `sheet` lines, and ends without opening a window.
