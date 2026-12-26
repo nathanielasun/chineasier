@@ -7011,10 +7011,12 @@ const SHEETS_SIX = [
 ];
 
 /**
- * The length of each stretch of a scripted pass, in s, its ceiling, until the scripted pass sizes each stretch to
- * the steps it plays (the plan of round 6, section 5).
+ * The length of each stretch of round 6's scripted pass, in s, which is its ceiling (the plan of round 6, section 5,
+ * `scriptedSix`): the first, on the sheet of 13,000 words, plays about 25 s and ends by the let-go of its last step;
+ * the second, on the sheet of 60,000, plays about 20 s and runs to its ceiling. Each ceiling stands well after its
+ * steps, since a machine in use plays them late.
  */
-const SCRIPTED_STRETCH_S = 20;
+const SCRIPTED_STRETCH_S = [60, 40];
 
 /**
  * Round 6's session (the plan of round 6, section 1): the round's panel and Return, full screen in the owner's
@@ -7602,16 +7604,594 @@ function letGoSix(at) {
 }
 
 /**
- * THE PLACE OF THE SCRIPTED PASS of round 6 (the plan of round 6, section 5), which `--scripted-6` plays and the
- * last stage of the round's build writes. Given the stretch's number `n` (1 or 2), its scene, and its camera (the
+ * Round 6's scripted pass (the plan of round 6, section 5), which `--scripted-6` plays so that every new branch of
+ * the round runs once and leaves its line. Given the stretch's number `n` (1 or 2), its scene, and its camera (the
  * owner's hands', which the leg moves and keeps by reference), it gives `{ secs, step }`: `secs`, the stretch's
- * length in s, which is its ceiling; and `step(k, at)`, which the leg calls before each of its frames `k`, at its
- * time `at` in ms, once the first frame's own work is done (its `taps`, `mark` and `show` lines and the key
- * listener), and which plays the touches, clicks, pinches, slides and keys due by then. Until it is written it
- * plays nothing, and each stretch runs to `SCRIPTED_STRETCH_S`.
+ * ceiling (`SCRIPTED_STRETCH_S`), and `step(k, at)`, which the leg calls before each of its frames `k` at its time
+ * `at`, once the first frame's own work is done.
+ *
+ * The play is one script, begun at the first frame, which waits on the leg's frames and on its timers (`later`,
+ * cancelled as the leg ends), and plays as a hand does: touches and clicks through a `Player`, slides and pinches
+ * through `play_events`, which reach `onMove` as a hand's do, keys by `play` after `coreNow` (2.8, "The key's
+ * time"), a repeat as a key event it makes with `repeat: true`, the late click of step 5 as a message handed to
+ * `onClick`, and the let-go of step 18 as one handed to `onMode`, which touches no pointer. Each step begins with a
+ * `script-step` line (harness/F.6/SESSION.md), which names it, its tiles and the application's time, for the script
+ * in the thread folder that reads the log; a step's later moments that the reading needs have `script-step` lines of
+ * their own, with `part`.
+ *
+ * The first stretch, on the opening view of the sheet of 13,000 words, plays steps 1, 2, 5b, 3, 4, 5a, 5, 17, 15,
+ * 14 and 16, and then 18, which ends it. The second, on the sheet of 60,000, picks the word nearest the middle and
+ * plays 6, 7, 8, 9, 10, 10a, 11, 12 and 13 about it and then about two others, and runs to its ceiling. Every touch
+ * is lifted before a step that wants none, since the pen takes no touch until every finger has lifted. A wait that
+ * a rule bounds from above is as short as the play allows ("The windows" of section 5), and one bounded from below
+ * is generous. Its state is all its own, since a try run again calls it anew; once its leg has ended it plays
+ * nothing more.
  */
 function scriptedSix(n, scene, camera) {
-  return { secs: SCRIPTED_STRETCH_S, step: () => {} };
+  /** How long the script waits after the leg's first frame before its first step, in ms. */
+  const SETTLE_MS = 500;
+  /** How far past the stage's right edge a slide takes a picked word's middle, in px (steps 8 to 12). */
+  const OFF_PX = 150;
+  /** The gap between two played slides or pinches in a run of them, in ms: a frame of the trackpad's. */
+  const EVENT_MS = 17;
+  /** The point of the trackpad where a finger brushes it as a pinch lifts (steps 7 and 10) and touches in step 11. */
+  const BRUSH = { x: 0.5, y: 0.85 };
+  /** The two fingers held down for a pinch of step 16, away from the stage's middle, and their middle (0.35, 0.45). */
+  const HELD = [
+    { x: 0.3, y: 0.4 },
+    { x: 0.4, y: 0.5 },
+  ];
+  const player = new Player("six");
+  const hit = indexes[scene.name].hit;
+  /** The leg's own state once the script has begun, by which it knows that its leg still runs. */
+  let six = null;
+  const gone = new Error("the leg has ended");
+  const check = () => {
+    if (six === null || hands.six !== six || running === null) throw gone;
+  };
+  /** The frames' waiters, each `{ test, resolve, end }`: resolved with true at the first frame where `test` holds, or with false at `end`. */
+  const waiters = [];
+  const until = (test, ms = 2000) => new Promise((resolve) => waiters.push({ test, resolve, end: sinceLegBegan() + ms }));
+  const pause = (ms) => new Promise((resolve) => later(ms, resolve));
+
+  const mid = (t) => middleOf(scene, t);
+  const node = (t) => nodeOf(scene, t);
+  /** The point of the trackpad over the sheet's point (x, y), at the camera as it stands. */
+  const padAt = (x, y) => sheetToPad(x, y, hands.camera, stage);
+  /** The point of the trackpad over a tile's middle, `dx` units to its right. */
+  const onTile = (t, dx = 0) => padAt(mid(t).x + dx, mid(t).y);
+  /** Where a tile's middle stands on the stage, in px from its centre. */
+  const fromCentre = (t) => ({ x: (mid(t).x - hands.camera.cx) * hands.camera.p, y: (mid(t).y - hands.camera.cy) * hands.camera.p });
+  const shownAt = (t) => Math.abs(fromCentre(t).x) <= stage.width / 2 && Math.abs(fromCentre(t).y) <= stage.height / 2;
+  /** The word tiles wholly on the stage, at least two units in, nearest the stage's centre first, but those in `not`. */
+  const nearest = (not = new Set()) =>
+    onStage(scene, stage, hands.camera, not)
+      .map((t) => ({ t, d: Math.hypot(fromCentre(t).x, fromCentre(t).y) }))
+      .sort((u, v) => u.d - v.d)
+      .map((u) => u.t);
+
+  const touch = (id, phase, point) => {
+    check();
+    player.add([{ at: 0, id, phase, x: point.x, y: point.y }]);
+    player.frame(Infinity);
+  };
+  const click = (edge, pressure = false) => {
+    check();
+    player.clicks([{ at: 0, click: edge, pressure }]);
+    player.frame(Infinity);
+  };
+  const events = (list) => {
+    check();
+    line("played", { what: "events", leg: "six", n: list.length });
+    invoke("play_events", { events: list }).catch((error) => tell(`six: the played events were refused: ${error}`));
+  };
+  /** `count` slides that move the sheet by (dx, dy) px in all, `EVENT_MS` apart from `from`. */
+  const scrolls = (dx, dy, count, from = 0) => Array.from({ length: count }, (_, i) => ({ after_ms: from + EVENT_MS * i, kind: "scroll", dx: dx / count, dy: dy / count }));
+  /** `count` pinch events of `by` each, `EVENT_MS` apart from `from`. */
+  const magnifies = (by, count, from = 0) => Array.from({ length: count }, (_, i) => ({ after_ms: from + EVENT_MS * i, kind: "magnify", by }));
+  /** The keys in the order they were asked for, each after the one before. */
+  let keys = Promise.resolve();
+  /**
+   * Plays the key `k`, a repeat where asked, with the application's time read as it is played (`lastKeyAt`), as
+   * round 5c plays Space and as `onKeyMessage` gives a real key's; gives that time.
+   */
+  const press = (k, repeat = false) => {
+    check();
+    const done = keys.then(coreNow).then((t) => {
+      check();
+      line("played", { what: "key", leg: "six", n: 1 });
+      lastKeyAt = t;
+      window.dispatchEvent(new KeyboardEvent("keydown", { code: codeOf(k), key: k, repeat }));
+      lastKeyAt = null;
+      return t;
+    });
+    keys = done.catch(() => {});
+    return done;
+  };
+  /** The `script-step` line of the step `id`, or of a later moment of it with `part` among `fields`. */
+  const mark = async (id, fields = {}) => {
+    check();
+    const t = await coreNow();
+    check();
+    line("script-step", { id, stretch: n, at: sinceLegBegan(), t, ...fields });
+  };
+
+  /** A word picked as a hand picks it: a touch on its middle, a press 200 ms later, and the lift. */
+  const pickBy = async (t) => {
+    touch(1, "began", onTile(t));
+    await pause(200);
+    click("down", true);
+    await pause(PLAYED_CLICK_MS);
+    click("up");
+    await pause(100);
+    touch(1, "ended", onTile(t));
+    await pause(300);
+  };
+  /** A slide that takes the middle of `t` `OFF_PX` past the stage's right edge, waited for. */
+  const slideOff = async (t) => {
+    events(scrolls(stage.width / 2 + OFF_PX - fromCentre(t).x, 0, 8));
+    await pause(8 * EVENT_MS + 50);
+  };
+  /**
+   * A pinch of `count` events of `by` with no touch down, ended as a real one ends (steps 7 and 10): once its
+   * events have come, a finger brushes the trackpad, and once the pen's `down` has come, the pinch's last event,
+   * which the application sends after the pen's `cancel`; then the finger lifts.
+   */
+  const pinchBrushed = async (by, count) => {
+    const before = hands.pinches;
+    events(magnifies(by, count));
+    await until(() => hands.pinches >= before + count, 1000);
+    const downAt = hands.six.downAt;
+    touch(1, "began", BRUSH);
+    await until(() => hands.six.downAt !== downAt, 500);
+    events(magnifies(by, 1));
+    await until(() => hands.pinches >= before + count + 1, 500);
+    await pause(30);
+    touch(1, "ended", BRUSH);
+  };
+  /**
+   * A pinch of `count` events of `by` with two touches held down away from the stage's middle (step 16), so that
+   * the application reckons it between them: the second touch cancels the first, which puts the line back where it
+   * was, and the pinch comes once the cancel has.
+   */
+  const pinchHeld = async (by, count) => {
+    touch(1, "began", HELD[0]);
+    await pause(100);
+    touch(2, "began", HELD[1]);
+    await pause(150);
+    await until(() => !finger.down, 500);
+    const before = hands.pinches;
+    events(magnifies(by, count));
+    await until(() => hands.pinches >= before + count, 1000);
+    await pause(100);
+    touch(1, "ended", HELD[0]);
+    touch(2, "ended", HELD[1]);
+    await pause(400);
+  };
+  /** A point of paper near the stage's centre, with paper on either side of it in its row, or null. */
+  const paperNear = () => {
+    const c = hands.camera;
+    const hw = stage.width / 2 / c.p - 3;
+    const hh = stage.height / 2 / c.p - 3;
+    let best = null;
+    for (let j = Math.ceil((c.cy - hh) / 2); 2 * j + 2 <= c.cy + hh; j++) {
+      for (let i = Math.ceil(c.cx - hw); i + 1 <= c.cx + hw; i++) {
+        const x = i + 0.5;
+        const y = 2 * j + 1;
+        if (hit.at(x - 1, y) >= 0 || hit.at(x, y) >= 0 || hit.at(x + 1, y) >= 0) continue;
+        const d = Math.hypot(x - c.cx, y - c.cy);
+        if (best === null || d < best.d) best = { x, y, d };
+      }
+    }
+    return best;
+  };
+  /** The direction from the sheet's middle of its furthest corner, as the sheet's reach is reckoned (`sheetReach`). */
+  const furthest = () => {
+    let best = { x: 1, y: 0, d: 0 };
+    for (let k = 0; k < scene.count; k++) {
+      const i = scene.ti[k];
+      const j = 2 * scene.tj[k];
+      const x = Math.abs(i) > Math.abs(i + scene.tw[k]) ? i : i + scene.tw[k];
+      const y = Math.abs(j) > Math.abs(j + 2) ? j : j + 2;
+      const d = Math.hypot(x, y);
+      if (d > best.d) best = { x, y, d };
+    }
+    return { x: best.x / best.d, y: best.y / best.d };
+  };
+
+  /** The first stretch: steps 1 to 5b and 14 to 18, on the opening view, whose tiles are found at its start. */
+  async function first() {
+    await pause(SETTLE_MS);
+    const found = freeTiles(scene, hands.camera);
+    const words = found === null ? [] : nearest(new Set([found.a, found.b, found.n]));
+    if (words.length < 18) {
+      await mark("tiles", { found: 0 });
+      return;
+    }
+    const [A, B2, C2, D2, E, F, B4, C4, D4, B5, C5, D5, B5a, C5a, D5a, G, H, J] = words;
+
+    // 1. A press on A 60 ms after the line came onto it, within the 150 ms in which no rest lights A: the pick's
+    // families light, `by=pick`. The touch stays down for step 2, and A's family arrives 150 ms after the press.
+    await mark("1", { a: node(A) });
+    touch(1, "began", onTile(A));
+    await pause(60);
+    click("down", true);
+    await pause(PLAYED_CLICK_MS);
+    click("up");
+    await pause(400);
+
+    // 2. The same touch over three other words, resting 300 ms on the second: nothing more lights.
+    await mark("2", { b: node(B2), c: node(C2), d: node(D2) });
+    touch(1, "moved", onTile(B2));
+    await pause(200);
+    touch(1, "moved", onTile(C2));
+    await pause(300);
+    touch(1, "moved", onTile(D2));
+    await pause(200);
+    touch(1, "ended", onTile(D2));
+    await pause(300);
+
+    // 5b. A lift that round 5d's take-back would have acted on, as `freeScriptD`'s step 10: a touch 0.5 mm inside
+    // the side that the free path's A shares with N, across it to 0.05 mm past, and lifted.
+    await mark("5b", { a: node(found.a), n: node(found.n) });
+    const bySide = (mm) => acrossSide(found.side, mm, hands.camera);
+    touch(1, "began", bySide(-BY_SIDE_MM));
+    await pause(450);
+    touch(1, "moved", bySide(-BY_SIDE_MM + 0.55 / 3));
+    await pause(50);
+    touch(1, "moved", bySide(-BY_SIDE_MM + (2 * 0.55) / 3));
+    await pause(50);
+    touch(1, "moved", bySide(0.05));
+    await pause(100);
+    touch(1, "ended", bySide(0.05));
+    await pause(300);
+
+    // 3. A tap of 40 ms on E and its click 20 ms after the lift, with no pressure and no touch live (`how=tap`);
+    // then a click with no pressure while a touch rests on F (`how=unknown`), which picks.
+    await mark("3", { e: node(E), f: node(F) });
+    touch(1, "began", onTile(E));
+    await pause(40);
+    touch(1, "ended", onTile(E));
+    await pause(20);
+    click("down");
+    await pause(PLAYED_CLICK_MS);
+    click("up");
+    await pause(300);
+    touch(1, "began", onTile(F));
+    await pause(300);
+    click("down");
+    await pause(PLAYED_CLICK_MS);
+    click("up");
+    await pause(100);
+    touch(1, "ended", onTile(F));
+    await pause(300);
+
+    // 4. A slip: 500 ms on B, onto C, a press 50 ms later; a move inside C; a second press of the same touch; a
+    // move onto D.
+    await mark("4", { b: node(B4), c: node(C4), d: node(D4) });
+    touch(1, "began", onTile(B4));
+    await pause(500);
+    touch(1, "moved", onTile(C4));
+    await pause(50);
+    click("down", true);
+    await pause(PLAYED_CLICK_MS);
+    click("up");
+    await pause(150);
+    touch(1, "moved", onTile(C4, 0.2));
+    await pause(150);
+    click("down", true);
+    await pause(PLAYED_CLICK_MS);
+    click("up");
+    await pause(150);
+    touch(1, "moved", onTile(D4));
+    await pause(200);
+    touch(1, "ended", onTile(D4));
+    await pause(300);
+
+    // 5a. A slip onto the word picked: C picked, the line away to D, 150 ms on B, onto C, a press 50 ms later.
+    await mark("5a", { b: node(B5a), c: node(C5a), d: node(D5a) });
+    touch(1, "began", onTile(C5a));
+    await pause(300);
+    click("down", true);
+    await pause(PLAYED_CLICK_MS);
+    click("up");
+    await pause(150);
+    touch(1, "moved", onTile(D5a));
+    await pause(300);
+    touch(1, "moved", onTile(B5a));
+    await pause(150);
+    touch(1, "moved", onTile(C5a));
+    await pause(50);
+    click("down", true);
+    await pause(PLAYED_CLICK_MS);
+    click("up");
+    await pause(100);
+    touch(1, "ended", onTile(C5a));
+    await pause(300);
+
+    // 5. A slip whose click comes late: 500 ms on B, onto C, 150 ms later onto D; once the line is on D, a made
+    // click's down whose `at` is 50 ms after the record's sample of the change onto C, and its up.
+    await mark("5", { b: node(B5), c: node(C5), d: node(D5) });
+    touch(1, "began", onTile(B5));
+    await pause(500);
+    touch(1, "moved", onTile(C5));
+    await pause(150);
+    touch(1, "moved", onTile(D5));
+    await until(() => scene.selected === D5, 1000);
+    check();
+    const onto = finger.record.filter((s) => s.changed && s.line === C5).pop();
+    if (onto !== undefined) {
+      const madeAt = onto.at + 50;
+      await mark("5", { part: "made", made_at: madeAt });
+      onClick({ kind: "click", edge: "down", how: "press", fingers: 1, at: madeAt });
+      await pause(PLAYED_CLICK_MS);
+      const upAt = await coreNow();
+      check();
+      onClick({ kind: "click", edge: "up", at: upAt, stage_max: 1 });
+    }
+    await pause(100);
+    touch(1, "ended", onTile(D5));
+    await pause(300);
+
+    // 17. A press by a touch that began on the free path's paper, with a word picked: the pick let go.
+    await mark("17", {});
+    const paper = padAt(found.paper.x, found.paper.y);
+    touch(1, "began", paper);
+    await pause(300);
+    click("down", true);
+    await pause(PLAYED_CLICK_MS);
+    click("up");
+    await pause(100);
+    touch(1, "ended", paper);
+    await pause(300);
+
+    // 15. A touch of 80 ms on G with nothing picked: nothing lights, in the second after either.
+    await mark("15", { g: node(G) });
+    touch(1, "began", onTile(G));
+    await pause(80);
+    touch(1, "ended", onTile(G));
+    await pause(1200);
+
+    // 14. H picked after a rest of 300 ms, the lift, X with no finger down, and a finger on H once the second
+    // after has passed; then J picked as H was, and X while the finger rests on it, before its lift. The finger's
+    // rest on H is 300 ms, where the plan has 200: a rule that asks for 150 ms at least is waited for generously.
+    await mark("14", { part: "h", h: node(H), j: node(J) });
+    touch(1, "began", onTile(H));
+    await pause(300);
+    click("down", true);
+    await pause(PLAYED_CLICK_MS);
+    click("up");
+    await pause(100);
+    touch(1, "ended", onTile(H));
+    await pause(300);
+    await mark("14", { part: "x-left" });
+    await press("x");
+    await pause(1200);
+    await mark("14", { part: "finger" });
+    touch(1, "began", onTile(H));
+    await pause(300);
+    touch(1, "ended", onTile(H));
+    await pause(600);
+    await mark("14", { part: "j" });
+    touch(1, "began", onTile(J));
+    await pause(300);
+    click("down", true);
+    await pause(PLAYED_CLICK_MS);
+    click("up");
+    await pause(150);
+    await mark("14", { part: "x-kept" });
+    await press("x");
+    await pause(200);
+    await mark("14", { part: "lift" });
+    touch(1, "ended", onTile(J));
+    await pause(600);
+
+    // 16. Nothing picked and the line on J: the view brought nearer, then `-` and a pinch that keep J; the line put
+    // on paper, then `-` and a pinch that keep the centre and the point under the fingers; and a pinch further out
+    // begun with the line's word W 20 px past the stage's left edge, which comes onto the stage during it.
+    await mark("16", { part: "near", j: node(J) });
+    await press("=");
+    await pause(300);
+    await press("=");
+    await pause(300);
+    await mark("16", { part: "key-line" });
+    await press("-");
+    await pause(300);
+    await mark("16", { part: "pinch-line" });
+    await pinchHeld(0.04, 6);
+    const clear = paperNear();
+    await mark("16", { part: "key-free", found: clear === null ? 0 : 1 });
+    if (clear !== null) {
+      touch(1, "began", padAt(clear.x, clear.y));
+      await pause(100);
+      touch(1, "ended", padAt(clear.x, clear.y));
+      await pause(300);
+      await press("-");
+      await pause(300);
+    }
+    await mark("16", { part: "pinch-free" });
+    await pinchHeld(0.04, 6);
+    const W = onStage(scene, stage, hands.camera, new Set())
+      .filter((t) => Math.abs(fromCentre(t).y) <= stage.height / 5)
+      .sort((u, v) => fromCentre(u).x - fromCentre(v).x)[0];
+    await mark("16", W === undefined ? { part: "pinch-on", w: "none" } : { part: "pinch-on", w: node(W), wx: mid(W).x, wy: mid(W).y });
+    if (W !== undefined) {
+      touch(1, "began", onTile(W));
+      await pause(80);
+      touch(1, "ended", onTile(W));
+      await pause(300);
+      const slid = hands.slides;
+      events(scrolls(-(stage.width / 2 + 20) - fromCentre(W).x, 0, 1));
+      await until(() => hands.slides > slid, 1000);
+      await pause(400);
+      await pinchHeld(-0.02, 10);
+    }
+
+    // 18. The let-go: the application's message as Escape gives it, handed to the page.
+    await mark("18", {});
+    onMode({ kind: "mode", on: false, cause: "escape" });
+  }
+
+  /** The second stretch: steps 6 to 13, about the word P nearest the middle, then Q and W, found as they come. */
+  async function second() {
+    await pause(SETTLE_MS);
+    const [P] = nearest();
+    if (P === undefined) {
+      await mark("tiles", { found: 0 });
+      return;
+    }
+    await mark("pick", { p: node(P) });
+    await pickBy(P);
+
+    // 6. `=` with the pick on the stage.
+    await mark("6", { p: node(P) });
+    await press("=");
+    await pause(300);
+
+    // 7. A pinch with the pick on the stage, ended as a real one ends.
+    await mark("7", { p: node(P) });
+    await pinchBrushed(0.03, 8);
+    await pause(400);
+
+    // 8. The pick slid off the stage, then `=` three times 100 ms apart, a repeat between the second and the
+    // third; once the glide has arrived, a repeat of `-`.
+    await mark("8", { p: node(P) });
+    await slideOff(P);
+    await pause(400);
+    await mark("8", { part: "keys" });
+    const steps = [press("=")];
+    await pause(100);
+    steps.push(press("="));
+    await pause(50);
+    steps.push(press("=", true));
+    await pause(50);
+    steps.push(press("="));
+    await Promise.all(steps);
+    await until(() => hands.six.glide === null, 1500);
+    await pause(300);
+    await mark("8", { part: "repeat" });
+    await press("-", true);
+    await pause(300);
+
+    // 9. The coasting: a slide that takes the pick off the stage and ends with a `scroll` of both deltas zero, its
+    // coasting from 17 ms later, 47 events 17 ms apart, the last of both deltas zero; `=` 30 ms after the coasting's
+    // sixth, so that about forty come after it; and 150 ms after the last, one `scroll` with a delta.
+    await mark("9", { p: node(P) });
+    const coasting = [...scrolls(stage.width / 2 + OFF_PX - fromCentre(P).x, 0, 8), { after_ms: 8 * EVENT_MS, kind: "scroll", dx: 0, dy: 0 }];
+    const coastFrom = 9 * EVENT_MS;
+    for (let i = 0; i < 47; i++) {
+      coasting.push({ after_ms: coastFrom + EVENT_MS * i, kind: "scroll", dx: i === 46 ? 0 : Math.round(1200 * (1 - i / 46)) / 100, dy: 0 });
+    }
+    const coastEnd = coastFrom + EVENT_MS * 46;
+    coasting.push({ after_ms: coastEnd + 150, kind: "scroll", dx: -60, dy: 0 });
+    events(coasting);
+    await pause(coastFrom + EVENT_MS * 5 + 30);
+    const keyAt9 = await press("=");
+    await mark("9", { part: "key", key_at: keyAt9 });
+    await pause(coastEnd + 150 - (coastFrom + EVENT_MS * 5 + 30) + 400);
+
+    // 10. A pinch with the pick off the stage, its brushing finger lifted before 400 ms are over.
+    await mark("10", { p: node(P) });
+    await slideOff(P);
+    await pause(300);
+    await pinchBrushed(-0.03, 6);
+    await until(() => hands.six.glide === null, 1500);
+    await pause(300);
+
+    // 10a. A pinch's glide ended by a slide 100 ms into it; then one ended by X, the pinch going on after it.
+    await mark("10a", { part: "slide", p: node(P) });
+    await slideOff(P);
+    await pause(300);
+    events([...magnifies(-0.02, 5), { after_ms: 100, kind: "scroll", dx: -40, dy: 0 }]);
+    await pause(700);
+    await mark("10a", { part: "pick" });
+    if (shownAt(P)) await slideOff(P);
+    await pause(400);
+    events(magnifies(-0.01, 18));
+    await pause(100);
+    await press("x");
+    await pause(18 * EVENT_MS - 100 + 400);
+
+    // 11. Q picked and slid off the stage; a key's glide to it ended by a touch 30 ms after the key; then a repeat
+    // of `=` with Q still off the stage.
+    const [Q] = nearest(new Set([P]));
+    if (Q === undefined) {
+      await mark("11", { found: 0 });
+      return;
+    }
+    await mark("11", { q: node(Q) });
+    await pickBy(Q);
+    await slideOff(Q);
+    await pause(400);
+    const keyAt11 = await press("=");
+    await pause(30);
+    touch(1, "began", BRUSH);
+    await mark("11", { part: "key", key_at: keyAt11 });
+    await pause(100);
+    touch(1, "ended", BRUSH);
+    await pause(300);
+    await mark("11", { part: "repeat" });
+    await press("=", true);
+    await pause(300);
+
+    // 12. A pinch's glide to Q, during which `=` is pressed, 150 ms into it and after its last event.
+    await mark("12", { q: node(Q) });
+    if (shownAt(Q)) {
+      await slideOff(Q);
+      await pause(400);
+    }
+    events(magnifies(0.02, 6));
+    await pause(150);
+    const keyAt12 = await press("=");
+    await mark("12", { part: "key", key_at: keyAt12 });
+    await until(() => hands.six.glide === null, 1500);
+    await pause(300);
+
+    // 13. The centre slid to the disc's edge toward the sheet's furthest corner; W, the word on the stage furthest
+    // inward of it, picked; `-` twice, which take the centre outside the disc; and a slide along its edge.
+    await mark("13", { reach: hands.disc });
+    const u = furthest();
+    const c = hands.camera;
+    events(scrolls((c.cx - 1.2 * hands.disc * u.x) * c.p, (c.cy - 1.2 * hands.disc * u.y) * c.p, 20));
+    await pause(20 * EVENT_MS + 300);
+    const inward = (t) => mid(t).x * u.x + mid(t).y * u.y;
+    const W = nearest().sort((a, b) => inward(a) - inward(b))[0];
+    await mark("13", { part: "pick", w: W === undefined ? "none" : node(W) });
+    if (W !== undefined) {
+      await pickBy(W);
+      await mark("13", { part: "out" });
+      await press("-");
+      await pause(300);
+      await press("-");
+      await pause(300);
+      await mark("13", { part: "along" });
+      const out = hands.camera;
+      const far = Math.hypot(out.cx, out.cy);
+      events(scrolls((out.cy / far) * out.p * 10, (-out.cx / far) * out.p * 10, 10));
+      await pause(10 * EVENT_MS + 300);
+    }
+    await mark("end", {});
+  }
+
+  return {
+    secs: SCRIPTED_STRETCH_S[n - 1],
+    step(k, at) {
+      if (k === 0) {
+        six = hands.six;
+        (n === 1 ? first : second)().catch((error) => {
+          if (error === gone) return;
+          line("script-step", { id: "error", stretch: n, at: sinceLegBegan(), why: error && error.message ? error.message : String(error) });
+          tell(`six: the scripted pass stopped: ${error}`);
+        });
+      }
+      const due = waiters.splice(0, waiters.length);
+      for (const w of due) {
+        const held = w.test();
+        if (held || at >= w.end) w.resolve(held);
+        else waiters.push(w);
+      }
+    },
+  };
 }
 
 /**
