@@ -1245,7 +1245,7 @@ other lines write a tile that is none. `p` is the distance as it stood when the 
 which changes nothing, writes no line, and nor does a repeat where the case is `glide`; a press while a glide runs belongs to that
 glide and writes a `glide` line alone, and a repeat then writes nothing.
 
-`keep at=41210.5 by=pinch case=line tile=w03307 mx=101.5 my=-23 p=9.188`
+`keep at=41210.5 by=pinch case=line tile=w:3307 mx=101.5 my=-23 p=9.188`
 
 **`glide at=<ms> by=<key or pinch> tile=<node> mx=<units> my=<units> p_from=<p> p_to=<p or none> off_x=<px> off_y=<px>`.** At a
 glide's start and at each new start. A glide takes the pick's middle in a straight line on the stage to the stage's centre over
@@ -1254,7 +1254,7 @@ where the fingers have the distance (a pinch's glide, until a key gives it one).
 the stage's centre in px at the start. A press of `=` or `-` while a glide runs gives it a new start, `by=key`, from where the view
 stands.
 
-`glide at=52031.2 by=key tile=w51022 mx=12.5 my=7 p_from=12 p_to=18 off_x=691.75 off_y=-40.2`
+`glide at=52031.2 by=key tile=w:51022 mx=12.5 my=7 p_from=12 p_to=18 off_x=691.75 off_y=-40.2`
 
 **`glide-end at=<ms> tile=<node> why=<arrived, touch, slide, pick or leg> p=<p> cx=<units> cy=<units>`.** A glide's end, with the
 camera where it stands: `arrived`, the middle at the centre (and the distance at `p_to` where it had one); `touch`, the pen's
@@ -1263,7 +1263,7 @@ a delta while a pinch's glide runs, which then slides the sheet; `pick`, the pic
 plan's `hands`, a glide ended as the camera is given to the hands again, is never written: the leg does that once, as it begins,
 before any glide.
 
-`glide-end at=52431.9 tile=w51022 why=arrived p=18 cx=12.5 cy=7`
+`glide-end at=52431.9 tile=w:51022 why=arrived p=18 cx=12.5 cy=7`
 
 **`drop at=<ms> on=<1 or 0> why=<glide, down, gap or end>`.** The dropping of a slide's coasting, so that it does not carry the
 sheet off the word a key's glide has come to. `on=1 why=glide` as a key's glide begins, or a key gives one a new
@@ -1278,7 +1278,7 @@ no tile, written in the frame after, where what the stage shows is decided. `at`
 let-go. `lights=kept` where a finger has rested 150 ms on that word and its threads stay, now the resting finger's; `left` where
 they leave.
 
-`let-go at=60120.7 tile=w03307 by=key lights=left`
+`let-go at=60120.7 tile=w:3307 by=key lights=left`
 
 **`stretch n=<n> sheet=<mid or full> ended=<cause or ceiling> secs=<s>`.** After each stretch, once its pad is let go. `n` counts
 the stretches from 1. `ended` is the cause of the let-go that ended it, as its `pad on=0` line names it (`escape`, `idle` and the
