@@ -20,7 +20,10 @@
 // and the page settles the line at the lift by the take-back (`takeBack`). The pick is made by a
 // click, at its down (`pickOf`), by the rule in force (`ruleOf`, with `CLICK_RULE` of `kept.js`),
 // and every candidate rule is reckoned beside it on the same record. Every leg of 5a to 5c keeps the
-// finger as it was built. The module reads no window: a script can try it.
+// finger as it was built. Round 6 (the plan of round 6, sections 2.3 and 2.4) adds a tap that picks
+// nothing (`pickOf`'s `tapPicks`), a press that forgives a slip (`slipOf`) and the hold after its
+// take-back (`Finger.tookBack`), each taken only where round 6's leg asks for it. The module reads no
+// window: a script can try it.
 
 import { CLICK_RULE, TAKE_BACK } from "./kept.js";
 
@@ -118,6 +121,14 @@ export const KEPT_AFTER_MS = 300;
  * new touch begins, at the start of every leg (`reset`), and as `free` changes the sheet
  * (`restart`). The lift's take-back is the page's, from this record (`takeBack`). Every leg of 5a to
  * 5c resets it without, and takes the touches exactly as before, keeping no record.
+ *
+ * Round 6 (the plan of round 6, section 2.4) adds the hold of a slip. Where a press forgave a slip
+ * (`slipOf`) and the page took the line back, `tookBack` writes the take-back into the record and holds
+ * the tile slipped onto (`hold`): while it is held, a `move` on it moves no line, a `move` over paper
+ * keeps the hold, and a `move` on any other tile ends it and is taken as any move is (file 08 section
+ * 4.8, "A slip as the pad goes down"). The hold is null wherever round 6 has not set it, and every
+ * `down`, `up`, `cancel`, `reset` and `restart` sets it to null, so that a finger on which `tookBack` is
+ * never called takes every message as before.
  */
 export class Finger {
   constructor() {
@@ -141,12 +152,22 @@ export class Finger {
       this.record = [];
       this.endedAt = null;
       this.clicked = null;
+      this.hold = null;
       const tile = under(event.x, event.y);
       const changed = tile !== null && select(tile, "down") === true;
       this.note(event, tile, now(), changed, camera);
     } else if (event.kind === "move") {
       if (!this.down) return;
       const tile = under(event.x, event.y);
+      // Round 6, after a slip's take-back: the held tile moves no line, paper keeps the hold, and any
+      // other tile ends it. With no hold, as built.
+      if (this.hold !== null && tile !== null && tile >= 0) {
+        if (tile === this.hold) {
+          this.note(event, tile, now(), false, camera);
+          return;
+        }
+        this.hold = null;
+      }
       // In round 5d's legs paper keeps the line: a move over paper changes nothing.
       const changed = tile !== null && !(this.paper && tile < 0) && select(tile, "move") === true;
       this.note(event, tile, now(), changed, camera);
@@ -154,13 +175,39 @@ export class Finger {
       // What was selected just before the lift stays selected; the lift's own point is not read.
       if (this.down) this.endedAt = event.at;
       this.down = false;
+      this.hold = null;
     } else if (event.kind === "cancel") {
       if (this.down) {
         select(this.began, "cancel");
         this.endedAt = event.at;
       }
       this.down = false;
+      this.hold = null;
     }
+  }
+
+  /**
+   * Round 6, after a press forgave a slip from `from` onto `onto` at `T` (`slipOf`) and the page put the
+   * line back on `from`: appends the take-back to the record, one sample with the line on `from`,
+   * `changed` and `back` true, the point, camera and `raw` of the record's last sample, and its `at` the
+   * later of `T` and that sample's (both on the application's clock, so that the record stays in order
+   * of time); and holds `onto` (`hold`). What later reads the record, a second press of the touch or the
+   * `at_release` of the click's up, then finds the line that is shown. On an empty record it does nothing.
+   */
+  tookBack(from, onto, T) {
+    const last = this.record[this.record.length - 1];
+    if (last === undefined) return;
+    this.record.push({
+      at: Math.max(T, last.at),
+      x: last.x,
+      y: last.y,
+      camera: last.camera ? { cx: last.camera.cx, cy: last.camera.cy, p: last.camera.p } : null,
+      raw: last.raw,
+      line: from,
+      changed: true,
+      back: true,
+    });
+    this.hold = onto;
   }
 
   /** Keeps one sample of the touch in hand, in round 5d's legs alone. */
@@ -196,6 +243,7 @@ export class Finger {
   restart() {
     this.record = [];
     this.began = -1;
+    this.hold = null;
   }
 
   /**
@@ -212,6 +260,8 @@ export class Finger {
     this.record = [];
     /** The number of the last click whose down came within the touch, or null (a `lift` line's `after_click`). */
     this.clicked = null;
+    /** Round 6: the tile a slip's take-back holds, on which a `move` moves no line, or null (`tookBack`). */
+    this.hold = null;
   }
 }
 
