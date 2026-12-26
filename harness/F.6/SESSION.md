@@ -1,4 +1,4 @@
-# The log of a session of the harness `F.6`, and the reckoning that reads it (rounds 5a, 5b, 5c and 5d)
+# The log of a session of the harness `F.6`, and the reckoning that reads it (rounds 5a, 5b, 5c and 5d, and round 6, which it leaves out)
 
 The acceptance tests that this file names, and their files, were taken out of the tree when the test was finished
 (`docs/orchestration/README.md`, section 4). They stand at commit `53c0ef2` under `acceptance/F.6/tool/`. What this file says of tests
@@ -19,7 +19,8 @@ reckoning of three sessions at once, and moves statements 13 and 15 to its legs.
 `round-five-d-plan.md` and its log form, folded in below under "Round 5d's lines") adds the click that picks a
 word, the line kept over blank space, the take-back at the lift and the two marks of a picked word, the statements
 21 and 22, the reckoning of four sessions at once, rewords statements 18 and 19 and moves 19 to its own `free`; statements 17, 20 and 22 are
-tests and have no number here. Where a paragraph says "round 5a's", "round 5b's", "round 5c's" or "round 5d's" it names the
+tests and have no number here. Round 6 (under "Round 6: free use after the test" below) came after the test was finished,
+adds the leg `six` and its lines, gives no result and changes no statement. Where a paragraph says "round 5a's", "round 5b's", "round 5c's" or "round 5d's" it names the
 round of the session that holds the lines it reads (the first line of every session says which). Where a line
 of round 5c or 5d changes one of an earlier round's, the older paragraph says so in a sentence of its own, and "Round 5c's
 lines" and "Round 5d's lines" hold the rest.
@@ -64,11 +65,12 @@ Each kind is given with its fields, then what they mean, then one example line. 
 of the examples are made up, but for those the text itself gives (file 08 sections 4.7,
 4.15 and 4.16), and the commit and the digest are placeholders of the right length.
 
-**`session commit=<40 hex digits> scripted=<0 or 1> round=<5a, 5b, 5c, 5d, both, all or sleep>`.** The first
+**`session commit=<40 hex digits> scripted=<0 or 1> round=<5a, 5b, 5c, 5d, 6, both, all or sleep>`.** The first
 line, once. `commit` is the commit the harness was built on. `scripted=1` marks an agent's run,
 which gives no result file. `round` says which round the session is of: `5a` for `--sitting 5a`,
 `5b` for `--sitting 5b`, `5c` for `--sitting 5c`, `5d` for `--sitting 5d`, `all` for `--scripted`, which goes through the
-parts of 5a, then 5b, then 5c, then 5d, and `sleep` for `--sleep`. `both` is no longer written, and is still read as before
+parts of 5a, then 5b, then 5c, then 5d, `6` for `--sitting 6` (`scripted=0`) and for `--scripted-6` (`scripted=1`), which
+"Round 6: free use after the test" describes and the reckoning leaves out, and `sleep` for `--sleep`. `both` is no longer written, and is still read as before
 (a scripted run of 5a and 5b), so that the scripted folders kept from round 5b still reckon. A line without
 `round` is read as `5a`, so that the log of the 5a sitting stays valid. `round=both` and `round=all` are
 written only with `scripted=1`; the reckoning refuses either paired with `scripted=0`. A session's **stamp** is the name of its folder, the moment it began
@@ -753,7 +755,7 @@ rule of the forms of 5a, 5b and 5c stands for every line that this section does 
 
 A `target` line without these fields is read as `mark=none tempt=none from=none`.
 
-`target n=4 leg=marks tile=w:3307 chars=2 w=3 h=2 mm_w=2.154 mm_h=1.437 shown_at=81233412.5 p=6.125 ring=none mark=plate tempt=none from=none plate=filled value=0.71`
+`target n=4 leg=marks tile=w03307 chars=2 w=3 h=2 mm_w=2.154 mm_h=1.437 shown_at=81233412.5 p=6.125 ring=none mark=plate tempt=none from=none plate=filled value=0.71`
 
 **`select … by=<down, move, cancel, script or lift>`.** 5b's line, with one value more. `by=lift` is written where the take-back at a lift moves the line, directly after its `lift` line. Four more rules hold in round 5d's legs:
 
@@ -1143,6 +1145,180 @@ A leg cut short is followed by its `pad on=0` line with a number for `at`. Then,
 
 A scripted run (`round=all`) holds 5a's, 5b's and 5c's lines as before, its one `trackpad` line, among its start lines, carrying the two new fields. Then come round 5d's lines in the order above, with the played paths of the plan's section 9. It writes no `kept` line for round 5d: the `kept` line that stands at the start of 5c's parts ("The order of a session of round 5c") stands for it, and a session of 5d by hand writes one (item 1 of that order, with `family_rest_ms=150`). It has no `pad on=1` line and no `answer` line. It has `played` lines of touches and clicks, `panel` lines, every `tap` line with `made=0` and `why=no_pad`, and the six `marker-check` lines of the start of round 5d and the eight of `marks`. Its `free` has halves of 10 s and 5 s, so its `show` line of `full` has `at=10000.0`. Its `mark` lines follow the keys it plays: `mark_seen` is passed by P, so a `mark which=plate by=answer` line, and its M a `mark which=ring by=key` line. The `click` lines of its `click-tempt` say `rule=back300`, and every other `click` line of its 5d legs `rule=at_press`, so that clicks are played under each value while `CLICK_RULE` is `at_press`.
 
+## Round 6: free use after the test
+
+Round 6 came after the test was finished, by the owner's decision, to try by hand what file 08 gained from the sitting of round
+5d. It measures nothing, gives no result and changes no statement. Its plan, `round-six-plan.md`, was the lead's working paper and
+is kept outside the repository, as the plans of round five are; this section holds what the log needs of it. The round's rules
+are in `page/six.js` and in round 6's part of `page/main.js`, whose comments cite the plan's sections.
+
+**Two starts share the round's word.** `--sitting 6` is the owner's sitting, with the pad. `--scripted-6`, alone or followed by
+`--into DIR`, is an agent's scripted pass, without the pad: it stands aside and never goes to full screen, as `--scripted` does,
+and plays two stretches by itself. Both write `round=6` on the `session` line, the sitting with `scripted=0` and the pass with
+`scripted=1`, and the pass's folder ends in `-scripted`, as every scripted run's does. `--scripted` is as it was: it goes through
+the parts of 5a to 5d and writes no line of this section.
+
+**The reckoning leaves a session of round 6 out.** As the first thing it does with the sessions given, `reckon.py` leaves out
+every one whose `session` line says `round=6`, and prints for each:
+
+    left out <stamp> (a session of round 6, free use after the test, which gives no result)
+
+Nothing after that sees it: not the count of the sessions given, not the refusals of "Several sessions", not the choice of a
+scripted reckoning. So a session of round 6 given beside sessions of round five leaves their results as they are.
+
+### Where the round's rules apply
+
+Every new rule is taken in the leg `six` alone, a sibling of `free` whose entry carries the round's switch, and every leg of 5a to
+5d writes exactly what it wrote. The leg `six` is a **stretch**: the owner uses one sheet in it, from its first frame until the pad
+is let go or until its ceiling. Each stretch opens with nothing picked, the line on no tile, nothing lit, and the sheet's middle at
+the stage's centre at 6.125 px to a unit; the distance runs from 6.125 to 48 px to a unit, and the stage's centre is held on the
+disc of the sheet's reach, which in round 6 gives way to a kept middle and to a glide, and never jumps the sheet back.
+
+The leg writes what `free` writes, each with `leg=six` where the line has the field (`taps … by=start`, `mark`, `show`,
+`select`, `pass`, `tap`, `lift`, `click`, `pick`, `family`, `wrong`, `first`, `frame` and `cover`), changed as the next part says,
+and the new lines below. It writes no `choice`, `target` or `marker-check` line.
+
+### The lines of round 5d that change in `six`
+
+**`leg name=six sheet=<mid or full> hand=1 read_low=<p> read_high=<p> height=<units> unmet=<0 to 1> p_from=6.125 p_to=48 secs=<s>
+form=<n> slow_ms=<ms> gap_ms=<ms> stops=<n>`.** The `leg` line of `free`, with its fields of the taps. `sheet` is the stretch's sheet, which S changes on the stretch's panel; there is no change of sheet within a stretch, so the leg
+writes one `show` line, at its first frame. `secs` is the ceiling: 300 in the owner's sitting, and in the scripted pass 60 for the
+first stretch and 40 for the second.
+
+**`mark which=plate by=start at=0 leg=six`.** At the first frame of every stretch: the mark of the pick is the plate in round 6,
+and the leg has no key M, so every `pick … what=tile` line of `six` says `drawn=plate`.
+
+**`click … edge=down … why=<none, fingers, no_record, tap or leg> slip_from=<node or none> slip_onto=<node or none> p=<p>`.**
+5d's line, with `slip_from` and `slip_onto` after `why` and before `p`, and these changes.
+
+- **A light tap picks nothing.** For a tap-to-click (`how=tap`) `why` is the new word `tap`, whatever the count of fingers;
+  `picked` and every field from `at_press` to `longest` are `none` but `rule`, `lift_n` is `none` and `effect` is `none`. So
+  `why=no_touch` is not written in `six`. A click with `how=unknown` is still taken as a press, field for field.
+- **A slip.** Where a press with a touch in hand picks (`why=none`), and the line came onto its tile less than `press_settle_ms`
+  (100 ms, `PRESS_SETTLE_MS` of `kept.js`) before T from a tile on which it had stood within that touch for 100 ms or more, the
+  press picks the tile it came from. In the touch's record, the change onto the tile is the last sample at or before T that
+  changed the line, and it is neither the touch's first sample nor a take-back's (below); the stand runs from the last sample
+  before it that changed the line, a take-back's among them, or from the touch's first. Then `rule` is `slip`, `picked` is the
+  tile it came from, `effect` is worked out again from `before` and that tile as 5d's effects are (so a pick already on the tile
+  slipped onto moves), and `slip_from` and `slip_onto` name the two tiles. `at_press` and every candidate still say what the
+  line's tile at the press gave. On every other down `slip_from` and `slip_onto` are `none` and `rule` is `at_press`. The
+  reckoning's candidate `slip` (under "Statement 21") is the same rule over the `click` and `pass` lines.
+- **The take-back after a slip.** Where the line still stands on the tile slipped onto, it goes back to the tile it came from, by
+  a `select … by=press` line directly after the slip's `pick` line, and the touch's record gains the take-back as a sample at the
+  later of T and its last sample's time, so that a later press of the same touch, and the `at_release` of the click's up, find the
+  tile shown. The line then holds the tile slipped onto: a `move` on it moves no line and writes nothing, one over paper keeps the
+  hold, and one on any other tile ends the hold and is taken as any move is. Where a later sample had already put the line on a
+  third tile, the line stays there and no `select` line is written.
+
+**`select … by=<down, move, cancel, script or press>`.** `by=press` is new: the take-back after a slip, above. No `pass` line
+follows it, and it asks for no tap. `by=lift` is never written in `six`.
+
+**`lift … acted=0 left=<node or none>`.** 5d's line. Round 6 takes nothing back at a lift: `acted` is always 0, `left` is `under`,
+the tile the line stands on, and no `select … by=lift` line follows. `earlier`, `path_mm`, `depth_mm` and the other measures are
+still the take-back's, so the line says where round 5d's take-back would have acted.
+
+**`pick … by=<click, script or key> …`.** `by=key` is new: the key X lets the pick go, with `what=none tile=none click_n=none
+drawn=none plate=none`. The owner's answer to Q188 gave X, for this trial only, the letting go that Escape has in the text; in the
+program Escape lets a selection go, and here Escape gives the pointer back and ends the stretch. X with nothing picked, a repeat
+of X, and X with Command, Control or Option write nothing. A press with the line on no tile clears the pick as in 5d
+(`effect=clear`, then `pick … what=none by=click`).
+
+**`family … rest_ms=<0 or 150> … by=<touch or pick> …`.** With a word picked, its families light at once and stay while it is
+picked, wherever the line goes, and no other word lights: such a lighting's line says `rest_ms=0 by=pick`. With no word picked, a
+word lights only where a finger rests on the line's word for 150 ms (`rest_ms=150 by=touch`); what is lit stays after the lift
+and goes out as the line leaves. A pick made on a word that a rest has lit writes no new `family` line. As before, a `family` line
+is written as a lighting arrives in full, or with `arrive_ms=none` as one leaves before it has, and none as an arrived one leaves:
+the `let-go` line says whether a let-go pick's threads left.
+
+### The new lines
+
+Each is written in the leg `six` alone. A tile is named by its node, or by `none`.
+
+**`keep at=<ms> by=<key or pinch> case=<pick, glide, line or free> tile=<node or none> mx=<units or none> my=<units or none> p=<p>`.**
+A change of the distance and what it kept: one for each press or repeat of `=` or `-` that changes the distance or starts a glide,
+and one for each pinch, at its first `magnify`, whose case holds until the pinch ends. `case` is the first of these that holds,
+of the camera as it stands: `pick`, a pick whose middle is on the stage, which is kept; `glide`, a pick whose middle is off the
+stage, to which a glide begins; `line`, no pick and the line on a tile whose middle is on the stage, which is kept; `free`,
+otherwise, the stage's centre kept by a key and the point between the fingers by a pinch. `tile` is the word kept or glided to,
+and `mx`, `my` its middle in units (`ti + tw / 2` across and `2 tj + 1` down); with `case=free` the three are `none`, as the leg's
+other lines write a tile that is none. `p` is the distance as it stood when the case was asked. A press or a repeat at a limit,
+which changes nothing, writes no line, and nor does a repeat where the case is `glide`; a press while a glide runs belongs to that
+glide and writes a `glide` line alone, and a repeat then writes nothing.
+
+`keep at=41210.5 by=pinch case=line tile=w03307 mx=101.5 my=-23 p=9.188`
+
+**`glide at=<ms> by=<key or pinch> tile=<node> mx=<units> my=<units> p_from=<p> p_to=<p or none> off_x=<px> off_y=<px>`.** At a
+glide's start and at each new start. A glide takes the pick's middle in a straight line on the stage to the stage's centre over
+400 ms, the distance changing by equal ratios. `p_from` is the distance it goes from, and `p_to` the distance it goes to, or `none`
+where the fingers have the distance (a pinch's glide, until a key gives it one). `off_x` and `off_y` are the middle's offset from
+the stage's centre in px at the start. A press of `=` or `-` while a glide runs gives it a new start, `by=key`, from where the view
+stands.
+
+`glide at=52031.2 by=key tile=w51022 mx=12.5 my=7 p_from=12 p_to=18 off_x=691.75 off_y=-40.2`
+
+**`glide-end at=<ms> tile=<node> why=<arrived, touch, slide, pick or leg> p=<p> cx=<units> cy=<units>`.** A glide's end, with the
+camera where it stands: `arrived`, the middle at the centre (and the distance at `p_to` where it had one); `touch`, the pen's
+`down` that is no brush of a lifting pinch, which stops a key's glide whole, its distance with its place; `slide`, a `scroll` with
+a delta while a pinch's glide runs, which then slides the sheet; `pick`, the pick moved or let go; `leg`, the stretch's end. The
+plan's `hands`, a glide ended as the camera is given to the hands again, is never written: the leg does that once, as it begins,
+before any glide.
+
+`glide-end at=52431.9 tile=w51022 why=arrived p=18 cx=12.5 cy=7`
+
+**`drop at=<ms> on=<1 or 0> why=<glide, down, gap or end>`.** The dropping of a slide's coasting, so that it does not carry the
+sheet off the word a key's glide has come to. `on=1 why=glide` as a key's glide begins, or a key gives one a new
+start, 100 ms or less after the last `scroll` on the application's clock, the key's time being its press's; `on=0` as it ends: `down` at the pen's `down`, `gap` at a `scroll` that came more than 100 ms after the one before it, and `end` at
+one that came more than 30 ms after one of both deltas zero. While it lasts, every `scroll` is as if it had not come; the one that
+ends it is applied.
+
+`drop at=53110.4 on=1 why=glide`
+
+**`let-go at=<ms> tile=<node> by=<key or click> lights=<left or kept>`.** As a pick is let go, by X or by a press with the line on
+no tile, written in the frame after, where what the stage shows is decided. `at` and `tile` are the moment and the word of the
+let-go. `lights=kept` where a finger has rested 150 ms on that word and its threads stay, now the resting finger's; `left` where
+they leave.
+
+`let-go at=60120.7 tile=w03307 by=key lights=left`
+
+**`stretch n=<n> sheet=<mid or full> ended=<cause or ceiling> secs=<s>`.** After each stretch, once its pad is let go. `n` counts
+the stretches from 1. `ended` is the cause of the let-go that ended it, as its `pad on=0` line names it (`escape`, `idle` and the
+others), or `ceiling` where it ran to its `secs`. `secs` is its length, from its first frame to its last, and 0 where it never ran.
+
+`stretch n=1 sheet=mid ended=escape secs=182.4`
+
+### The order of a session of round 6
+
+A session of `round=6` by hand holds, in this order:
+
+1. The start lines of a session of round 5d by hand (item 1 of "The order of a session of round 5d"), with its `kept` line.
+2. The `pad` lines of the pad's trial, and the answers `trial_vanished` and `trial_back`, as in 5d.
+3. For each stretch: a `pad on=1 cause=key at=none` line, its leg `six` with its lines, its `pad on=0` line (with a number for `at`
+   where the pad was let go during the leg, and `cause=page at=none` where the stretch ran to its ceiling), and its `stretch` line.
+   The owner sits as many stretches as they like; one left out by N ends the session.
+4. `done`. No `answer` line is written: nothing is asked at the end.
+
+The scripted pass, `--scripted-6`, holds the same start lines with the six `marker-check what=pick-state-<s>` lines of a scripted
+run's start of round 5d; `panel` lines where the session by hand waits for a key, and no `pad on=1` line and no answer; and two
+stretches, the first on `mid` and the second on `full`. It plays S while the second stretch's panel waits (a `played what=key
+leg=none n=1` line), so that the second names the other sheet. The first stretch ends by the let-go its last step makes (`pad on=0
+cause=escape` with a number for `at`, then `stretch n=1 sheet=mid ended=escape`), and the second runs to its ceiling (`stretch n=2
+sheet=full ended=ceiling`). Its `played` lines name `leg=six`, and its `script-step` lines ("The lines of a scripted run alone")
+name its steps. `stray` and `done` end it.
+
+### Known and left
+
+- A tap whose click arrives while its touch is still live is `how=unknown`, and is taken as a press, which picks (item 7 of "Round
+  5d's rules"). Telling it apart needs the application, which this round does not change.
+- **Comments written before round 6, and left.** The files that hold them are not changed in this round, so that the list of
+  changed files shows the pointer's files untouched. Each names the runs with the pad, or the scripted runs, as they were before
+  round 6, and `--sitting 6` is now a run with the pad and `--scripted-6` a scripted run: `pad/run.rs`, its list of the runs with
+  the pad and without and of the sittings whose permit `mode::enter` reads; `pad/cursor.rs`, which sittings are given the permit;
+  `pad/commands.rs`, the permit, in the comment on the pad's half of a start; `pad/rules.rs`, the comment on `Entry::permit` and
+  the words of the refusal without a permit, "the application was not started with --sitting 5b, 5c or 5d", which `--sitting 6`
+  never meets, since it holds the permit; `aside.rs`, which says that only `Round::All` reaches it, where `--scripted-6` does too;
+  `session.rs`, its list of the words a session's `round` may be, which `6` joins; and in `main.rs`, the comment beside
+  `run::set`, which names the sittings of 5b, 5c and 5d.
+
 ## The legs
 
 The names are the plan's (section 3), and the reckoning reads these and no other: `shader-check`,
@@ -1151,8 +1327,8 @@ The names are the plan's (section 3), and the reckoning reads these and no other
 `owner-marks` and `wake`, and round 5b's `events-60k`, `family-near`, `family-far`, `family-max`,
 `pad-far`, `pad-most`, `owner-named`, `owner-named-12` and `owner-family`, and round 5c's `family-long`,
 `named-rings-1`, `named-rings-2`, `taps-free`, `taps-held`, `taps-kinds`, `owner-taps` and `named-taps`, and round 5d's
-`marks`, `click-mid-1`, `click-mid-2`, `click-tempt`, `click-full`, `click-12`, `click-48` and `free`. A leg of
-round 5a stands once in a session. A scripted run may run a leg again after an `again` line, and only its last try counts. A leg of round 5b may stand more than once: an owner's leg that the pad was let go in is
+`marks`, `click-mid-1`, `click-mid-2`, `click-tempt`, `click-full`, `click-12`, `click-48` and `free`. Round 6's leg
+`six` is read by no reckoning. A leg of round 5a stands once in a session. A scripted run may run a leg again after an `again` line, and only its last try counts. A leg of round 5b may stand more than once: an owner's leg that the pad was let go in is
 run again whole, from a new `leg` line of the same name, and the reckoning takes one of them (below). In
 a number's name a hyphen is written as an underscore: `far-60k` is `far_60k`, `slide-read` is
 `slide_read`, `owner-named-12` is `owner_named_12`, `named-rings-1` is `named_rings_1`, `click-mid-1` is `click_mid_1`.
@@ -1243,7 +1419,8 @@ the command prints `sNNN no result session`.
 ### Several sessions
 
 **The rounds.** Each session's `session` line gives its round (`5a` where it has none), and a session's
-stamp is its folder's name. The command refuses, with status 2, a sentence on standard error, nothing
+stamp is its folder's name. A session of round 6 is left out before anything below is read, with one printed line
+("Round 6: free use after the test"). The command refuses, with status 2, a sentence on standard error, nothing
 written to the results folder and nothing printed as a result: a session that names a round that is none of
 `5a`, `5b`, `5c`, `5d`, `both`, `all` and `sleep`; two sessions of one round, 5d among them; a scripted
 session (`scripted=1`) beside any other session; and a session of `round=both` or `round=all` with `scripted=0`
@@ -2334,6 +2511,18 @@ the next frame, and writes `page-shown` with `made=1`. So the leg's frames pause
 or the pointer is touched. A start with the word that is not `--scripted`, `--sitting` among them, or with a word of another form,
 prints why and ends with status 2 before it takes the lock, makes a folder or opens a window. Without the word every start runs as
 it did.
+
+**`script-step id=<step> stretch=<1 or 2> at=<ms> t=<core ms> [part=<name>] [<fields>]`.** In round 6's scripted pass alone
+(`--scripted-6`), in the leg `six`. One as each step of the pass begins: `id` is the step's number in the plan of round 6,
+section 5 (`1` to `18`, with `5a`, `5b` and `10a`), `pick` for the second stretch's first pick, and `end` once the second
+stretch's steps are done. One more with `part` for each later moment of a step that its reading needs. `at` is the leg's clock,
+and `t` the application's, read as the line is written. The other fields name the step's tiles by their nodes (`a`, `b`, `c`,
+`d`, `e`, `f`, `g`, `h`, `j`, `n`, `p`, `q` and `w`, the letters the step's words give them), a tile's middle in units (`wx`,
+`wy`), the disc's radius in units (`reach`), whether what a part needed was found (`found=0` or `1`), and moments on the
+application's clock (`made_at`, the `at` of step 5's made click; `key_at`, the time a key was played at). `id=tiles found=0` is
+written where a stretch's tiles were not found, and `id=error why=<text>` where the pass stopped; a pass that is right has neither.
+No statement reads the line: the script that reads the pass, kept outside the repository with the round's other scripts, does.
+`script-step id=9 stretch=2 at=8120.4 t=2045933.817 part=key key_at=2045933.512`
 
 **The run's clock.** A scripted run is ended by its own clock at 420 seconds and the sum of the `allow_ms` of its `again` lines,
 that sum held to 180 seconds, so that no run lasts longer than 600 seconds. A sitting runs no leg again and has no such allowance.
