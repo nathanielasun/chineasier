@@ -1243,7 +1243,9 @@ otherwise, the stage's centre kept by a key and the point between the fingers by
 and `mx`, `my` its middle in units (`ti + tw / 2` across and `2 tj + 1` down); with `case=free` the three are `none`, as the leg's
 other lines write a tile that is none. `p` is the distance as it stood when the case was asked. A press or a repeat at a limit,
 which changes nothing, writes no line, and nor does a repeat where the case is `glide`; a press while a glide runs belongs to that
-glide and writes a `glide` line alone, and a repeat then writes nothing.
+glide and writes a `glide` line alone, and a repeat then writes nothing. A pinch whose first `magnify` comes while a glide runs (one
+that no `down` has ended) still writes its `keep` line with the case as asked, `glide` among them, but belongs to the running glide:
+it begins no glide of its own and keeps no middle while that glide runs, and changes the distance alone.
 
 `keep at=41210.5 by=pinch case=line tile=w:3307 mx=101.5 my=-23 p=9.188`
 
