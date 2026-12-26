@@ -160,7 +160,9 @@ export class Finger {
       if (!this.down) return;
       const tile = under(event.x, event.y);
       // Round 6, after a slip's take-back: the held tile moves no line, paper keeps the hold, and any
-      // other tile ends it. With no hold, as built.
+      // other tile ends it. With no hold, as built. A point at which a touch selects nothing (null)
+      // keeps the hold and moves no line, as ever (the builder's choice: round 6 never comes so far
+      // out).
       if (this.hold !== null && tile !== null && tile >= 0) {
         if (tile === this.hold) {
           this.note(event, tile, now(), false, camera);

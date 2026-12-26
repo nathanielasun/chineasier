@@ -83,6 +83,8 @@ use power::Power;
 use session::Session;
 use sheet::{Covered, Made};
 
+/// The usage. Its second line names the owner's start of round 6, the one asked of them now (the
+/// builder's choice), and its first keeps the words `--sitting 5d`, which a test reads.
 const USAGE: &str = "usage: f6-harness --sitting 6 | --sitting 5d | --sitting 5c | --sitting 5b | --sitting 5a | --sleep | --scripted [--into DIR] | --scripted-6 [--into DIR] | --sheets-out DIR\n\
     f6-harness opens no window without one of these: the owner's session of round 6 is `--sitting 6`";
 

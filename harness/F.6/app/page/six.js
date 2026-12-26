@@ -113,6 +113,8 @@ export function latchOf(latch, event) {
   const none = { latch, fresh: false, brush: false };
   if (event.kind === "magnify") {
     if (latch === null || event.at - latch.last > PINCH_GAP_MS) {
+      // A fresh latch holds no case until the caller fills it: `kind` null, `tile` -1 (the builder's
+      // choice).
       return { latch: { last: event.at, kind: null, tile: -1 }, fresh: true, brush: false };
     }
     return { latch: { ...latch, last: event.at }, fresh: false, brush: false };
@@ -144,6 +146,8 @@ export function latchOf(latch, event) {
  */
 export function dropOf(drop, event) {
   if (event.kind === "glide") {
+    // A glide while the dropping runs leaves it running: 2.8 names no glide among its ends (the builder's
+    // choice).
     const near = drop.last !== null && event.at - drop.last <= SLIDE_GAP_MS;
     return { drop: { ...drop, dropping: drop.dropping || near }, apply: false };
   }
