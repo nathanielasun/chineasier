@@ -85,7 +85,7 @@ import {
 } from "./choices.js";
 import { FamilyIndex } from "./families.js";
 import { Taps, PATTERNS, MAIN_UNCHOSEN, probeGaps, kindSchedule } from "./taps.js";
-import { STRETCH_MAX_S } from "./six.js";
+import { STRETCH_MAX_S, lightsFor, lightsShown } from "./six.js";
 
 const PIXI = window.PIXI;
 
@@ -1720,7 +1720,10 @@ async function leg(name, scene, { secs, path, pFrom, pTo, v = values, hand = fal
         if (k === 0 && roundD) beginD(name, touchLeg ? touchLeg.scene : current, roundD, at);
         if (ahead) ahead(k, at, camera);
         const lights = roundB ? current.lights : null;
-        const fam = lights
+        // Round 6's leg gives the families what its own rules say (`lightsSix`; the plan of round 6, section 2.2).
+        const fam = lights && sixOn(dLeg)
+          ? lightsSix(at, lights, current, camera.p, family)
+          : lights
           ? lights.frame(at, {
               scene: current,
               since: current.selectedAt ?? 0,
@@ -7144,7 +7147,7 @@ async function stretchSix(n, sheet) {
       roundB: true,
       moves: true,
       families: true,
-      touch: { select: true, hook: null, taps: true },
+      touch: { select: true, hook: penSix, taps: true },
       roundD: {
         entry: SIX_ENTRY,
         shown: null,
@@ -7177,6 +7180,45 @@ async function stretchSix(n, sheet) {
   }
   scene.lights.reset(-1);
   return lastAt / 1000;
+}
+
+/**
+ * The pen's messages in round 6's leg, its `hook`, which `onPen` calls once the finger and round 5d's part have
+ * taken each: a `down` notes its time on the leg's clock (`hands.six.downAt`), from which a finger's rest is
+ * counted for the families (2.2).
+ */
+function penSix(event) {
+  const six = hands.six;
+  if (six === null || event.kind !== "down") return;
+  six.downAt = sinceLegBegan();
+}
+
+/**
+ * The families' part of a frame of round 6's leg (the plan of round 6, section 2.2), from `leg`'s one branch on
+ * the switch, at the leg's time `at` on `scene` at the frame's `p`: what `lightsFor` says to give `Lights.frame`,
+ * from the pick, the line, whether a finger is down, the time of the pen's last `down`, and what the leg holds as
+ * lit (`hands.six.shown`); the families that were lit made to leave first where it says so (a pick let go with no
+ * finger resting on it), since `Lights` sees no change where the line stays on that word; and what the leg holds
+ * as lit for the frame after (`lightsShown`). With a word picked its families light at once and stay, and no other
+ * word lights; with none, families come only to a finger that rests on the line's word. Gives what `Lights.frame`
+ * gave: 1 where this frame built a family.
+ */
+function lightsSix(at, lights, scene, p, write) {
+  const six = hands.six;
+  const r = lightsFor({
+    at,
+    picked: scene.picked,
+    line: scene.selected,
+    lineAt: scene.selectedAt ?? 0,
+    lineBy: scene.selectedBy ?? "script",
+    down: finger.down,
+    downAt: six.downAt,
+    shown: six.shown,
+  });
+  if (r.leave && lights.arriving) lights.leave(at, write);
+  const built = lights.frame(at, { scene: { selected: r.tile }, since: r.since, by: r.by, on: r.on, rest: r.rest, p, write });
+  six.shown = lightsShown(r.next, built);
+  return built;
 }
 
 /**
