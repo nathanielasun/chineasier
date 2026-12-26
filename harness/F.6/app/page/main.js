@@ -7012,9 +7012,9 @@ const SHEETS_SIX = [
 
 /**
  * The length of each stretch of round 6's scripted pass, in s, which is its ceiling (the plan of round 6, section 5,
- * `scriptedSix`): the first, on the sheet of 13,000 words, plays about 25 s and ends by the let-go of its last step;
- * the second, on the sheet of 60,000, plays about 20 s and runs to its ceiling. Each ceiling stands well after its
- * steps, since a machine in use plays them late.
+ * `scriptedSix`): the first, on the sheet of 13,000 words, plays about 20 s and ends by the let-go of its last step;
+ * the second, on the sheet of 60,000, plays about 15 s and runs to its ceiling (20.3 s and 14.3 s in the first pass
+ * made, on 26 December 2026). Each ceiling stands well after its steps, since a machine in use plays them late.
  */
 const SCRIPTED_STRETCH_S = [60, 40];
 
