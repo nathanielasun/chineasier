@@ -3,6 +3,8 @@
 //! defined once in Rust and generated for the interface (`docs/architecture/00-contracts.md`
 //! section 9), by the binary `bindings`.
 
+pub mod profile;
+
 use std::path::{Path, PathBuf};
 
 use contracts::{
@@ -10,10 +12,10 @@ use contracts::{
     MEDIA_CAPTURE, NodeKind, Pace, PartSignals, ProfileKind, Signals, Skill,
 };
 use serde::Serialize;
+use tauri::Manager;
 
 /// The commands and events that the interface can call and hear, collected once for Tauri
-/// and for the generated types, with the shared names of file 00. No unit has added a
-/// command yet.
+/// and for the generated types, with the shared names of file 00.
 ///
 /// Each type is written once, in the one shape it has both ways (serde's unified mode).
 /// The phased mode would split every record that has a field of `Option` in two, one type
@@ -23,7 +25,19 @@ use serde::Serialize;
 #[must_use]
 pub fn interface() -> tauri_specta::Builder<tauri::Wry> {
     let builder = tauri_specta::Builder::<tauri::Wry>::new().disable_serde_phases();
-    shared_names(builder).commands(tauri_specta::collect_commands![])
+    shared_names(builder).commands(tauri_specta::collect_commands![
+        profile::profile_list,
+        profile::profile_create,
+        profile::profile_rename,
+        profile::profile_open,
+        profile::profile_duplicate,
+        profile::profile_import,
+        profile::profile_export,
+        profile::profile_archive,
+        profile::profile_delete,
+        profile::profile_guest_start,
+        profile::profile_guest_end,
+    ])
 }
 
 /// An edge and the kinds of node at its two ends, as the bindings' `edges` lists them.
@@ -127,7 +141,12 @@ pub fn export_bindings(path: &Path) -> Result<(), specta_typescript::Error> {
 /// When Tauri cannot start the program.
 pub fn run() -> tauri::Result<()> {
     let interface = interface();
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
         .invoke_handler(interface.invoke_handler())
-        .run(tauri::generate_context!())
+        .build(tauri::generate_context!())?;
+    // The store is made here, before the event loop, so that a start which fails is
+    // returned to `main`: an error of Tauri's `setup` would end the program by a panic.
+    app.manage(profile::start(app.handle())?);
+    app.run(|_, _| {});
+    Ok(())
 }
