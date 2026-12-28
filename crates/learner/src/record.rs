@@ -111,7 +111,7 @@ impl Learner {
     /// `record.capture_missing` where no file is there, and `record.database` where the
     /// database cannot be written. Nothing is written where it is refused, and a capture
     /// that is on disk is left where it is. A `record.database` refusal of an attempt that
-    /// names a capture names it, and is written on standard error.
+    /// names a capture is written on standard error with the capture's path.
     pub fn learner_record_attempt(
         &mut self,
         attempt: Attempt,
@@ -135,7 +135,7 @@ impl Learner {
         });
         // Around the whole write, so that a refusal at its start or at its commit is
         // logged as one inside it is.
-        written.map_err(|error| log_kept_capture(error, attempt.capture_path.as_deref()))?;
+        written.inspect_err(|error| log_kept_capture(error, attempt.capture_path.as_deref()))?;
         Ok(Recorded {
             before: None,
             after: None,
@@ -146,17 +146,17 @@ impl Learner {
 }
 
 /// A capture already written is kept and logged where the database cannot be written
-/// (file 02 section 6). The refusal of an attempt that names one says which, and the core's
-/// log is one line on standard error. Any other refusal is returned as it is.
-fn log_kept_capture(mut error: BoundaryError<()>, capture_path: Option<&str>) -> BoundaryError<()> {
+/// (file 02 section 6). The core's log is one line on standard error: the refusal's message
+/// and the capture's path. The path is not put in the message, which may be shown to the
+/// learner, and the web view never holds a file path (file 00 section 9).
+fn log_kept_capture(error: &BoundaryError<()>, capture_path: Option<&str>) {
     let Some(path) = capture_path.filter(|_| error.code == "record.database") else {
-        return error;
+        return;
     };
-    error.message = format!("{} The capture it names is {path}.", error.message);
     // One line, whatever the texts hold. A log that cannot be written fails nothing.
-    let line = error.message.replace(['\n', '\r'], " ");
+    let line =
+        format!("{} The capture it names is {path}.", error.message).replace(['\n', '\r'], " ");
     let _ = writeln!(io::stderr(), "{line}");
-    error
 }
 
 /// Holds that the capture which an attempt names is a file under the profile's `captures/`
