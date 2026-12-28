@@ -291,6 +291,18 @@ impl Rig {
             .unwrap_or_else(|error| panic!("a row is put into {table}: {error}"));
     }
 
+    /// Puts an event of the kind `kind` into the record at `at`, on a connection of its own,
+    /// with the next number.
+    pub fn add_event(&self, kind: &str, at: i64) {
+        let next = self.numbers().last().copied().unwrap_or(0) + 1;
+        self.database()
+            .execute(
+                "INSERT INTO event (event_id, at, kind, seq) VALUES (?1, ?2, ?3, ?4)",
+                rusqlite::params![Uuid::now_v7().to_string(), at, kind, next],
+            )
+            .expect("an event is put into the record");
+    }
+
     /// Takes from a file or folder every permission but `mode`.
     pub fn set_mode(path: &Path, mode: u32) {
         fs::set_permissions(path, fs::Permissions::from_mode(mode)).expect("the mode is set");

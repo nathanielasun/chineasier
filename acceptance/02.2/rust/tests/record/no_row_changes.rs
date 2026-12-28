@@ -201,3 +201,64 @@ fn s002_a_rejected_second_write_starts_no_session() {
     assert_eq!(rig.refused(&again, &[]), "record.duplicate");
     assert_eq!(rig.tables(), before);
 }
+
+/// The columns of a table, each quoted, apart from `rowid`.
+fn columns(connection: &Connection, table: &str) -> String {
+    let statement = connection
+        .prepare(&format!("SELECT * FROM \"{table}\""))
+        .expect("the table is read");
+    let names: Vec<String> = statement
+        .column_names()
+        .map(|name| format!("\"{name}\""))
+        .collect();
+    names.join(", ")
+}
+
+/// Makes `temp.copy` hold one row of a table, changed by `change`.
+fn copy_of_a_row(connection: &Connection, table: &str, change: &str) {
+    connection
+        .execute_batch(&format!(
+            "DROP TABLE IF EXISTS temp.copy;
+             CREATE TEMP TABLE copy AS SELECT * FROM \"{table}\" LIMIT 1;
+             UPDATE temp.copy SET {change};"
+        ))
+        .expect("a copy of one row");
+}
+
+#[test]
+fn s001_no_row_can_be_replaced_by_one_with_its_key_and_another_number() {
+    let rig = full();
+    let connection = rig.database();
+    let before = rig.tables();
+    for (table, _) in KEYS {
+        copy_of_a_row(&connection, table, "seq = seq + 1000");
+        refuses(
+            &connection,
+            &format!("INSERT OR REPLACE INTO \"{table}\" SELECT * FROM temp.copy"),
+        );
+        assert_eq!(rig.tables(), before, "{table}");
+    }
+}
+
+#[test]
+fn s001_no_row_can_be_replaced_by_one_with_its_rowid_alone() {
+    let rig = full();
+    let connection = rig.database();
+    let before = rig.tables();
+    for (table, key) in KEYS {
+        copy_of_a_row(
+            &connection,
+            table,
+            &format!("\"{key}\" = 'other', seq = seq + 1000"),
+        );
+        let columns = columns(&connection, table);
+        refuses(
+            &connection,
+            &format!(
+                "INSERT OR REPLACE INTO \"{table}\" (rowid, {columns})
+                 SELECT (SELECT rowid FROM \"{table}\" LIMIT 1), {columns} FROM temp.copy"
+            ),
+        );
+        assert_eq!(rig.tables(), before, "{table}");
+    }
+}

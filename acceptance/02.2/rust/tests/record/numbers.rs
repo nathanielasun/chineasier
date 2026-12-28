@@ -295,3 +295,24 @@ fn s003_a_database_held_by_another_writer_names_the_capture_that_is_kept() {
     refusal_names_the_capture(&mut rig, T0);
     other.execute_batch("ROLLBACK").expect("it lets go");
 }
+
+/// A learner's row written 25 minutes after an attempt keeps the session going for an
+/// attempt 25 minutes after it, which is 50 minutes after the first one.
+fn keeps_the_session_going(row: impl FnOnce(&Rig, i64)) {
+    let mut rig = Rig::new();
+    let first = session_at(&mut rig, T0);
+    row(&rig, T0 + 25 * MINUTE);
+    assert_eq!(session_at(&mut rig, T0 + 50 * MINUTE), first);
+    assert_eq!(sessions(&rig), 1);
+    let _ = rig.assert_numbers_whole();
+}
+
+#[test]
+fn s003_a_loop_that_the_learner_began_keeps_a_session_going() {
+    keeps_the_session_going(|rig, at| rig.add_row("loop", at));
+}
+
+#[test]
+fn s003_an_event_of_the_learners_own_keeps_a_session_going() {
+    keeps_the_session_going(|rig, at| rig.add_event("looked", at));
+}
