@@ -36,19 +36,13 @@ pub fn migrations() -> Vec<M<'static>> {
 /// migration fails, and `profile.storage` or `profile.database` where the backup cannot be
 /// taken or restored.
 pub fn open_database(profile_folder: &Path, migrations: Vec<M<'static>>) -> Result<Connection> {
-    let mut connection = open_existing(&profile_folder.join(DATABASE))?;
-    let version = schema_version(&connection).map_err(|error| damaged(&error))?;
+    let (mut connection, version) = open_record(&profile_folder.join(DATABASE))?;
     let latest = i64::try_from(migrations.len()).unwrap_or(i64::MAX);
     if version > latest {
         return Err(refuse(
             "newer",
             "This profile was last used by a newer version of the program.",
         ));
-    }
-    // Every database that this program makes has had a migration. One with none, as an
-    // emptied file has, would be brought forward to an empty record.
-    if version < 1 {
-        return Err(refuse("damaged", "The profile's database holds no record."));
     }
     if version == latest {
         return Ok(connection);
@@ -76,6 +70,19 @@ pub(crate) fn create_database(profile_folder: &Path) -> Result<()> {
     Migrations::new(migrations())
         .to_latest(&mut connection)
         .map_err(|error| refuse("migration", format!("No database could be made: {error}.")))
+}
+
+/// Opens the database of a profile's record, with its version number. It is refused as
+/// damaged, under the one code, where it is missing or cannot be read (file 02 section 6).
+pub(crate) fn open_record(path: &Path) -> Result<(Connection, i64)> {
+    let connection = open_existing(path)?;
+    let version = schema_version(&connection).map_err(|error| damaged(&error))?;
+    // Every database that this program makes has had a migration. One with none, as an
+    // emptied file has, would be brought forward to an empty record.
+    if version < 1 {
+        return Err(refuse("damaged", "The profile's database holds no record."));
+    }
+    Ok((connection, version))
 }
 
 /// Opens a database that is there, and makes none where it is missing.

@@ -20,7 +20,7 @@ use uuid::Uuid;
 
 use crate::database::{
     DATABASE, copy_database, create_database, migrations, named_captures, open_database,
-    open_existing, schema_version,
+    open_existing, open_record, schema_version,
 };
 use crate::error::{Result, database, refuse, storage};
 use crate::files::{
@@ -169,7 +169,7 @@ impl Profiles {
         copy.copied_from = Some(copy.profile_id);
         copy.profile_id = new_id();
         self.make(&copy, |partial| {
-            let original = open_existing(&source.join(DATABASE))?;
+            let (original, _) = open_record(&source.join(DATABASE))?;
             copy_database(&original, &partial.join(DATABASE))?;
             let found = captures(&source)?;
             fs::create_dir(partial.join(CAPTURES)).map_err(|error| storage(&error))?;
@@ -265,7 +265,7 @@ impl Profiles {
         let source = self.folder(id);
         self.staged(|staging| {
             let copy = staging.join(DATABASE);
-            copy_database(&open_existing(&source.join(DATABASE))?, &copy)?;
+            copy_database(&open_record(&source.join(DATABASE))?.0, &copy)?;
             let named = named_captures(&open_existing(&copy)?).map_err(|e| database(&e))?;
             let found = captures(&source)?;
             every_named_capture(&named, &found)?;
@@ -365,6 +365,7 @@ impl Profiles {
             .flatten()
             .map(|mut profile| {
                 id.clone_into(&mut profile.profile_id);
+                profile.damaged = open_record(&self.folder(id).join(DATABASE)).is_err();
                 profile
             })
             .ok_or_else(|| refuse("unknown", "There is no such profile."))

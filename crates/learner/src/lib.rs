@@ -20,8 +20,8 @@ pub use database::{migrations, open_database};
 pub use files::{CaptureCount, count_captures};
 pub use store::Profiles;
 
-/// A profile as `profile.json` holds it (file 00 section 8.1) and as the profile commands
-/// return it (file 02 section 3.1).
+/// A profile as the profile commands return it (file 02 section 3.1): the fields of
+/// `profile.json` (file 00 section 8.1), and `damaged`, which the file does not hold.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 pub struct Profile {
     pub format: u32,

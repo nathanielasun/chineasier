@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 
 use crate::Profile;
-use crate::database::{DATABASE, named_captures, open_existing};
+use crate::database::{DATABASE, named_captures, open_record};
 use crate::error::{Result, database, refuse, storage};
 
 /// The name of a profile's identity file (file 00 section 8.1).
@@ -19,6 +19,9 @@ pub(crate) const CAPTURES: &str = "captures";
 /// The number of the form of `profile.json` that this program writes and reads.
 pub(crate) const IDENTITY_FORMAT: u32 = 1;
 
+/// The field of a returned profile that `profile.json` does not hold (file 02 section 3.1).
+const DAMAGED: &str = "damaged";
+
 /// Reads the `profile.json` of a folder: nothing where it is missing, cannot be read, or is
 /// not in the form that this program reads.
 pub(crate) fn read_identity(folder: &Path) -> Option<Profile> {
@@ -27,14 +30,20 @@ pub(crate) fn read_identity(folder: &Path) -> Option<Profile> {
 
 /// Reads the bytes of a `profile.json`.
 pub(crate) fn parse_identity(bytes: &[u8]) -> Option<Profile> {
-    serde_json::from_slice::<Profile>(bytes)
+    let mut fields: serde_json::Value = serde_json::from_slice(bytes).ok()?;
+    fields.as_object_mut()?.insert(DAMAGED.into(), false.into());
+    serde_json::from_value::<Profile>(fields)
         .ok()
         .filter(|profile| profile.format == IDENTITY_FORMAT)
 }
 
 /// Writes `profile.json` whole: into a file beside it, which then takes its name.
 pub(crate) fn write_identity(folder: &Path, profile: &Profile) -> Result<()> {
-    let bytes = serde_json::to_vec_pretty(profile).map_err(|error| storage(&error.into()))?;
+    let mut fields = serde_json::to_value(profile).map_err(|error| storage(&error.into()))?;
+    if let Some(fields) = fields.as_object_mut() {
+        fields.remove(DAMAGED);
+    }
+    let bytes = serde_json::to_vec_pretty(&fields).map_err(|error| storage(&error.into()))?;
     let beside = folder.join("profile.json.new");
     fs::write(&beside, bytes)
         .and_then(|()| fs::rename(&beside, folder.join(IDENTITY)))
@@ -111,7 +120,7 @@ pub struct CaptureCount {
 /// `profile.damaged` where the folder has no database that can be read, `profile.database`
 /// where its attempts cannot be read, and `profile.storage` where its captures cannot.
 pub fn count_captures(profile_folder: &Path) -> Result<CaptureCount> {
-    let connection = open_existing(&profile_folder.join(DATABASE))?;
+    let (connection, _) = open_record(&profile_folder.join(DATABASE))?;
     let named = named_captures(&connection).map_err(|error| database(&error))?;
     let mut count = CaptureCount {
         captures: 0,

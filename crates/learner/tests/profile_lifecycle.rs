@@ -159,3 +159,27 @@ fn a_profile_whose_database_was_emptied_is_not_given_an_empty_record() {
     assert_eq!(refusal.code, "profile.damaged");
     assert_eq!(fs::metadata(&database).expect("there").len(), 0);
 }
+
+#[test]
+fn profile_json_does_not_hold_damaged_and_a_returned_profile_does() {
+    let folder = Folder::new();
+    let mut profiles = folder.start();
+    let id = ids(&profiles).remove(0);
+    let file = folder.0.join("profiles").join(&id);
+    let held = || {
+        let bytes = fs::read(file.join("profile.json")).expect("read");
+        let fields: serde_json::Value = serde_json::from_slice(&bytes).expect("JSON");
+        fields.get("damaged").is_some()
+    };
+    assert!(!held(), "as it is made");
+
+    fs::remove_file(file.join("user.db")).expect("removed");
+    let renamed = profiles.profile_rename(&id, "Ada").expect("renamed");
+    assert!(renamed.damaged);
+    assert_eq!(
+        serde_json::to_value(&renamed).expect("JSON")["damaged"],
+        true
+    );
+    assert!(!held(), "as it is written again");
+    assert_eq!(folder.start().profile_list().expect("listed"), [renamed]);
+}
