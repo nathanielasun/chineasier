@@ -340,6 +340,7 @@ name = "chineasier"
 version = "0.1.0"
 dependencies = [
  "contracts",
+ "learner",
  "serde",
  "specta",
  "specta-typescript",
@@ -1821,9 +1822,12 @@ dependencies = [
 name = "learner"
 version = "0.1.0"
 dependencies = [
+ "contracts",
  "fsrs",
  "rusqlite",
  "rusqlite_migration",
+ "serde",
+ "specta",
  "uuid",
 ]
 

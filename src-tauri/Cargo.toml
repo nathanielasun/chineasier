@@ -13,6 +13,7 @@ tauri-build = { workspace = true }
 
 [dependencies]
 contracts = { workspace = true }
+learner = { path = "../crates/learner" }
 serde = { workspace = true }
 tauri = { workspace = true }
 tauri-specta = { workspace = true }
