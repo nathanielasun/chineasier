@@ -3,9 +3,10 @@
 //! section 6's, less what the method stamps.
 
 use std::fs;
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
-use contracts::{CaptureKind, Context, PartSignals, Signals, Skill};
+use contracts::{BoundaryError, CaptureKind, Context, PartSignals, Signals, Skill};
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 
@@ -109,13 +110,14 @@ impl Learner {
     /// `record.capture_path` where its `capture_path` is not a plain path from `captures/`,
     /// `record.capture_missing` where no file is there, and `record.database` where the
     /// database cannot be written. Nothing is written where it is refused, and a capture
-    /// that is on disk is left where it is.
+    /// that is on disk is left where it is. A `record.database` refusal of an attempt that
+    /// names a capture names it, and is written on standard error.
     pub fn learner_record_attempt(
         &mut self,
         attempt: Attempt,
         parts: Vec<AttemptPart>,
     ) -> Result<Recorded> {
-        lasting::write(&mut self.connection, &self.about, |lasting| {
+        let written = lasting::write(&mut self.connection, &self.about, |lasting| {
             if is_recorded(lasting.connection(), &attempt.attempt_id)
                 .map_err(|error| record_database(&error))?
             {
@@ -130,7 +132,10 @@ impl Learner {
             insert_attempt(lasting, &attempt, &self.about.content_version)
                 .and_then(|()| insert_parts(lasting, &attempt.attempt_id, &parts))
                 .map_err(|error| record_database(&error))
-        })?;
+        });
+        // Around the whole write, so that a refusal at its start or at its commit is
+        // logged as one inside it is.
+        written.map_err(|error| log_kept_capture(error, attempt.capture_path.as_deref()))?;
         Ok(Recorded {
             before: None,
             after: None,
@@ -138,6 +143,20 @@ impl Learner {
             follow_up: None,
         })
     }
+}
+
+/// A capture already written is kept and logged where the database cannot be written
+/// (file 02 section 6). The refusal of an attempt that names one says which, and the core's
+/// log is one line on standard error. Any other refusal is returned as it is.
+fn log_kept_capture(mut error: BoundaryError<()>, capture_path: Option<&str>) -> BoundaryError<()> {
+    let Some(path) = capture_path.filter(|_| error.code == "record.database") else {
+        return error;
+    };
+    error.message = format!("{} The capture it names is {path}.", error.message);
+    // One line, whatever the texts hold. A log that cannot be written fails nothing.
+    let line = error.message.replace(['\n', '\r'], " ");
+    let _ = writeln!(io::stderr(), "{line}");
+    error
 }
 
 /// Holds that the capture which an attempt names is a file under the profile's `captures/`
