@@ -230,6 +230,24 @@ mod tests {
     }
 
     #[test]
+    fn a_write_that_inserts_nothing_leaves_no_session_and_no_gap() {
+        let mut record = record();
+        write(&mut record.connection, &record.about, true, |lasting| {
+            // A number is asked for, and no row is inserted.
+            let _ = lasting.seq();
+            Ok(())
+        })
+        .expect("nothing is refused");
+        let rows: i64 = record
+            .connection
+            .query_row("SELECT COUNT(*) FROM session", [], |row| row.get(0))
+            .expect("the sessions are counted");
+        assert_eq!(rows, 0, "a session with no row of the learner's");
+        // The session and then the row.
+        assert_eq!(record.event(1, "looked", true).0, 2);
+    }
+
+    #[test]
     fn a_clock_gone_backwards_starts_no_session() {
         let mut record = record();
         let (_, first) = record.event(10 * SESSION_GAP_MS, "looked", true);
