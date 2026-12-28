@@ -137,8 +137,8 @@ export type PartSignals = {
 };
 
 /**
- *  A profile as `profile.json` holds it (file 00 section 8.1) and as the profile commands
- *  return it (file 02 section 3.1).
+ *  A profile as the profile commands return it (file 02 section 3.1): the fields of
+ *  `profile.json` (file 00 section 8.1), and `damaged`, which the file does not hold.
  */
 export type Profile = {
 	format: number,
@@ -154,6 +154,8 @@ export type Profile = {
 	created_at: number,
 	archived_at?: number | null,
 	copied_from?: string | null,
+	/**  Whether the profile's `user.db` is missing or unreadable (file 02 section 3.1). */
+	damaged: boolean,
 };
 
 /**  The kind of a profile (section 8.1). */
