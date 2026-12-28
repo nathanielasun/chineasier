@@ -256,8 +256,9 @@ fn s003_a_row_the_program_writes_by_itself_keeps_no_session_going() {
 }
 
 /// Records an attempt that names a capture on disk, which the database is to refuse, and
-/// holds the refusal to name that capture.
-fn refusal_names_the_capture(rig: &mut Rig, at: i64) {
+/// holds the refusal's message to hold no path of it: the message may be shown to the
+/// learner, and the web view never holds a file path (file 00 section 9).
+fn refusal_holds_no_capture_path(rig: &mut Rig, at: i64) {
     let path = "2026/12/answer 好.strokes.json";
     let capture = rig.put_capture(path);
     let error = rig
@@ -265,15 +266,15 @@ fn refusal_names_the_capture(rig: &mut Rig, at: i64) {
         .expect_err("the database refuses the write");
     assert_eq!(error.code, "record.database");
     assert!(
-        error.message.contains(path),
-        "the message does not name the capture {path:?}: {:?}",
+        !error.message.contains(path),
+        "the message holds the capture's path {path:?}: {:?}",
         error.message
     );
     assert!(capture.is_file(), "the capture is left where it is");
 }
 
 #[test]
-fn s003_a_refused_write_names_the_capture_that_is_kept() {
+fn s003_a_refused_write_keeps_the_capture_and_holds_no_path_in_its_message() {
     let mut rig = Rig::new();
     rig.database()
         .execute_batch(
@@ -282,17 +283,17 @@ fn s003_a_refused_write_names_the_capture_that_is_kept() {
              BEGIN SELECT RAISE(ABORT, 'the test fails this write'); END",
         )
         .expect("the failure is set up");
-    refusal_names_the_capture(&mut rig, T0);
+    refusal_holds_no_capture_path(&mut rig, T0);
 }
 
 #[test]
-fn s003_a_database_held_by_another_writer_names_the_capture_that_is_kept() {
+fn s003_a_database_held_by_another_writer_is_refused_with_no_path_in_its_message() {
     let mut rig = Rig::new();
     let other = rig.database();
     other
         .execute_batch("BEGIN EXCLUSIVE")
         .expect("another writer holds the database");
-    refusal_names_the_capture(&mut rig, T0);
+    refusal_holds_no_capture_path(&mut rig, T0);
     other.execute_batch("ROLLBACK").expect("it lets go");
 }
 
