@@ -58,7 +58,8 @@ impl Profiles {
     ///
     /// # Errors
     ///
-    /// `profile.storage` where the folders cannot be read, made or removed, and
+    /// `profile.storage` where the folders cannot be read or made, or a guest's folder
+    /// cannot be renamed, and
     /// `profile.database` or `profile.migration` where the first profile cannot be made.
     pub fn new(data_folder: &Path, chooser: Box<dyn Chooser>) -> Result<Self> {
         let store = Self {
@@ -69,16 +70,22 @@ impl Profiles {
             guest: None,
         };
         fs::create_dir_all(store.profiles_folder()).map_err(|error| storage(&error))?;
-        remove_folder(&store.data.join(STAGING))?;
+        // What cannot be removed stays in no list and is tried again at the next start: a
+        // start that failed for it would leave a program that does not start.
+        let _ = remove_folder(&store.data.join(STAGING));
         for entry in fs::read_dir(store.profiles_folder()).map_err(|error| storage(&error))? {
             let entry = entry.map_err(|error| storage(&error))?;
             if entry.file_name().to_string_lossy().ends_with(PARTIAL) && entry.path().is_dir() {
-                remove_folder(&entry.path())?;
+                let _ = remove_folder(&entry.path());
             }
         }
         for profile in store.all()? {
             if profile.kind == ProfileKind::Guest {
-                store.remove_profile(&profile.profile_id)?;
+                let removed = store.remove_profile(&profile.profile_id);
+                // A guest whose folder could not even be renamed would still be listed.
+                if store.folder(&profile.profile_id).exists() {
+                    removed?;
+                }
             }
         }
         if store.profile_list()?.is_empty() {
