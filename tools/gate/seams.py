@@ -60,9 +60,10 @@ string literals too, so that a message that names one is not taken for its defin
   stand among the names of its parameters, in the text's order. Other parameters may stand
   before, between and after them, since the core hands a function what no caller writes,
   such as Tauri's state or window. A parameter's name is what stands before its first
-  colon, read without `mut` and without leading underscores, as Rust writes `_id` for a
-  name not used yet. A receiver, `self` in any of its forms, is no parameter here, and a
-  pattern, as `State(core): State<'_, Core>`, has no name and is passed over.
+  colon, read without `mut`, without the `r#` of a raw identifier, as Rust writes `r#loop`
+  for a name that is one of its keywords, and without leading underscores, as Rust writes
+  `_id` for a name not used yet. A receiver, `self` in any of its forms, is no parameter
+  here, and a pattern, as `State(core): State<'_, Core>`, has no name and is passed over.
 - **A developer tool** (`TOOL`): the name is two words in small letters, a program and its
   sub-command, as `learner captures`, and section 3 writes the two words as one span of
   code. A hook of the pipeline, which the text writes as "the `layout` hook", is therefore
@@ -553,7 +554,7 @@ def parameter_name(parameter: str) -> str | None:
     before = parameter[: colons[0]].strip() if colons else parameter
     if not colons or RECEIVER.fullmatch(before):
         return None
-    name = re.sub(r"^mut\s+", "", before).lstrip("_")
+    name = re.sub(r"^mut\s+", "", before).removeprefix("r#").lstrip("_")
     return name if IDENTIFIER.fullmatch(name) else None
 
 

@@ -1325,7 +1325,8 @@ SEAMS_02 = (
     "### 3.2 Learner commands\n\n`learner_record_attempt` is never opened to the web view.\n\n"
     "| Command | Returns |\n|---|---|\n"
     "| `learner_record_attempt(attempt, parts)` | Stores the attempt. |\n"
-    "| `learner_calibration(id?)` | The calibration of that ID, or the one in force. |\n\n"
+    "| `learner_calibration(id?)` | The calibration of that ID, or the one in force. |\n"
+    "| `learner_loop(loop)` | The loop as planned. |\n\n"
     "### 3.4 Developer tools\n\n`learner replay` (rebuilds the state) and `learner\ncaptures` (counts the captures).\n\n"
     "## 4. Design\n"
 )
@@ -1366,6 +1367,7 @@ SEAMS_LIST = "## Stage 1\n\n" + "\n".join(
         ("07.1", "`lesson:step`", "`crates/lesson/`, `src-tauri/`, `app/`"),
         ("06.14", "`speech install`", "`speech/`, `src-tauri/`"),
         ("01.5", "`layout hook`", "`pipeline/`, `crates/graph/`"),
+        ("02.12", "`learner_loop`", "`crates/learner/`, `src-tauri/`"),
     )
 )
 HELP = seams.Argument("HELP", ("-h", "--help"), False)
@@ -4972,6 +4974,10 @@ CASES = [
     Case(
         "seams: a command of the core whose parameter is written `_id`",
         lambda: cored("02.5", {STORE: "impl Profiles {\n    fn profile_open(&self, _id: &str) {}\n}\n"}),
+    ),
+    Case(
+        "seams: a command of the core whose parameter is a keyword of Rust, written as a raw identifier",
+        lambda: cored("02.12", {COMMANDS: "pub fn learner_loop(r#loop: LoopId) {}\n"}),
     ),
     Case(
         "seams: a command of the core whose argument the text marks as one that a call may leave out",
