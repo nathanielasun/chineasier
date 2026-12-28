@@ -1,40 +1,124 @@
 //! The one way in for a row of a lasting table (file 02 section 2.1): the number `seq`
-//! that the row takes and the session that it falls in, both worked out in the transaction
-//! that writes it.
+//! that the row takes and the session that it falls in, both given by the insert itself, in
+//! the transaction that writes it.
 //!
-//! A row is a learner's row or one that the program writes by itself. The caller says which
-//! it writes, and the last learner row already in the record is found from the tables: the
-//! attempts, the loops, and the events of every kind but the program's own.
+//! Which rows are the learner's, and so start a session or keep one going, is said once, in
+//! [`LEARNER_ROWS`]. An insert judges its own row by it, and the last learner row of the
+//! record is found by it.
 
-use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
+use rusqlite::{
+    Connection, OptionalExtension, ToSql, Transaction, TransactionBehavior, params_from_iter,
+};
 use uuid::Uuid;
 
 use crate::About;
 use crate::error::{Result, record_database};
 use crate::settings::SESSION_GAP_MS;
 
+/// The learner rows of one table.
+struct LearnerRows {
+    table: &'static str,
+    /// The column that holds the time of a row.
+    time: &'static str,
+    /// Which rows of the table are the learner's, as SQL over their columns. It reads no
+    /// column but `kind`.
+    condition: &'static str,
+    /// Whether a row names its session, in `session_id`.
+    names_session: bool,
+}
+
+/// Which rows are the learner's (file 02 section 2.1, "A learner row"): the rows of these
+/// tables that meet the condition, and no others. A `loop_ended` and a `params_adopted` are
+/// events that the program writes by itself.
+const LEARNER_ROWS: [LearnerRows; 3] = [
+    LearnerRows {
+        table: "attempt",
+        time: "answered_at",
+        condition: "TRUE",
+        names_session: true,
+    },
+    LearnerRows {
+        table: "loop",
+        time: "started_at",
+        condition: "TRUE",
+        names_session: true,
+    },
+    LearnerRows {
+        table: "event",
+        time: "at",
+        condition: "kind NOT IN ('loop_ended', 'params_adopted')",
+        names_session: false,
+    },
+];
+
 /// The transaction that lasting rows are being written in.
-pub(crate) struct Lasting<'transaction> {
-    /// Where the rows are written. It is in a transaction.
-    pub(crate) connection: &'transaction Connection,
-    /// The session that the rows fall in, for a learner's row. A row that the program
-    /// writes by itself has none.
-    pub(crate) session_id: Option<String>,
-    /// The highest number in the record, counting those taken in this transaction.
+pub(crate) struct Lasting<'write> {
+    transaction: Transaction<'write>,
+    about: &'write About,
+    /// The session of the learner's rows of this write, from the first of them on.
+    session_id: Option<String>,
+    /// The highest number in the record, counting those of the rows inserted here.
     highest: i64,
 }
 
 impl Lasting<'_> {
-    /// Takes the next number, for one row.
-    pub(crate) fn seq(&mut self) -> i64 {
-        self.highest += 1;
-        self.highest
+    /// For reading what the record holds. A row is put in by [`Lasting::insert`] alone.
+    pub(crate) fn connection(&self) -> &Connection {
+        &self.transaction
+    }
+
+    /// Puts one row into a lasting table. `columns` are the row's own: its number `seq`,
+    /// and for an attempt or a loop its `session_id`, are added here. Where the row is the
+    /// first learner row of a session, the session's row goes in with it. A row that is not
+    /// inserted takes no number and starts no session.
+    pub(crate) fn insert(
+        &mut self,
+        table: &str,
+        columns: &[(&str, &dyn ToSql)],
+    ) -> rusqlite::Result<()> {
+        let learners = self.learner_rows(table, columns)?;
+        let mut highest = self.highest;
+        let row = self.transaction.savepoint()?;
+        let mut session_id = self.session_id.clone();
+        if learners.is_some() && session_id.is_none() {
+            session_id = Some(session(&row, self.about, &mut highest)?);
+        }
+        highest += 1;
+        let mut all = columns.to_vec();
+        all.push(("seq", &highest));
+        if learners.is_some_and(|learners| learners.names_session) {
+            all.push(("session_id", &session_id));
+        }
+        insert_row(&row, table, &all)?;
+        row.commit()?;
+        self.highest = highest;
+        self.session_id = session_id;
+        Ok(())
+    }
+
+    /// The entry of [`LEARNER_ROWS`] that a row is the learner's by, or nothing where it is
+    /// not a learner's row.
+    fn learner_rows(
+        &self,
+        table: &str,
+        columns: &[(&str, &dyn ToSql)],
+    ) -> rusqlite::Result<Option<&'static LearnerRows>> {
+        let Some(learners) = LEARNER_ROWS.iter().find(|rows| rows.table == table) else {
+            return Ok(None);
+        };
+        let kind = columns.iter().find(|(name, _)| *name == "kind");
+        let meets: bool = self.transaction.query_row(
+            &format!("SELECT {} FROM (SELECT ?1 AS kind)", learners.condition),
+            [kind.map(|(_, value)| *value)],
+            |row| row.get(0),
+        )?;
+        Ok(meets.then_some(learners))
     }
 }
 
-/// Writes lasting rows in one transaction: all that `rows` writes is in the record, with
-/// its numbers, or none of it is and no number is used. Where the rows are a learner's and
-/// they start a session, the session's row is written first, in the same transaction.
+/// Writes lasting rows in one transaction: all that `rows` inserts is in the record, with
+/// its numbers, or none of it is and no number is used. Where `rows` inserts nothing,
+/// nothing is written.
 ///
 /// # Errors
 ///
@@ -42,7 +126,6 @@ impl Lasting<'_> {
 pub(crate) fn write<T>(
     connection: &mut Connection,
     about: &About,
-    learner_row: bool,
     rows: impl FnOnce(&mut Lasting<'_>) -> Result<T>,
 ) -> Result<T> {
     // Immediate, so that no other writer can take a number between reading the highest and
@@ -50,20 +133,40 @@ pub(crate) fn write<T>(
     let transaction = connection
         .transaction_with_behavior(TransactionBehavior::Immediate)
         .map_err(|error| record_database(&error))?;
+    let highest = highest_seq(&transaction).map_err(|error| record_database(&error))?;
     let mut lasting = Lasting {
-        connection: &transaction,
+        transaction,
+        about,
         session_id: None,
-        highest: highest_seq(&transaction).map_err(|error| record_database(&error))?,
+        highest,
     };
-    if learner_row {
-        lasting.session_id =
-            Some(session(&mut lasting, about).map_err(|error| record_database(&error))?);
-    }
     let written = rows(&mut lasting)?;
-    transaction
+    lasting
+        .transaction
         .commit()
         .map_err(|error| record_database(&error))?;
     Ok(written)
+}
+
+fn insert_row(
+    connection: &Connection,
+    table: &str,
+    columns: &[(&str, &dyn ToSql)],
+) -> rusqlite::Result<()> {
+    let names: Vec<String> = columns
+        .iter()
+        .map(|(name, _)| format!("\"{name}\""))
+        .collect();
+    let places = vec!["?"; columns.len()];
+    connection.execute(
+        &format!(
+            "INSERT INTO \"{table}\" ({}) VALUES ({})",
+            names.join(", "),
+            places.join(", ")
+        ),
+        params_from_iter(columns.iter().map(|(_, value)| value)),
+    )?;
+    Ok(())
 }
 
 /// The highest number `seq` of the record, which is 0 for an empty one.
@@ -85,24 +188,28 @@ fn highest_seq(connection: &Connection) -> rusqlite::Result<i64> {
     )
 }
 
-/// The time that the last learner row of the record carries. A `loop_ended` and a
-/// `params_adopted` are events that the program writes by itself.
+/// The time that the last learner row of the record carries.
 fn last_learner_row(connection: &Connection) -> rusqlite::Result<Option<i64>> {
+    let latest_of_each = LEARNER_ROWS.map(|rows| {
+        let LearnerRows {
+            table,
+            time,
+            condition,
+            ..
+        } = rows;
+        format!(
+            "SELECT * FROM (
+                 SELECT \"{time}\" AS at, seq FROM \"{table}\"
+                 WHERE {condition} ORDER BY seq DESC LIMIT 1
+             )"
+        )
+    });
     connection
         .query_row(
-            "SELECT at FROM (
-                 SELECT * FROM (
-                     SELECT answered_at AS at, seq FROM attempt ORDER BY seq DESC LIMIT 1
-                 )
-                 UNION ALL SELECT * FROM (
-                     SELECT started_at, seq FROM loop ORDER BY seq DESC LIMIT 1
-                 )
-                 UNION ALL SELECT * FROM (
-                     SELECT at, seq FROM event
-                     WHERE kind NOT IN ('loop_ended', 'params_adopted')
-                     ORDER BY seq DESC LIMIT 1
-                 )
-             ) ORDER BY seq DESC LIMIT 1",
+            &format!(
+                "SELECT at FROM ({}) ORDER BY seq DESC LIMIT 1",
+                latest_of_each.join(" UNION ALL ")
+            ),
             [],
             |row| row.get(0),
         )
@@ -114,10 +221,9 @@ fn last_learner_row(connection: &Connection) -> rusqlite::Result<Option<i64>> {
 /// break since the last learner row is longer than the gap. A new session's row is written
 /// here. A clock that has gone backwards makes the break less than nothing, which is no
 /// longer than the gap.
-fn session(lasting: &mut Lasting<'_>, about: &About) -> rusqlite::Result<String> {
+fn session(connection: &Connection, about: &About, highest: &mut i64) -> rusqlite::Result<String> {
     let now = (about.clock)();
-    let latest = lasting
-        .connection
+    let latest = connection
         .query_row(
             "SELECT session_id, content_version, app_version FROM session
              ORDER BY seq DESC LIMIT 1",
@@ -134,22 +240,21 @@ fn session(lasting: &mut Lasting<'_>, about: &About) -> rusqlite::Result<String>
     if let Some((session_id, content_version, app_version)) = latest
         && content_version == about.content_version
         && app_version == about.app_version
-        && last_learner_row(lasting.connection)?
-            .is_none_or(|at| now.saturating_sub(at) <= SESSION_GAP_MS)
+        && last_learner_row(connection)?.is_none_or(|at| now.saturating_sub(at) <= SESSION_GAP_MS)
     {
         return Ok(session_id);
     }
     let session_id = Uuid::now_v7().to_string();
-    let seq = lasting.seq();
-    lasting.connection.execute(
-        "INSERT INTO session (session_id, started_at, content_version, app_version, seq)
-         VALUES (?1, ?2, ?3, ?4, ?5)",
-        params![
-            session_id,
-            now,
-            about.content_version,
-            about.app_version,
-            seq
+    *highest += 1;
+    insert_row(
+        connection,
+        "session",
+        &[
+            ("session_id", &session_id),
+            ("started_at", &now),
+            ("content_version", &about.content_version),
+            ("app_version", &about.app_version),
+            ("seq", &*highest),
         ],
     )?;
     Ok(session_id)
@@ -190,29 +295,33 @@ mod tests {
 
     impl Record {
         /// Writes an event of one kind at a time, and returns its number and session.
-        fn event(&mut self, at: i64, kind: &str, learner_row: bool) -> (i64, Option<String>) {
+        fn event(&mut self, at: i64, kind: &str) -> (i64, Option<String>) {
             self.clock.store(at, Ordering::SeqCst);
-            write(&mut self.connection, &self.about, learner_row, |lasting| {
-                let seq = lasting.seq();
+            write(&mut self.connection, &self.about, |lasting| {
+                let id = Uuid::now_v7().to_string();
                 lasting
-                    .connection
-                    .execute(
-                        "INSERT INTO event (event_id, at, kind, seq) VALUES (?1, ?2, ?3, ?4)",
-                        params![Uuid::now_v7().to_string(), at, kind, seq],
-                    )
+                    .insert("event", &[("event_id", &id), ("at", &at), ("kind", &kind)])
                     .map_err(|error| record_database(&error))?;
-                Ok((seq, lasting.session_id.clone()))
+                Ok((lasting.highest, lasting.session_id.clone()))
             })
             .expect("the event is written")
+        }
+
+        fn count(&self, table: &str) -> i64 {
+            self.connection
+                .query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |row| {
+                    row.get(0)
+                })
+                .expect("the rows are counted")
         }
     }
 
     #[test]
     fn a_row_of_the_programs_own_takes_a_number_and_starts_no_session() {
         let mut record = record();
-        assert_eq!(record.event(0, "params_adopted", false), (1, None));
+        assert_eq!(record.event(0, "params_adopted"), (1, None));
         // The learner's first row is the first to start a session.
-        let (seq, session) = record.event(1, "looked", true);
+        let (seq, session) = record.event(1, "looked");
         assert_eq!(seq, 3);
         assert!(session.is_some());
     }
@@ -220,38 +329,66 @@ mod tests {
     #[test]
     fn only_a_learners_event_keeps_a_session_going() {
         let mut record = record();
-        let (_, first) = record.event(0, "looked", true);
-        let (_, going_on) = record.event(SESSION_GAP_MS, "flagged", true);
+        let (_, first) = record.event(0, "looked");
+        let (_, going_on) = record.event(SESSION_GAP_MS, "flagged");
         assert_eq!(going_on, first);
-        let _ = record.event(SESSION_GAP_MS + 2, "loop_ended", false);
-        let _ = record.event(SESSION_GAP_MS + 3, "params_adopted", false);
-        let (_, later) = record.event(2 * SESSION_GAP_MS + 1, "looked", true);
+        let _ = record.event(SESSION_GAP_MS + 2, "loop_ended");
+        let _ = record.event(SESSION_GAP_MS + 3, "params_adopted");
+        let (_, later) = record.event(2 * SESSION_GAP_MS + 1, "looked");
         assert_ne!(later, first);
     }
 
     #[test]
     fn a_write_that_inserts_nothing_leaves_no_session_and_no_gap() {
         let mut record = record();
-        write(&mut record.connection, &record.about, true, |lasting| {
-            // A number is asked for, and no row is inserted.
-            let _ = lasting.seq();
+        write(&mut record.connection, &record.about, |_| Ok(())).expect("nothing is refused");
+        assert_eq!(
+            record.count("session"),
+            0,
+            "a session with no row of the learner's"
+        );
+        // The session and then the row.
+        assert_eq!(record.event(1, "looked").0, 2);
+    }
+
+    #[test]
+    fn a_row_that_is_not_inserted_leaves_no_session_and_no_gap() {
+        let mut record = record();
+        write(&mut record.connection, &record.about, |lasting| {
+            // The row has no time, so the database refuses it, and the caller goes on.
+            let refused = lasting.insert("event", &[("event_id", &"one"), ("kind", &"looked")]);
+            assert!(refused.is_err());
             Ok(())
         })
-        .expect("nothing is refused");
-        let rows: i64 = record
-            .connection
-            .query_row("SELECT COUNT(*) FROM session", [], |row| row.get(0))
-            .expect("the sessions are counted");
-        assert_eq!(rows, 0, "a session with no row of the learner's");
-        // The session and then the row.
-        assert_eq!(record.event(1, "looked", true).0, 2);
+        .expect("the write ends");
+        assert_eq!(record.count("session"), 0);
+        assert_eq!(record.event(1, "looked").0, 2);
+    }
+
+    #[test]
+    fn the_learners_rows_of_one_write_share_a_session() {
+        let mut record = record();
+        write(&mut record.connection, &record.about, |lasting| {
+            for id in ["one", "two"] {
+                lasting
+                    .insert(
+                        "event",
+                        &[("event_id", &id), ("at", &0), ("kind", &"looked")],
+                    )
+                    .map_err(|error| record_database(&error))?;
+            }
+            Ok(())
+        })
+        .expect("the events are written");
+        assert_eq!(record.count("session"), 1);
+        assert_eq!(record.count("event"), 2);
     }
 
     #[test]
     fn a_clock_gone_backwards_starts_no_session() {
         let mut record = record();
-        let (_, first) = record.event(10 * SESSION_GAP_MS, "looked", true);
-        let (_, after) = record.event(0, "looked", true);
+        let (_, first) = record.event(10 * SESSION_GAP_MS, "looked");
+        let (_, after) = record.event(0, "looked");
         assert_eq!(after, first);
     }
 }

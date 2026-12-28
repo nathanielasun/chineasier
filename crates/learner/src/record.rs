@@ -6,7 +6,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use contracts::{CaptureKind, Context, PartSignals, Signals, Skill};
-use rusqlite::{Connection, params};
+use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 
 use crate::error::{Result, record_database, refuse_record};
@@ -115,8 +115,8 @@ impl Learner {
         attempt: Attempt,
         parts: Vec<AttemptPart>,
     ) -> Result<Recorded> {
-        lasting::write(&mut self.connection, &self.about, true, |lasting| {
-            if is_recorded(lasting.connection, &attempt.attempt_id)
+        lasting::write(&mut self.connection, &self.about, |lasting| {
+            if is_recorded(lasting.connection(), &attempt.attempt_id)
                 .map_err(|error| record_database(&error))?
             {
                 return Err(refuse_record(
@@ -185,46 +185,37 @@ fn insert_attempt(
     attempt: &Attempt,
     content_version: &str,
 ) -> rusqlite::Result<()> {
-    let seq = lasting.seq();
-    lasting.connection.execute(
-        "INSERT INTO attempt (
-             attempt_id, question_id, \"try\", session_id, loop_id, context, started_at,
-             answered_at, node_id, skill, exercise, guess_chance, prompt, response,
-             capture_kind, capture_path, signals, score, correct, scorer, scorer_version,
-             detail, content_version, calibration_id, seq
-         ) VALUES (
-             ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17,
-             ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25
-         )",
-        params![
-            attempt.attempt_id,
-            attempt.question_id,
-            attempt.r#try,
-            lasting.session_id,
-            attempt.loop_id,
-            attempt.context.as_str(),
-            attempt.started_at,
-            attempt.answered_at,
-            attempt.node_id,
-            attempt.skill.as_str(),
-            attempt.exercise,
-            attempt.guess_chance,
-            json(&attempt.prompt)?,
-            optional_json(attempt.response.as_ref())?,
-            attempt.capture_kind.map(CaptureKind::as_str),
-            attempt.capture_path,
-            json(&attempt.signals)?,
-            attempt.score,
-            attempt.correct,
-            attempt.scorer,
-            attempt.scorer_version,
-            optional_json(attempt.detail.as_ref())?,
-            content_version,
-            attempt.calibration_id,
-            seq,
+    lasting.insert(
+        "attempt",
+        &[
+            ("attempt_id", &attempt.attempt_id),
+            ("question_id", &attempt.question_id),
+            ("try", &attempt.r#try),
+            ("loop_id", &attempt.loop_id),
+            ("context", &attempt.context.as_str()),
+            ("started_at", &attempt.started_at),
+            ("answered_at", &attempt.answered_at),
+            ("node_id", &attempt.node_id),
+            ("skill", &attempt.skill.as_str()),
+            ("exercise", &attempt.exercise),
+            ("guess_chance", &attempt.guess_chance),
+            ("prompt", &json(&attempt.prompt)?),
+            ("response", &optional_json(attempt.response.as_ref())?),
+            (
+                "capture_kind",
+                &attempt.capture_kind.map(CaptureKind::as_str),
+            ),
+            ("capture_path", &attempt.capture_path),
+            ("signals", &json(&attempt.signals)?),
+            ("score", &attempt.score),
+            ("correct", &attempt.correct),
+            ("scorer", &attempt.scorer),
+            ("scorer_version", &attempt.scorer_version),
+            ("detail", &optional_json(attempt.detail.as_ref())?),
+            ("content_version", &content_version),
+            ("calibration_id", &attempt.calibration_id),
         ],
-    )?;
-    Ok(())
+    )
 }
 
 /// Writes the parts of an attempt, each with its place in the list as its `ord`.
@@ -234,21 +225,17 @@ fn insert_parts(
     parts: &[AttemptPart],
 ) -> rusqlite::Result<()> {
     for (ord, part) in (0_i64..).zip(parts) {
-        let seq = lasting.seq();
-        lasting.connection.execute(
-            "INSERT INTO attempt_part (
-                 attempt_id, ord, node_id, skill, score, correct, whole, signals, seq
-             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
-            params![
-                attempt_id,
-                ord,
-                part.node_id,
-                part.skill.as_str(),
-                part.score,
-                part.correct,
-                part.whole,
-                optional_json(part.signals.as_ref())?,
-                seq,
+        lasting.insert(
+            "attempt_part",
+            &[
+                ("attempt_id", &attempt_id),
+                ("ord", &ord),
+                ("node_id", &part.node_id),
+                ("skill", &part.skill.as_str()),
+                ("score", &part.score),
+                ("correct", &part.correct),
+                ("whole", &part.whole),
+                ("signals", &optional_json(part.signals.as_ref())?),
             ],
         )?;
     }
