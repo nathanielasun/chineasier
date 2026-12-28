@@ -7,7 +7,7 @@
 //! record is found by it.
 
 use rusqlite::{
-    Connection, OptionalExtension, ToSql, Transaction, TransactionBehavior, params_from_iter,
+    Connection, OptionalExtension, ToSql, Transaction, TransactionBehavior, ffi, params_from_iter,
 };
 use uuid::Uuid;
 
@@ -70,12 +70,14 @@ impl Lasting<'_> {
     /// Puts one row into a lasting table. `columns` are the row's own: its number `seq`,
     /// and for an attempt or a loop its `session_id`, are added here. Where the row is the
     /// first learner row of a session, the session's row goes in with it. A row that is not
-    /// inserted takes no number and starts no session.
+    /// inserted takes no number and starts no session. Nothing is inserted once the write's
+    /// transaction has ended.
     pub(crate) fn insert(
         &mut self,
         table: &str,
         columns: &[(&str, &dyn ToSql)],
     ) -> rusqlite::Result<()> {
+        self.still_inside()?;
         let learners = self.learner_rows(table, columns)?;
         let mut highest = self.highest;
         let row = self.transaction.savepoint()?;
@@ -93,6 +95,18 @@ impl Lasting<'_> {
         row.commit()?;
         self.highest = highest;
         self.session_id = session_id;
+        Ok(())
+    }
+
+    /// Refuses where the write's transaction has ended: SQLite rolls the whole of it back
+    /// after some errors, and what were written then would be kept by itself.
+    fn still_inside(&self) -> rusqlite::Result<()> {
+        if self.transaction.is_autocommit() {
+            return Err(rusqlite::Error::SqliteFailure(
+                ffi::Error::new(ffi::SQLITE_ABORT),
+                Some("the write's transaction has ended".to_owned()),
+            ));
+        }
         Ok(())
     }
 
@@ -141,6 +155,10 @@ pub(crate) fn write<T>(
         highest,
     };
     let written = rows(&mut lasting)?;
+    // A write that SQLite has ended is not committed, even where `rows` went on.
+    lasting
+        .still_inside()
+        .map_err(|error| record_database(&error))?;
     lasting
         .transaction
         .commit()
