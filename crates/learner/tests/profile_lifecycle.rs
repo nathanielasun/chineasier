@@ -147,3 +147,15 @@ fn a_profile_without_its_database_is_not_opened_and_gets_no_new_one() {
     assert!(!database.exists());
     assert_eq!(ids(&profiles), [id]);
 }
+
+#[test]
+fn a_profile_whose_database_was_emptied_is_not_given_an_empty_record() {
+    let folder = Folder::new();
+    let mut profiles = folder.start();
+    let id = ids(&profiles).remove(0);
+    let database = folder.0.join("profiles").join(&id).join("user.db");
+    fs::write(&database, []).expect("emptied");
+    let refusal = profiles.profile_open(&id).expect_err("refused");
+    assert_eq!(refusal.code, "profile.damaged");
+    assert_eq!(fs::metadata(&database).expect("there").len(), 0);
+}

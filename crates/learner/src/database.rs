@@ -45,6 +45,11 @@ pub fn open_database(profile_folder: &Path, migrations: Vec<M<'static>>) -> Resu
             "This profile was last used by a newer version of the program.",
         ));
     }
+    // Every database that this program makes has had a migration. One with none, as an
+    // emptied file has, would be brought forward to an empty record.
+    if version < 1 {
+        return Err(refuse("damaged", "The profile's database holds no record."));
+    }
     if version == latest {
         return Ok(connection);
     }
