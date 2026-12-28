@@ -71,13 +71,20 @@ impl Lasting<'_> {
     /// and for an attempt or a loop its `session_id`, are added here. Where the row is the
     /// first learner row of a session, the session's row goes in with it. A row that is not
     /// inserted takes no number and starts no session. Nothing is inserted once the write's
-    /// transaction has ended.
+    /// transaction has ended, and no caller names a `seq` or a `session_id` of its own.
     pub(crate) fn insert(
         &mut self,
         table: &str,
         columns: &[(&str, &dyn ToSql)],
     ) -> rusqlite::Result<()> {
         self.still_inside()?;
+        // SQLite takes the first of two columns of one name, whatever its case, and says
+        // nothing, so a caller's own would win over the one added here.
+        if let Some((name, _)) = columns.iter().find(|(name, _)| {
+            name.eq_ignore_ascii_case("seq") || name.eq_ignore_ascii_case("session_id")
+        }) {
+            return Err(rusqlite::Error::InvalidColumnName((*name).to_owned()));
+        }
         let learners = self.learner_rows(table, columns)?;
         let mut highest = self.highest;
         let row = self.transaction.savepoint()?;
