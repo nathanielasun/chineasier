@@ -18,6 +18,15 @@ export const FAMILY_REST_MS = 150;
 export const FADE_MS = 150;
 
 /**
+ * `press_settle_ms`, file 08 section 4.16's value, in ms: 100, a value to start from, fitted to the
+ * presses of round 5d's last sitting. A press of round 6 that comes less than this after the line came
+ * onto its tile, from a tile it had stood on this long or more in that touch, picks that tile, and the
+ * line goes back to it (`slipOf` in `select.js`; the plan of round 6, section 2.4). No other round reads
+ * it. `reckon.py` keeps the same number for its candidate `slip`.
+ */
+export const PRESS_SETTLE_MS = 100;
+
+/**
  * The rule in force for a click (the plan of round 5d, section 2, "The rule in force for a click, and
  * why", and the lead's decision D1): the tile a press picks. `at_press` is the tile the blue line stands
  * on at the press; `back300` is the take-back reckoned back from the press (`TAKE_BACK`, with its own

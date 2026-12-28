@@ -20,7 +20,10 @@
 // and the page settles the line at the lift by the take-back (`takeBack`). The pick is made by a
 // click, at its down (`pickOf`), by the rule in force (`ruleOf`, with `CLICK_RULE` of `kept.js`),
 // and every candidate rule is reckoned beside it on the same record. Every leg of 5a to 5c keeps the
-// finger as it was built. The module reads no window: a script can try it.
+// finger as it was built. Round 6 (the plan of round 6, sections 2.3 and 2.4) adds a tap that picks
+// nothing (`pickOf`'s `tapPicks`), a press that forgives a slip (`slipOf`) and the hold after its
+// take-back (`Finger.tookBack`), each taken only where round 6's leg asks for it. The module reads no
+// window: a script can try it.
 
 import { CLICK_RULE, TAKE_BACK } from "./kept.js";
 
@@ -118,6 +121,14 @@ export const KEPT_AFTER_MS = 300;
  * new touch begins, at the start of every leg (`reset`), and as `free` changes the sheet
  * (`restart`). The lift's take-back is the page's, from this record (`takeBack`). Every leg of 5a to
  * 5c resets it without, and takes the touches exactly as before, keeping no record.
+ *
+ * Round 6 (the plan of round 6, section 2.4) adds the hold of a slip. Where a press forgave a slip
+ * (`slipOf`) and the page took the line back, `tookBack` writes the take-back into the record and holds
+ * the tile slipped onto (`hold`): while it is held, a `move` on it moves no line, a `move` over paper
+ * keeps the hold, and a `move` on any other tile ends it and is taken as any move is (file 08 section
+ * 4.8, "A slip as the pad goes down"). The hold is null wherever round 6 has not set it, and every
+ * `down`, `up`, `cancel`, `reset` and `restart` sets it to null, so that a finger on which `tookBack` is
+ * never called takes every message as before.
  */
 export class Finger {
   constructor() {
@@ -141,12 +152,24 @@ export class Finger {
       this.record = [];
       this.endedAt = null;
       this.clicked = null;
+      this.hold = null;
       const tile = under(event.x, event.y);
       const changed = tile !== null && select(tile, "down") === true;
       this.note(event, tile, now(), changed, camera);
     } else if (event.kind === "move") {
       if (!this.down) return;
       const tile = under(event.x, event.y);
+      // Round 6, after a slip's take-back: the held tile moves no line, paper keeps the hold, and any
+      // other tile ends it. With no hold, as built. A point at which a touch selects nothing (null)
+      // keeps the hold and moves no line, as ever (the builder's choice: round 6 never comes so far
+      // out).
+      if (this.hold !== null && tile !== null && tile >= 0) {
+        if (tile === this.hold) {
+          this.note(event, tile, now(), false, camera);
+          return;
+        }
+        this.hold = null;
+      }
       // In round 5d's legs paper keeps the line: a move over paper changes nothing.
       const changed = tile !== null && !(this.paper && tile < 0) && select(tile, "move") === true;
       this.note(event, tile, now(), changed, camera);
@@ -154,13 +177,39 @@ export class Finger {
       // What was selected just before the lift stays selected; the lift's own point is not read.
       if (this.down) this.endedAt = event.at;
       this.down = false;
+      this.hold = null;
     } else if (event.kind === "cancel") {
       if (this.down) {
         select(this.began, "cancel");
         this.endedAt = event.at;
       }
       this.down = false;
+      this.hold = null;
     }
+  }
+
+  /**
+   * Round 6, after a press forgave a slip from `from` onto `onto` at `T` (`slipOf`) and the page put the
+   * line back on `from`: appends the take-back to the record, one sample with the line on `from`,
+   * `changed` and `back` true, the point, camera and `raw` of the record's last sample, and its `at` the
+   * later of `T` and that sample's (both on the application's clock, so that the record stays in order
+   * of time); and holds `onto` (`hold`). What later reads the record, a second press of the touch or the
+   * `at_release` of the click's up, then finds the line that is shown. On an empty record it does nothing.
+   */
+  tookBack(from, onto, T) {
+    const last = this.record[this.record.length - 1];
+    if (last === undefined) return;
+    this.record.push({
+      at: Math.max(T, last.at),
+      x: last.x,
+      y: last.y,
+      camera: last.camera ? { cx: last.camera.cx, cy: last.camera.cy, p: last.camera.p } : null,
+      raw: last.raw,
+      line: from,
+      changed: true,
+      back: true,
+    });
+    this.hold = onto;
   }
 
   /** Keeps one sample of the touch in hand, in round 5d's legs alone. */
@@ -196,6 +245,7 @@ export class Finger {
   restart() {
     this.record = [];
     this.began = -1;
+    this.hold = null;
   }
 
   /**
@@ -212,6 +262,8 @@ export class Finger {
     this.record = [];
     /** The number of the last click whose down came within the touch, or null (a `lift` line's `after_click`). */
     this.clicked = null;
+    /** Round 6: the tile a slip's take-back holds, on which a `move` moves no line, or null (`tookBack`). */
+    this.hold = null;
   }
 }
 
@@ -368,6 +420,33 @@ export function lineAt(record, at, line = -1) {
 }
 
 /**
+ * The slip of a press (round 6; file 08 section 4.8, "A slip as the pad goes down"; the plan of round 6,
+ * section 2.4), over the record of the touch in hand at the press's `T`, with `settleMs` the
+ * `press_settle_ms` in force (`PRESS_SETTLE_MS` of `kept.js`): `{ from, onto }` where the line came onto
+ * the tile `onto` less than `settleMs` before `T`, from the tile `from` on which it had stood in that
+ * touch for `settleMs` or more; else null. With `i` the last sample at or before `T` and `c` the last
+ * sample at or before `i` that changed the line: null where there is no `i` or no `c`, where `c` is the
+ * touch's first sample (a slip never crosses a touch's `down`), or where `c` is a take-back's sample
+ * (`back`), which is no point of a touch. `onto` is `c`'s line and `from` the line of the sample before
+ * it, and both must be tiles and differ. The stand on `from` runs from `b`, the last sample before `c`
+ * that changed the line (a take-back's among them), or the touch's first sample where none did, to `c`.
+ */
+export function slipOf(record, T, settleMs) {
+  const i = lastAtOrBefore(record, T);
+  let c = i;
+  while (c >= 0 && !record[c].changed) c -= 1;
+  if (c <= 0 || record[c].back === true) return null;
+  const onto = record[c].line;
+  const from = record[c - 1].line;
+  if (onto < 0 || from < 0 || onto === from) return null;
+  if (!(T - record[c].at < settleMs)) return null;
+  let b = c - 1;
+  while (b > 0 && !record[b].changed) b -= 1;
+  if (!(record[c].at - record[b].at >= settleMs)) return null;
+  return { from, onto };
+}
+
+/**
  * The path of a touch between two moments, in mm of the trackpad, uncut: the sum of the straight
  * distances between successive samples from the last at or before `from` (the touch's first where it
  * has none so early) to the last at or before `to`; 0 for an empty record. A click's `slid_mm`, from its
@@ -418,12 +497,17 @@ export function effectOf(why, before, picked) {
  * - `inHand`, whether the page holds a touch in hand, and `record`, its record;
  * - `line`, the line's tile at `T`, and `before`, the tile picked before;
  * - `lastLift`, the last `lift` of the leg as `{ n, upAt, left }`, or null;
- * - `geometry`, as `takeBack` takes it, and `takeBackRule`, `TAKE_BACK` unless given.
+ * - `geometry`, as `takeBack` takes it, and `takeBackRule`, `TAKE_BACK` unless given;
+ * - `tapPicks`, whether a tap-to-click picks, true unless given; round 6 alone gives false (the plan of
+ *   round 6, section 2.3).
  *
  * Gives `{ rule, atPress, raw, earlier, young, pathMm, depthMm, sinceMs, cam, back300, back150, back100,
  * longest, liftN, picked, effect, why }`, tiles by `ord` with -1 for none and numbers null for none.
  *
  * - With no leg of 5d, nothing is reckoned: `why` is `leg`.
+ * - With `tapPicks` false, a tap-to-click reckons nothing and picks nothing, whatever the count of
+ *   fingers: `why` is `tap` and every other field is as it starts (file 08 section 4.8, "A light tap
+ *   only moves the line"). A press is as below, `unknown` among them.
  * - A tap-to-click reckons nothing from a record: it picks the `left` of the last lift where that lift's
  *   `upAt` is no more than `TAP_LIFT_MS` before `T`, whatever the rule (`liftN`).
  * - A press (`press`, or `unknown`, which is taken as one) with no touch in hand gives the line's tile
@@ -434,7 +518,7 @@ export function effectOf(why, before, picked) {
  * - `picked` is none wherever `why` is not `none`; else the lift's `left` for a tap-to-click, and for a
  *   press the tile its `rule` names: `atPress` under `at_press`, `back300` under `back300`.
  */
-export function pickOf({ T, how, fingers, rule, leg, inHand, record, line, before, lastLift, geometry, takeBackRule = TAKE_BACK }) {
+export function pickOf({ T, how, fingers, rule, leg, inHand, record, line, before, lastLift, geometry, takeBackRule = TAKE_BACK, tapPicks = true }) {
   const out = {
     rule,
     atPress: -1,
@@ -456,6 +540,11 @@ export function pickOf({ T, how, fingers, rule, leg, inHand, record, line, befor
   };
   if (!leg) return out;
   const press = how !== "tap";
+  if (!press && !tapPicks) {
+    out.why = "tap";
+    out.effect = effectOf(out.why, before, out.picked);
+    return out;
+  }
   let near = null;
   if (!press) {
     near = lastLift !== null && lastLift !== undefined && T - lastLift.upAt <= TAP_LIFT_MS ? lastLift : null;

@@ -3,7 +3,8 @@
 // harness/F.6/SESSION.md. The application says which round the session is of (`plan.round`):
 // `5a` (`--sitting 5a`), `5b` (`--sitting 5b`), `5c` (`--sitting 5c`), `5d` (`--sitting 5d`), `all`
 // (`--scripted`, the parts of 5a, then those of 5b, then those of 5c, then those of 5d) or `sleep`
-// (`--sleep`).
+// (`--sleep`); or `6`, round 6's free use after the test (`--sitting 6`, and its scripted pass
+// `--scripted-6`, which `plan.scripted` tells apart), whose part stands near the end of this file.
 //
 // Round 5b (the plan of round 5b, section 2) begins with its own start: the start lines, the
 // trial, the atlas at the height kept, the `kept` line, one reply each of `mid` and `full`, and
@@ -59,13 +60,13 @@ import { invoke, line, raw, flush, num } from "./log.js";
 import { ask, sameSheet } from "./reply.js";
 import { makeApplication, readPixel, channels, strength, clamp, PAPER, BLANK } from "./draw.js";
 import { Atlas, HEIGHT as ATLAS_HEIGHT } from "./atlas.js";
-import { KEPT, FAMILY_REST_MS, FADE_MS, marksOf, CLICK_RULE, TAKE_BACK, TAPS_D } from "./kept.js";
+import { KEPT, FAMILY_REST_MS, FADE_MS, marksOf, CLICK_RULE, TAKE_BACK, TAPS_D, PRESS_SETTLE_MS } from "./kept.js";
 import { drawPictures, pictureSource } from "./marks.js";
 import { Scene, P_NEAR, SQUARES_PX, SLID_KINDS, pickRingPx } from "./scene.js";
 import { frameUniforms } from "./batch.js";
 import { AZURITE, apartBy, nearestMix, insidePlate, inSquares, pickColour, farFromMixes, lightness, nearTo } from "./readings.js";
 import { runTrials, aimAt } from "./trial.js";
-import { HitTable, Finger, touchSelects, padToSheet, sheetToPad, offBlock, takeBack, pickOf, ruleOf, lineAt, pathBetween, cut3 } from "./select.js";
+import { HitTable, Finger, touchSelects, padToSheet, sheetToPad, offBlock, takeBack, pickOf, ruleOf, lineAt, pathBetween, cut3, slipOf, effectOf } from "./select.js";
 import { showNamed } from "./named.js";
 import {
   chooseTargets,
@@ -84,6 +85,22 @@ import {
 } from "./choices.js";
 import { FamilyIndex } from "./families.js";
 import { Taps, PATTERNS, MAIN_UNCHOSEN, probeGaps, kindSchedule } from "./taps.js";
+import {
+  STRETCH_MAX_S,
+  SLIDE_GAP_MS,
+  middleOf,
+  keepCase,
+  keepAt,
+  slideLimit,
+  latchOf,
+  dropOf,
+  glideStart,
+  glideKey,
+  glideMagnify,
+  glideAt,
+  lightsFor,
+  lightsShown,
+} from "./six.js";
 
 const PIXI = window.PIXI;
 
@@ -101,9 +118,9 @@ const PIXI = window.PIXI;
 const nativeKeys = { on: false };
 /**
  * The owner's sittings that are runs with the pad, as `pad_hello` and the `session` line name them: 5b,
- * and from round 5c on 5c, and from round 5d on 5d.
+ * and from round 5c on 5c, from round 5d on 5d, and from round 6 on 6, which its scripted pass is not.
  */
-const SITTINGS_WITH_THE_PAD = ["5b", "5c", "5d"];
+const SITTINGS_WITH_THE_PAD = ["5b", "5c", "5d", "6"];
 window.addEventListener(
   "keydown",
   (event) => {
@@ -494,9 +511,10 @@ function layoutStage(kind) {
  * slides and pinches move it, and `=` and `-` (round 5a's legs). `keys`: `=` and `-` alone, in round
  * 5b's legs with the pad, whose slides and pinches come on the pad's channel. `disc`: where not
  * null, the radius in units within which the stage's centre is held of the sheet's middle, in
- * place of the box of round 5a's legs.
+ * place of the box of round 5a's legs. `six`: while round 6's leg runs, its own state (`stretchSix`),
+ * through which the channel's slides and pinches go to round 6's rules (`moveSix`); null at every other time.
  */
-const hands = { on: false, keys: false, disc: null, camera: null, min: 0, max: 0, slides: 0, pinches: 0, gesture: null, scene: null };
+const hands = { on: false, keys: false, disc: null, camera: null, min: 0, max: 0, slides: 0, pinches: 0, gesture: null, scene: null, six: null };
 
 /**
  * Gives the owner's hands `scene` with the camera `camera` (kept by reference, so that a sheet
@@ -1001,6 +1019,9 @@ function liftD(scene, event) {
   const n = clicks.lifts;
   const at = sinceLegBegan();
   const r = takeBack(finger.record, event.at, TAKE_BACK, geometryOf(scene), scene.selected);
+  // Round 6 takes nothing back at a lift (the plan of round 6, section 2.4): it moves no line, and the lift
+  // leaves the tile the line stands on, the take-back's `shown`. In every other leg, the take-back's own.
+  const { acted, gives } = sixOn(dLeg) ? { acted: false, gives: r.shown } : r;
   line("lift", {
     n,
     leg: running.name,
@@ -1013,14 +1034,14 @@ function liftD(scene, event) {
     depth_mm: orNone(r.depthMm),
     since_ms: orNone(r.sinceMs),
     cam: r.cam,
-    acted: r.acted ? 1 : 0,
-    left: nodeOf(scene, r.gives),
+    acted: acted ? 1 : 0,
+    left: nodeOf(scene, gives),
     after_click: orNone(finger.clicked),
     p: running.camera.p,
   });
-  if (r.acted) select(scene, r.gives, "lift", at);
-  clicks.lastLift = { n, upAt: event.at, left: r.gives };
-  if (dLeg.onLift) dLeg.onLift({ n, at, upAt: event.at, left: r.gives, acted: r.acted, afterClick: finger.clicked });
+  if (acted) select(scene, gives, "lift", at);
+  clicks.lastLift = { n, upAt: event.at, left: gives };
+  if (dLeg.onLift) dLeg.onLift({ n, at, upAt: event.at, left: gives, acted, afterClick: finger.clicked });
 }
 
 /**
@@ -1101,6 +1122,11 @@ function clickDown(message) {
   const shownAt = scene !== null && d.shown ? d.shown() : null;
   const early = shownAt !== null && T - shownAt < hello.durations.early_touch_ms ? 1 : 0;
   const before = scene !== null ? scene.picked : -1;
+  // Round 6's leg takes its clicks by its own rules (`clickSix`; the plan of round 6, sections 2.3 to 2.5).
+  if (scene !== null && sixOn(d)) {
+    clickSix(message, { n, T, d, scene, inHand, at, early, before });
+    return;
+  }
   const r = pickOf({
     T,
     how: message.how,
@@ -1190,12 +1216,15 @@ function clickUp(message) {
  * least from over it (`far`); and a slide that `holdOnSheet` brings back onto the disc's edge, once
  * for each arrival there (`edge`), the centre leaving the edge at a slide after which it lies more
  * than one unit inside the disc. The keys `=` and `-` make none.
+ *
+ * In round 6's leg, while its state stands (`hands.six`), both go to round 6's own rules (`moveSix`).
  */
 function onMove(event) {
   if (probe && probe.move) {
     probe.move(event);
     return;
   }
+  if (hands.six !== null) return moveSix(event);
   if (!movesLeg || !hands.camera) return;
   applied.events += 1;
   const c = hands.camera;
@@ -1717,7 +1746,10 @@ async function leg(name, scene, { secs, path, pFrom, pTo, v = values, hand = fal
         if (k === 0 && roundD) beginD(name, touchLeg ? touchLeg.scene : current, roundD, at);
         if (ahead) ahead(k, at, camera);
         const lights = roundB ? current.lights : null;
-        const fam = lights
+        // Round 6's leg gives the families what its own rules say (`lightsSix`; the plan of round 6, section 2.2).
+        const fam = lights && sixOn(dLeg)
+          ? lightsSix(at, lights, current, camera.p, family)
+          : lights
           ? lights.frame(at, {
               scene: current,
               since: current.selectedAt ?? 0,
@@ -6947,6 +6979,1222 @@ async function questionsD(entry) {
   return true;
 }
 
+// ---------------------------------------------------------------- round 6
+
+/*
+ * Round 6 (the plan of round 6): free use of the map after the test, opened by the owner, to try by hand what
+ * file 08 gained from the sitting of round 5d. Nothing is measured and nothing is asked at the end. Its session
+ * (`sessionSix`) is the round's panel, the start as round 5d has it, the way out and the trial as round 5d has
+ * them (`wayOutC`, whole), the stretches as often as the owner likes (`stretchesSix`), and the end (`done`).
+ * `--sitting 6` is the owner's, with the pad; `--scripted-6` is an agent's, without it, which passes every panel
+ * by itself and makes two stretches, one on each sheet (the plan's section 5, `scriptedSix`).
+ *
+ * Every rule of the round is taken in its own leg alone, `six`, whose entry carries the switch (`six: true`,
+ * read by `sixOn`). The shared functions read the switch, each at one branch, and with it off do what they did.
+ */
+
+/** The entry of round 6's leg, as `dLeg.entry` holds it: it carries the switch (`sixOn`), and no other entry does. */
+const SIX_ENTRY = { part: 1, leg: "six", six: true };
+
+/**
+ * Whether `d`, the leg of round 5d's kind that runs (`dLeg`, or null), is round 6's leg: the switch that every
+ * new behaviour of round 6 is taken behind (the plan of round 6, section 2.1).
+ */
+function sixOn(d) {
+  return d !== null && d.entry !== null && d.entry.six === true;
+}
+
+/** The sheets of a stretch of round 6, in the order `S` takes them (2.9), with the words the band names each by. */
+const SHEETS_SIX = [
+  { name: "mid", words: "13,000" },
+  { name: "full", words: "60,000" },
+];
+
+/**
+ * The length of each stretch of round 6's scripted pass, in s, which is its ceiling (the plan of round 6, section 5,
+ * `scriptedSix`): the first, on the sheet of 13,000 words, plays about 20 s and ends by the let-go of its last step;
+ * the second, on the sheet of 60,000, plays about 15 s and runs to its ceiling (20.3 s and 14.3 s in the first pass
+ * made, on 26 December 2026). Each ceiling stands well after its steps, since a machine in use plays them late.
+ */
+const SCRIPTED_STRETCH_S = [60, 40];
+
+/**
+ * Round 6's session (the plan of round 6, section 1): the round's panel and Return, full screen in the owner's
+ * sitting (a scripted run never goes to full screen), the start as round 5d has it (`startParts`, then the sheets
+ * `mid` and `full` made ready by `startD`), the way out and the trial whole (`wayOutC`), the stretches
+ * (`stretchesSix`), and the end (`done`). Round 6 measures nothing, so no panel asks for mains power, which
+ * round 5d's did for its frames (the builder's choice: the plan's section 1 lists no such panel). Where
+ * `wayOutC` gives `false` it has ended the session itself, and nothing follows it.
+ */
+async function sessionSix(face) {
+  show(
+    "Round 6",
+    `<p>This session is free use of the map, after the test. Nothing is measured, and nothing is asked at the end:
+     use the map for about as long as you like, in stretches of up to five minutes, and end the session when you
+     have seen enough. It lets you try what the text of the map gained from the last sitting: the picked word keeps
+     its threads, a light tap picks nothing, a change of distance goes by the picked word and comes to it when it is
+     off the stage, and a picked word can be let go.</p>
+     <p>At times the pointer will be frozen and hidden. The way out is on the sheet, and the band beneath the map
+     shows its first three steps whenever the pad is held.</p>
+     <p>Press <kbd>Return</kbd> to go to full screen.</p>`,
+  );
+  await key(["Enter"], "Enter");
+  if (!plan.scripted) {
+    await invoke("set_full", { on: true });
+    await settle();
+  }
+  await startParts(face);
+  part = "start";
+  show("Starting", "<p>Nothing to do: wait while the page prepares the sheets, about half a minute.</p>");
+  await painted();
+  await startD();
+  if (!(await wayOutC())) return;
+  await stretchesSix();
+  await setPadPart(2);
+  await done();
+}
+
+/**
+ * The stretches of round 6 (the plan of round 6, section 3, "The loop of stretches"), its own loop, since
+ * `padLeg` offers N only after a cut and returns after one run. It keeps `padLeg`'s steps exactly, which are what
+ * makes a let-go end the leg. For each stretch: the sheet that is next drawn still behind the panel and named in
+ * the band; a listener for S alone, which changes the sheet that is next, draws it and names it (2.9), from before
+ * the panel until it is left; the panel that asks for T (`askHold`, with N offered from the first), where anything
+ * but `held` ends the session; `hold.cut` cleared and `hold.leg` set, the stretch run (in a scripted run as `tried`
+ * runs it, and otherwise only where the pad is held, else the cause of its last let-go is the cut), `hold.leg`
+ * cleared, the cause read from `hold.cut` and cleared, and the pad let go by the page; then the `stretch` line, with
+ * the cause of the let-go that ended it or `ceiling`, and its length in s. A scripted pass makes two stretches,
+ * playing S while the second one's panel waits, and ends.
+ */
+async function stretchesSix() {
+  part = "stretches";
+  await setPadPart(SIX_ENTRY.part);
+  /** The sheet that is next, among `SHEETS_SIX`, which `S` changes on the panel. */
+  let next = 0;
+  for (let n = 1; ; n++) {
+    const drawNext = () => {
+      const sheet = SHEETS_SIX[next];
+      drawStill(scenes[sheet.name], { cx: 0, cy: 0, p: MIDDLE_OF_READ });
+      note(`Next: the sheet of ${sheet.words} words. S changes it.`);
+    };
+    drawNext();
+    // S alone, from before the panel asks for T until it is left, changes the sheet that is next (2.9).
+    const onS = (event) => {
+      if (event.metaKey || event.ctrlKey || event.altKey || event.repeat) return;
+      if (keyOf(event.code) !== "s") return;
+      event.preventDefault();
+      next = (next + 1) % SHEETS_SIX.length;
+      drawNext();
+    };
+    window.addEventListener("keydown", onS);
+    // A scripted pass plays S while the second stretch's panel waits (`askHold` waits PANEL_MS in it), so that the
+    // listener has run before the owner's sitting and the second stretch is on the other sheet.
+    if (plan.scripted && n === 2) {
+      setTimeout(() => {
+        line("played", { what: "key", leg: "none", n: 1 });
+        play("s");
+      }, PANEL_MS / 2);
+    }
+    let got;
+    try {
+      got = await askHold(
+        "Use the map",
+        `<p>Press <kbd>T</kbd> to hold the pad and use the sheet named in the band beneath the map, for as long as you
+       like. Before that, <kbd>S</kbd> changes the sheet, between the sheets of 13,000 words and of 60,000. Leaving
+       the stretch out with <kbd>N</kbd> ends the session.</p>
+       <p>One finger moves the blue line, and the trackpad taps as the line comes onto a word. A press of the
+       trackpad picks the word the line is round, and the picked word turns into a blue plate. A light tap picks
+       nothing: it only moves the line. If your finger slips onto the next word just as you press, the press picks
+       the word it came from. Press <kbd>W</kbd> each time a press picks a word you did not mean.</p>
+       <p>The threads of the picked word stay lit wherever your finger goes. With no word picked, threads come to a
+       word only when your finger rests on it; they stay when you lift, and go when the blue line leaves the
+       word.</p>
+       <p>Two fingers slide and pinch, and <kbd>=</kbd> and <kbd>-</kbd> bring the sheet nearer and further. The
+       sheet grows and shrinks about the picked word, and where the picked word is off the stage it comes to it.
+       With no word picked, it goes by the word the blue line is round, where that word is on the stage.</p>
+       <p><kbd>X</kbd> lets the picked word go. It stands in for Escape in this trial only: in the program Escape
+       lets a selection go, but here Escape gives the pointer back and ends the stretch. A press also lets the
+       picked word go, but only where the touch began on paper and has reached no word. Paper is a place with no
+       tile, not the line between two plates, and close in there is often none: <kbd>-</kbd>, or a slide to the
+       sheet's edge, finds some.</p>
+       <p>A stretch is best ended with <kbd>Escape</kbd>, since its lines are written as it ends. It also ends after
+       sixty seconds without a touch or a key, and after five minutes at the most; then this panel comes back.</p>`,
+        { leave: true, offered: true },
+      );
+    } finally {
+      window.removeEventListener("keydown", onS);
+    }
+    if (got !== "held") break;
+    const sheet = SHEETS_SIX[next];
+    /** The stretch's length in s, from its leg's first frame to its last; 0 where it never ran. */
+    let secs = 0;
+    hold.cut = null;
+    hold.leg = true;
+    const run = async () => {
+      // A try run again after one whose page was hidden (`repeated`) must not find the first try's cause.
+      hold.cut = null;
+      secs = await stretchSix(n, sheet);
+    };
+    if (plan.scripted) await tried(run);
+    else if (hold.on) await run();
+    else hold.cut = (hold.last && hold.last.cause) || "none";
+    hold.leg = false;
+    const cut = hold.cut;
+    hold.cut = null;
+    await letGo();
+    line("stretch", { n, sheet: sheet.name, ended: cut ?? "ceiling", secs });
+    await flush();
+    if (plan.scripted && n === 2) break;
+  }
+  note("");
+}
+
+/**
+ * One stretch of round 6, its `n`th, on the sheet `sheet` (the plan of round 6, sections 2 and 3): the leg `six`,
+ * a sibling of `free` with the pad held, opening with nothing picked, the line on no tile, nothing lit, and the
+ * sheet's middle at the stage's centre at 6.125 px to a unit; moved by two fingers within 6.125 to 48 px to a unit
+ * on the disc of the sheet's reach; its entry carries the switch. It has no change of sheet, so `clearForSheetD`
+ * is not called (2.9), and no key `M`. W writes a `wrong` line naming the last click down or lift, as in `free`;
+ * the leg's key listener is added at its first frame and removed as it ends, and does nothing once the leg's last
+ * frame has run. The leg's own state, `hands.six`, is made as it begins and is null again as it ends. It ends at
+ * its ceiling, `STRETCH_MAX_S` (in a scripted pass the length the scripted pass gives), or at once where the pad
+ * is let go. Gives its length in s, from its first frame to its last.
+ */
+async function stretchSix(n, sheet) {
+  const scene = scenes[sheet.name];
+  const camera = { cx: 0, cy: 0, p: MIDDLE_OF_READ };
+  scene.lights.reset(-1);
+  setHands(scene, camera, MIDDLE_OF_READ, P_NEAR, true);
+  // The leg's state at its start (the lead's decision 5 of the plan's section 4).
+  hands.six = {
+    latch: null,
+    glide: null,
+    drop: { dropping: false, last: null, zero: false },
+    shown: { kind: "none", tile: -1 },
+    downAt: null,
+    letGo: null,
+  };
+  /** The time of the leg's last frame drawn, in ms of the leg. */
+  let lastAt = 0;
+  /** The last click down or lift of the leg, `{ what, n, at }`, which W names; null before either. */
+  let last = null;
+  const onKey = (event) => {
+    // After the leg's last frame its lines are written while this listener stands: it then reads nothing.
+    if (!running || !movesLeg) return;
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
+    const k = keyOf(event.code);
+    // `=` and `-` are heard here, `hands.keys` being false, and a repeat steps as a press does (2.7).
+    if (k === "=" || k === "-") {
+      event.preventDefault();
+      keySix(k === "=" ? ZOOM_STEP : 1 / ZOOM_STEP, event.repeat === true);
+      return;
+    }
+    if (event.repeat) return;
+    if (k === "w") {
+      event.preventDefault();
+      const at = sinceLegBegan();
+      line("wrong", {
+        at,
+        leg: "six",
+        after: last === null ? "none" : last.what,
+        n: last === null ? "none" : last.n,
+        ago_ms: last === null ? "none" : at - last.at,
+      });
+    } else if (k === "x") {
+      event.preventDefault();
+      letGoSix(sinceLegBegan());
+    }
+  };
+  const script = plan.scripted ? scriptedSix(n, scene, camera) : null;
+  try {
+    await leg("six", scene, {
+      secs: script !== null ? script.secs : STRETCH_MAX_S,
+      hand: true,
+      pFrom: MIDDLE_OF_READ,
+      pTo: P_NEAR,
+      roundB: true,
+      moves: true,
+      families: true,
+      touch: { select: true, hook: penSix, taps: true },
+      roundD: {
+        entry: SIX_ENTRY,
+        shown: null,
+        onClick: (down) => {
+          last = { what: "click", n: down.n, at: down.at };
+        },
+        onLift: (lift) => {
+          last = { what: "lift", n: lift.n, at: lift.at };
+        },
+      },
+      before: (k, at) => {
+        if (k === 0) {
+          tapsLineD();
+          // The mark of the pick is the plate, every stretch, with no key M to change it (2.6): round 5d's start
+          // put the ring in force (`beginRoundD`).
+          setMark("plate", "start", 0, "six");
+          line("show", { sheet: scene.name, at: 0, p: hands.camera.p });
+          window.addEventListener("keydown", onKey);
+        }
+        if (script !== null) script.step(k, at);
+      },
+      path: (k, at) => {
+        lastAt = at;
+        glideFrameSix(at);
+        return { ...hands.camera };
+      },
+      band: () => `${sheet.words} words. X lets the picked word go. W: a press that picked a word you did not mean. = and -: nearer and further.`,
+      extra: tapsFieldsD(),
+    });
+  } finally {
+    window.removeEventListener("keydown", onKey);
+    // A glide still running ends with the leg, where it stands (2.8).
+    glideEndSix("leg", lastAt);
+    hands.six = null;
+    hands.disc = null;
+  }
+  scene.lights.reset(-1);
+  return lastAt / 1000;
+}
+
+/**
+ * The pen's messages in round 6's leg, its `hook`, which `onPen` calls once the finger and round 5d's part have
+ * taken each: a `down` notes its time on the leg's clock (`hands.six.downAt`), from which a finger's rest is
+ * counted for the families (2.2); drops the latch of a pinch, ends the dropping of a slide's coasting, and ends a
+ * glide where it stands, unless it is the brush of a finger as a pinch lifts, which drops no latch and ends no
+ * glide (2.7, 2.8).
+ */
+function penSix(event) {
+  const six = hands.six;
+  if (six === null || event.kind !== "down") return;
+  six.downAt = sinceLegBegan();
+  const l = latchOf(six.latch, { kind: "down", at: event.at, dx: 0, dy: 0 });
+  six.latch = l.latch;
+  dropSix({ kind: "down", at: event.at, dx: 0, dy: 0 });
+  if (!l.brush) glideEndSix("touch", six.downAt);
+}
+
+/**
+ * The dropping of an earlier slide's coasting (the plan of round 6, section 2.8), after one event as `dropOf` takes
+ * it, on the application's clock: a key's glide begun, the pen's `down`, or a `scroll`, every one. Writes the `drop`
+ * line as the dropping begins (`why=glide`) and as it ends (`why=down`, or for a `scroll` `gap` where it came more
+ * than `SLIDE_GAP_MS` after the one before and `end` where it came after one of zero deltas). Gives whether a
+ * `scroll` is to be treated as having come.
+ */
+function dropSix(event) {
+  const six = hands.six;
+  const was = six.drop;
+  const { drop, apply } = dropOf(was, event);
+  six.drop = drop;
+  if (!was.dropping && drop.dropping) {
+    line("drop", { at: sinceLegBegan(), on: 1, why: "glide" });
+  } else if (was.dropping && !drop.dropping) {
+    const why = event.kind === "down" ? "down" : event.at - was.last > SLIDE_GAP_MS ? "gap" : "end";
+    line("drop", { at: sinceLegBegan(), on: 0, why });
+  }
+  return apply;
+}
+
+/**
+ * A `glide` line (the plan of round 6, section 2.10), at the start of the glide in hand or at a new start of it, by
+ * a key or a pinch, at the leg's time `at`: its word and middle, the distance it goes from and, where it has one,
+ * to (`none` where the fingers have the distance), and the offset of the middle from the stage's centre in px.
+ */
+function glideLineSix(by, at) {
+  const g = hands.six.glide;
+  line("glide", { at, by, tile: nodeOf(hands.scene, g.tile), mx: g.M.x, my: g.M.y, p_from: g.p0, p_to: g.dist ? g.p1 : "none", off_x: g.o0.x, off_y: g.o0.y });
+}
+
+/**
+ * The glide in hand ends, where it stands, for `why` (`arrived`, `touch`, `slide`, `pick` or `leg`), with its
+ * `glide-end` line at the leg's time `at` and the camera as it stands. A glide that ends in any way but by
+ * arriving drops the latch, so that the rest of a pinch asks its case afresh (2.7). With no glide, nothing.
+ */
+function glideEndSix(why, at) {
+  const six = hands.six;
+  const g = six.glide;
+  if (g === null) return;
+  six.glide = null;
+  const c = hands.camera;
+  line("glide-end", { at, tile: nodeOf(hands.scene, g.tile), why, p: c.p, cx: c.cx, cy: c.cy });
+  if (why !== "arrived") six.latch = latchOf(six.latch, { kind: "hands", at: null, dx: 0, dy: 0 }).latch;
+}
+
+/**
+ * The glide's part of a frame of round 6's leg (the plan of round 6, section 2.8), from the leg's `path` at its
+ * time `at`, before the frame copies the camera, so that a movement shows in the frame it is made for: the camera
+ * where `glideAt` puts it, the word's middle travelling in a straight line on the stage to its centre; and the
+ * glide's end where it has arrived, or where its word is no longer the pick.
+ */
+function glideFrameSix(at) {
+  const g = hands.six.glide;
+  if (g === null) return;
+  if (hands.scene.picked !== g.tile) {
+    glideEndSix("pick", at);
+    return;
+  }
+  const v = glideAt(g, at, hands.camera.p);
+  Object.assign(hands.camera, v.camera);
+  if (v.arrived) glideEndSix("arrived", at);
+}
+
+/**
+ * A `keep` line (the plan of round 6, section 2.10): a change of distance by a key or a pinch (`by`) at the leg's
+ * time `at`, its case and tile as `keepCase` gave them, the kept middle in units or `none`, and `p` as it stood
+ * when the case was asked.
+ */
+function keepLineSix(by, kase, at, p) {
+  const scene = hands.scene;
+  const M = kase.tile >= 0 ? middleOf(scene, kase.tile) : null;
+  line("keep", { at, by, case: kase.kind, tile: nodeOf(scene, kase.tile), mx: M === null ? "none" : M.x, my: M === null ? "none" : M.y, p });
+}
+
+/**
+ * The keys `=` and `-` in round 6's leg (the plan of round 6, sections 2.7 and 2.8), `step` the factor of the distance
+ * (`zoom_step` or its inverse) and `repeat` whether the press is a repeat. A press while a glide runs belongs to
+ * that glide (`glideKey`), whatever the case would now be, and gives it a new start; a repeat neither starts a glide
+ * nor gives one a new start (2.8). Otherwise the case is asked, at each press or repeat, of the camera as it stands
+ * (`keepCase`): a pick off the stage, a glide to it begun by a press (`glideStart`), and nothing for a repeat; a
+ * middle to keep (a pick's on the stage, or with no pick the line's), one step about it and no easing (`keepAt`),
+ * which the disc does not pull back; none, one step about the stage's centre, which a slide's limit never moves. A
+ * step that changes nothing, at a limit, writes no line; any other, and each glide begun, writes its `keep` line,
+ * and a glide its `glide` line at each start. A key's glide begins the dropping of a slide's coasting, reckoned from
+ * the press on the application's clock (`lastKeyAt`, which is then let go).
+ */
+function keySix(step, repeat) {
+  const six = hands.six;
+  const c = hands.camera;
+  const scene = hands.scene;
+  const at = sinceLegBegan();
+  const keyAt = lastKeyAt;
+  lastKeyAt = null;
+  // A press with no time of its own begins no dropping (the builder's choice: every key of a run with the pad has
+  // one, and a scripted pass gives its own as round 5c gives Space's).
+  const dropFrom = () => {
+    if (keyAt !== null) dropSix({ kind: "glide", at: keyAt, dx: 0, dy: 0 });
+  };
+  if (six.glide !== null) {
+    if (repeat) return;
+    six.glide = glideKey(six.glide, { camera: c, at, step, min: hands.min, max: hands.max });
+    glideLineSix("key", at);
+    dropFrom();
+    return;
+  }
+  const kase = keepCase({ picked: scene.picked, line: scene.selected, scene, camera: c, stage });
+  const p = c.p;
+  if (kase.kind === "glide") {
+    if (repeat) return;
+    six.glide = glideStart({ camera: c, tile: kase.tile, M: middleOf(scene, kase.tile), at, by: "key", step, min: hands.min, max: hands.max });
+    keepLineSix("key", kase, at, p);
+    glideLineSix("key", at);
+    dropFrom();
+    return;
+  }
+  const next = clamp(p * step, hands.min, hands.max);
+  if (next === p) return;
+  if (kase.kind === "free") c.p = next;
+  else Object.assign(c, keepAt(c, middleOf(scene, kase.tile), next, hands.min, hands.max));
+  keepLineSix("key", kase, at, p);
+}
+
+/**
+ * The channel's slides and pinches in round 6's leg (the plan of round 6, sections 2.7 and 2.8), from `onMove`'s
+ * one line on `hands.six`: nothing once the leg's last frame has run (`running` null or `movesLeg` false), nor before
+ * its first frame, before which its line and pick are not yet cleared.
+ *
+ * A `scroll` is asked of the dropping of a coasting first (`dropSix`), every one, and one that it drops is as if it
+ * had not come. One that is applied, with a delta, drops the latch; then, while a glide whose distance a key has
+ * runs, it does nothing; while a pinch's glide runs, one with a delta ends that glide's place where it stands and
+ * slides the sheet; otherwise it slides the sheet. A slide is held by the limit of a slide (`slideLimit`), which
+ * never jumps the sheet back and never takes it further past the disc than it stands.
+ *
+ * A `magnify` belongs to the latch in force, or sets one (`latchOf`, on the application's clock), whose case is asked
+ * then, of the camera as it stands (`keepCase`), with its `keep` line, and held for the pinch. While a glide runs it
+ * belongs to that glide, whose distance it takes from a key (`glideMagnify`), and changes `p` alone. A latch whose
+ * case is the glide begins a pinch's glide (`glideStart`) and changes `p` alone, the place moving by the clock. With
+ * a middle to keep, `p` changes about it (`keepAt`), as it does about the word a pinch's glide came to once it has
+ * arrived; with none, about the point between the fingers, as before, under the limit of a slide. Neither calls
+ * `zoomAt` or `holdOnSheet`.
+ */
+function moveSix(event) {
+  const six = hands.six;
+  if (!running || !movesLeg || running.camera === null || !hands.camera) return;
+  const c = hands.camera;
+  const scene = hands.scene;
+  const at = sinceLegBegan();
+  if (event.kind === "scroll") {
+    if (!dropSix({ kind: "scroll", at: event.at, dx: event.dx, dy: event.dy })) return;
+    applied.events += 1;
+    hands.slides += 1;
+    six.latch = latchOf(six.latch, { kind: "scroll", at: event.at, dx: event.dx, dy: event.dy }).latch;
+    const g = six.glide;
+    if (g !== null && g.dist) return;
+    if (g !== null && (event.dx !== 0 || event.dy !== 0)) glideEndSix("slide", at);
+    const to = slideLimit(c, { cx: c.cx - event.dx / c.p, cy: c.cy - event.dy / c.p }, hands.disc);
+    c.cx = to.cx;
+    c.cy = to.cy;
+    return;
+  }
+  applied.events += 1;
+  hands.pinches += 1;
+  const p = c.p;
+  const l = latchOf(six.latch, { kind: "magnify", at: event.at, dx: 0, dy: 0 });
+  if (l.fresh) {
+    const kase = keepCase({ picked: scene.picked, line: scene.selected, scene, camera: c, stage });
+    six.latch = { ...l.latch, kind: kase.kind, tile: kase.tile };
+    keepLineSix("pinch", kase, at, p);
+  } else {
+    six.latch = l.latch;
+  }
+  const latch = six.latch;
+  const next = clamp(p * (1 + event.by), hands.min, hands.max);
+  if (six.glide !== null) {
+    if (six.glide.dist) six.glide = glideMagnify(six.glide);
+    c.p = next;
+    return;
+  }
+  if (l.fresh && latch.kind === "glide") {
+    six.glide = glideStart({ camera: c, tile: latch.tile, M: middleOf(scene, latch.tile), at, by: "pinch", step: 1, min: hands.min, max: hands.max });
+    glideLineSix("pinch", at);
+    c.p = next;
+    return;
+  }
+  if (latch.kind === "free") {
+    // The point of the sheet under the fingers stays under them, as `zoomAt` keeps it, under the slide's limit.
+    const x = (event.x - 0.5) * stage.width;
+    const y = (event.y - 0.5) * stage.height;
+    const to = slideLimit(c, { cx: c.cx + x / p - x / next, cy: c.cy + y / p - y / next }, hands.disc);
+    c.cx = to.cx;
+    c.cy = to.cy;
+    c.p = next;
+  } else {
+    Object.assign(c, keepAt(c, middleOf(scene, latch.tile), next, hands.min, hands.max));
+  }
+}
+
+/**
+ * The families' part of a frame of round 6's leg (the plan of round 6, section 2.2), from `leg`'s one branch on
+ * the switch, at the leg's time `at` on `scene` at the frame's `p`: what `lightsFor` says to give `Lights.frame`,
+ * from the pick, the line, whether a finger is down, the time of the pen's last `down`, and what the leg holds as
+ * lit (`hands.six.shown`); the families that were lit made to leave first where it says so (a pick let go with no
+ * finger resting on it), since `Lights` sees no change where the line stays on that word; and what the leg holds
+ * as lit for the frame after (`lightsShown`). With a word picked its families light at once and stay, and no other
+ * word lights; with none, families come only to a finger that rests on the line's word. Gives what `Lights.frame`
+ * gave: 1 where this frame built a family.
+ */
+function lightsSix(at, lights, scene, p, write) {
+  const six = hands.six;
+  const r = lightsFor({
+    at,
+    picked: scene.picked,
+    line: scene.selected,
+    lineAt: scene.selectedAt ?? 0,
+    lineBy: scene.selectedBy ?? "script",
+    down: finger.down,
+    downAt: six.downAt,
+    shown: six.shown,
+  });
+  if (r.leave && lights.arriving) lights.leave(at, write);
+  const built = lights.frame(at, { scene: { selected: r.tile }, since: r.since, by: r.by, on: r.on, rest: r.rest, p, write });
+  if (six.letGo !== null) {
+    // The pick let go since the frame before: `kept` where a finger resting on its word keeps its threads
+    // (`lightsFor`'s rule 2), `left` where they leave, decided here so that the line and the stage agree (2.10).
+    const kept = six.shown.kind === "pick" && r.next.kind === "line";
+    line("let-go", { at: six.letGo.at, tile: nodeOf(scene, six.letGo.tile), by: six.letGo.by, lights: kept ? "kept" : "left" });
+    six.letGo = null;
+  }
+  six.shown = lightsShown(r.next, built);
+  return built;
+}
+
+/**
+ * A click's down in round 6's leg (the plan of round 6, sections 2.3 to 2.5), from `clickDown`'s one branch on the
+ * switch, which has counted it (`n`) and found the touch in hand, the leg's time, `early` and the pick before. The
+ * rule is round 5d's (`pickOf`, with `at_press` in force), with two changes. A light tap picks nothing
+ * (`tapPicks` false: `why=tap`), while `unknown` stays a press. And a press forgives a slip (`slipOf`, over the
+ * record of the touch in hand at the click's `at`, with `PRESS_SETTLE_MS`): where the press itself picks, with a
+ * touch in hand, and the line came onto its tile less than 100 ms before from a tile it had stood on 100 ms or
+ * more in that touch, the pick is that earlier tile, its effect worked out again from the pick before. The `click`
+ * line is round 5d's, with what `at_press` reckoned, and gains `slip_from` and `slip_onto` (`none` where there is
+ * no slip); on a slip its `rule` is `slip` and its `picked` and `effect` the slip's. Where the line is still on the
+ * tile slipped onto, it goes back to the earlier tile by a direct `select … by=press`, which asks for no tap, and
+ * the take-back is written into the touch's record, which then holds the tile slipped onto (`Finger.tookBack`, on
+ * the application's clock); where a later point has put the line on a third tile, it stays there. A pick let go by
+ * a press with the line on no tile is noted for the `let-go` line of the next frame (`lightsSix`), and a glide whose
+ * word is no longer the pick ends where it stands.
+ */
+function clickSix(message, { n, T, d, scene, inHand, at, early, before }) {
+  const reckoned = pickOf({
+    T,
+    how: message.how,
+    fingers: message.fingers,
+    rule: ruleOf(d.entry, plan.scripted),
+    leg: true,
+    inHand,
+    record: finger.record,
+    line: scene.selected,
+    before,
+    lastLift: clicks.lastLift,
+    geometry: geometryOf(scene),
+    tapPicks: false,
+  });
+  // A slip only where `pickOf` gave `why=none` for a press with a touch in hand: two fingers, a tap and a press
+  // with no record make none.
+  const slip = reckoned.why === "none" && inHand ? slipOf(finger.record, T, PRESS_SETTLE_MS) : null;
+  const r = slip === null ? reckoned : { ...reckoned, rule: "slip", picked: slip.from, effect: effectOf("none", before, slip.from) };
+  const node = (tile) => nodeOf(scene, tile);
+  line("click", {
+    n,
+    leg: d.name,
+    edge: "down",
+    at,
+    down_at: T,
+    how: message.how,
+    fingers: message.fingers,
+    pressure_ms: typeof message.pressure_ms === "number" ? message.pressure_ms : "none",
+    early,
+    before: node(before),
+    at_press: node(r.atPress),
+    raw: node(r.raw),
+    earlier: node(r.earlier),
+    young: orNone(r.young),
+    path_mm: orNone(r.pathMm),
+    depth_mm: orNone(r.depthMm),
+    since_ms: orNone(r.sinceMs),
+    cam: orNone(r.cam),
+    rule: r.rule,
+    back300: node(r.back300),
+    back150: node(r.back150),
+    back100: node(r.back100),
+    longest: node(r.longest),
+    lift_n: orNone(r.liftN),
+    picked: node(r.picked),
+    effect: r.effect,
+    why: r.why,
+    slip_from: slip === null ? "none" : node(slip.from),
+    slip_onto: slip === null ? "none" : node(slip.onto),
+    p: running.camera.p,
+  });
+  clicks.down = { n, downAt: T, touch: inHand ? finger.touch : null, scene, late: 0 };
+  if (inHand) finger.clicked = n;
+  if (r.effect === "select" || r.effect === "move" || r.effect === "clear") setPick(scene, r.picked, "click", n, at);
+  if (slip !== null && scene.selected === slip.onto) {
+    select(scene, slip.from, "press", at);
+    finger.tookBack(slip.from, slip.onto, T);
+  }
+  if (r.effect === "clear") hands.six.letGo = { by: "click", tile: before, at };
+  // A glide ends where it stands once its word is no longer the pick (2.8).
+  const glide = hands.six.glide;
+  if (glide !== null && scene.picked !== glide.tile) glideEndSix("pick", at);
+  if (d.onClick) d.onClick({ n, at, downAt: T, early, ...r });
+}
+
+/**
+ * The key X in round 6's leg (the owner's answer to Q188, for this trial only; the plan of round 6, section 2.5),
+ * at the leg's time `at`: where a word is picked, the pick let go with its one `pick what=none by=key` line, noted
+ * for the `let-go` line of the next frame (`lightsSix`), and a glide to it ended where it stands (2.8); where none
+ * is, nothing.
+ */
+function letGoSix(at) {
+  const scene = hands.scene;
+  if (scene.picked < 0) return;
+  const tile = scene.picked;
+  setPick(scene, -1, "key", null, at);
+  hands.six.letGo = { by: "key", tile, at };
+  glideEndSix("pick", at);
+}
+
+/**
+ * Round 6's scripted pass (the plan of round 6, section 5), which `--scripted-6` plays so that every new branch of
+ * the round runs once and leaves its line. Given the stretch's number `n` (1 or 2), its scene, and its camera (the
+ * owner's hands', which the leg moves and keeps by reference), it gives `{ secs, step }`: `secs`, the stretch's
+ * ceiling (`SCRIPTED_STRETCH_S`), and `step(k, at)`, which the leg calls before each of its frames `k` at its time
+ * `at`, once the first frame's own work is done.
+ *
+ * The play is one script, begun at the first frame, which waits on the leg's frames and on its timers (`later`,
+ * cancelled as the leg ends), and plays as a hand does: touches and clicks through a `Player`, slides and pinches
+ * through `play_events`, which reach `onMove` as a hand's do, keys by `play` after `coreNow` (2.8, "The key's
+ * time"), a repeat as a key event it makes with `repeat: true`, the late click of step 5 as a message handed to
+ * `onClick`, and the let-go of step 18 as one handed to `onMode`, which touches no pointer. Each step begins with a
+ * `script-step` line (harness/F.6/SESSION.md), which names it, its tiles and the application's time, for the script
+ * in the thread folder that reads the log; a step's later moments that the reading needs have `script-step` lines of
+ * their own, with `part`.
+ *
+ * The first stretch, on the opening view of the sheet of 13,000 words, plays steps 1, 2, 5b, 3, 4, 5a, 5, 17, 15,
+ * 14 and 16, and then 18, which ends it. The second, on the sheet of 60,000, picks the word nearest the middle and
+ * plays 6, 7, 8, 9, 10, 10a, 11, 12 and 13 about it and then about two others, and runs to its ceiling. Every touch
+ * is lifted before a step that wants none, since the pen takes no touch until every finger has lifted. A wait that
+ * a rule bounds from above is as short as the play allows ("The windows" of section 5), and one bounded from below
+ * is generous. Its state is all its own, since a try run again calls it anew; once its leg has ended it plays
+ * nothing more.
+ */
+function scriptedSix(n, scene, camera) {
+  /** How long the script waits after the leg's first frame before its first step, in ms. */
+  const SETTLE_MS = 500;
+  /** How far past the stage's right edge a slide takes a picked word's middle, in px (steps 8 to 12). */
+  const OFF_PX = 150;
+  /** The gap between two played slides or pinches in a run of them, in ms: a frame of the trackpad's. */
+  const EVENT_MS = 17;
+  /** The point of the trackpad where a finger brushes it as a pinch lifts (steps 7 and 10) and touches in step 11. */
+  const BRUSH = { x: 0.5, y: 0.85 };
+  /** The two fingers held down for a pinch of step 16, away from the stage's middle, and their middle (0.35, 0.45). */
+  const HELD = [
+    { x: 0.3, y: 0.4 },
+    { x: 0.4, y: 0.5 },
+  ];
+  const player = new Player("six");
+  const hit = indexes[scene.name].hit;
+  /** The leg's own state once the script has begun, by which it knows that its leg still runs. */
+  let six = null;
+  const gone = new Error("the leg has ended");
+  const check = () => {
+    if (six === null || hands.six !== six || running === null) throw gone;
+  };
+  /** The frames' waiters, each `{ test, resolve, end }`: resolved with true at the first frame where `test` holds, or with false at `end`. */
+  const waiters = [];
+  const until = (test, ms = 2000) => new Promise((resolve) => waiters.push({ test, resolve, end: sinceLegBegan() + ms }));
+  const pause = (ms) => new Promise((resolve) => later(ms, resolve));
+
+  const mid = (t) => middleOf(scene, t);
+  const node = (t) => nodeOf(scene, t);
+  /** The point of the trackpad over the sheet's point (x, y), at the camera as it stands. */
+  const padAt = (x, y) => sheetToPad(x, y, hands.camera, stage);
+  /** The point of the trackpad over a tile's middle, `dx` units to its right. */
+  const onTile = (t, dx = 0) => padAt(mid(t).x + dx, mid(t).y);
+  /** Where a tile's middle stands on the stage, in px from its centre. */
+  const fromCentre = (t) => ({ x: (mid(t).x - hands.camera.cx) * hands.camera.p, y: (mid(t).y - hands.camera.cy) * hands.camera.p });
+  const shownAt = (t) => Math.abs(fromCentre(t).x) <= stage.width / 2 && Math.abs(fromCentre(t).y) <= stage.height / 2;
+  /** The word tiles wholly on the stage, at least two units in, nearest the stage's centre first, but those in `not`. */
+  const nearest = (not = new Set()) =>
+    onStage(scene, stage, hands.camera, not)
+      .map((t) => ({ t, d: Math.hypot(fromCentre(t).x, fromCentre(t).y) }))
+      .sort((u, v) => u.d - v.d)
+      .map((u) => u.t);
+
+  const touch = (id, phase, point) => {
+    check();
+    player.add([{ at: 0, id, phase, x: point.x, y: point.y }]);
+    player.frame(Infinity);
+  };
+  const click = (edge, pressure = false) => {
+    check();
+    player.clicks([{ at: 0, click: edge, pressure }]);
+    player.frame(Infinity);
+  };
+  const events = (list) => {
+    check();
+    line("played", { what: "events", leg: "six", n: list.length });
+    invoke("play_events", { events: list }).catch((error) => tell(`six: the played events were refused: ${error}`));
+  };
+  /** `count` slides that move the sheet by (dx, dy) px in all, `EVENT_MS` apart from `from`. */
+  const scrolls = (dx, dy, count, from = 0) => Array.from({ length: count }, (_, i) => ({ after_ms: from + EVENT_MS * i, kind: "scroll", dx: dx / count, dy: dy / count }));
+  /** `count` pinch events of `by` each, `EVENT_MS` apart from `from`. */
+  const magnifies = (by, count, from = 0) => Array.from({ length: count }, (_, i) => ({ after_ms: from + EVENT_MS * i, kind: "magnify", by }));
+  /** The keys in the order they were asked for, each after the one before. */
+  let keys = Promise.resolve();
+  /**
+   * Plays the key `k`, a repeat where asked, with the application's time read as it is played (`lastKeyAt`), as
+   * round 5c plays Space and as `onKeyMessage` gives a real key's; gives that time.
+   */
+  const press = (k, repeat = false) => {
+    check();
+    const done = keys.then(coreNow).then((t) => {
+      check();
+      line("played", { what: "key", leg: "six", n: 1 });
+      lastKeyAt = t;
+      window.dispatchEvent(new KeyboardEvent("keydown", { code: codeOf(k), key: k, repeat }));
+      lastKeyAt = null;
+      return t;
+    });
+    keys = done.catch(() => {});
+    return done;
+  };
+  /** The `script-step` line of the step `id`, or of a later moment of it with `part` among `fields`. */
+  const mark = async (id, fields = {}) => {
+    check();
+    const t = await coreNow();
+    check();
+    line("script-step", { id, stretch: n, at: sinceLegBegan(), t, ...fields });
+  };
+
+  /** A word picked as a hand picks it: a touch on its middle, a press 200 ms later, and the lift. */
+  const pickBy = async (t) => {
+    touch(1, "began", onTile(t));
+    await pause(200);
+    click("down", true);
+    await pause(PLAYED_CLICK_MS);
+    click("up");
+    await pause(100);
+    touch(1, "ended", onTile(t));
+    await pause(300);
+  };
+  /** A slide that takes the middle of `t` `OFF_PX` past the stage's right edge, waited for. */
+  const slideOff = async (t) => {
+    events(scrolls(stage.width / 2 + OFF_PX - fromCentre(t).x, 0, 8));
+    await pause(8 * EVENT_MS + 50);
+  };
+  /**
+   * A pinch of `count` events of `by` with no touch down, ended as a real one ends (steps 7 and 10): once its
+   * events have come, a finger brushes the trackpad, and once the pen's `down` has come, the pinch's last event,
+   * which the application sends after the pen's `cancel`; then the finger lifts.
+   */
+  const pinchBrushed = async (by, count) => {
+    const before = hands.pinches;
+    events(magnifies(by, count));
+    await until(() => hands.pinches >= before + count, 1000);
+    const downAt = hands.six.downAt;
+    touch(1, "began", BRUSH);
+    await until(() => hands.six.downAt !== downAt, 500);
+    events(magnifies(by, 1));
+    await until(() => hands.pinches >= before + count + 1, 500);
+    await pause(30);
+    touch(1, "ended", BRUSH);
+  };
+  /**
+   * A pinch of `count` events of `by` with two touches held down away from the stage's middle (step 16), so that
+   * the application reckons it between them: the second touch cancels the first, which puts the line back where it
+   * was, and the pinch comes once the cancel has.
+   */
+  const pinchHeld = async (by, count) => {
+    touch(1, "began", HELD[0]);
+    await pause(100);
+    touch(2, "began", HELD[1]);
+    await pause(150);
+    await until(() => !finger.down, 500);
+    const before = hands.pinches;
+    events(magnifies(by, count));
+    await until(() => hands.pinches >= before + count, 1000);
+    await pause(100);
+    touch(1, "ended", HELD[0]);
+    touch(2, "ended", HELD[1]);
+    await pause(400);
+  };
+  /** A point of paper near the stage's centre, with paper on either side of it in its row, or null. */
+  const paperNear = () => {
+    const c = hands.camera;
+    const hw = stage.width / 2 / c.p - 3;
+    const hh = stage.height / 2 / c.p - 3;
+    let best = null;
+    for (let j = Math.ceil((c.cy - hh) / 2); 2 * j + 2 <= c.cy + hh; j++) {
+      for (let i = Math.ceil(c.cx - hw); i + 1 <= c.cx + hw; i++) {
+        const x = i + 0.5;
+        const y = 2 * j + 1;
+        if (hit.at(x - 1, y) >= 0 || hit.at(x, y) >= 0 || hit.at(x + 1, y) >= 0) continue;
+        const d = Math.hypot(x - c.cx, y - c.cy);
+        if (best === null || d < best.d) best = { x, y, d };
+      }
+    }
+    return best;
+  };
+  /** The direction from the sheet's middle of its furthest corner, as the sheet's reach is reckoned (`sheetReach`). */
+  const furthest = () => {
+    let best = { x: 1, y: 0, d: 0 };
+    for (let k = 0; k < scene.count; k++) {
+      const i = scene.ti[k];
+      const j = 2 * scene.tj[k];
+      const x = Math.abs(i) > Math.abs(i + scene.tw[k]) ? i : i + scene.tw[k];
+      const y = Math.abs(j) > Math.abs(j + 2) ? j : j + 2;
+      const d = Math.hypot(x, y);
+      if (d > best.d) best = { x, y, d };
+    }
+    return { x: best.x / best.d, y: best.y / best.d };
+  };
+
+  /** The first stretch: steps 1 to 5b and 14 to 18, on the opening view, whose tiles are found at its start. */
+  async function first() {
+    await pause(SETTLE_MS);
+    const found = freeTiles(scene, hands.camera);
+    const words = found === null ? [] : nearest(new Set([found.a, found.b, found.n]));
+    if (words.length < 18) {
+      await mark("tiles", { found: 0 });
+      return;
+    }
+    const [A, B2, C2, D2, E, F, B4, C4, D4, B5, C5, D5, B5a, C5a, D5a, G, H, J] = words;
+
+    // 1. A press on A 60 ms after the line came onto it, within the 150 ms in which no rest lights A: the pick's
+    // families light, `by=pick`. The touch stays down for step 2, and A's family arrives 150 ms after the press.
+    await mark("1", { a: node(A) });
+    touch(1, "began", onTile(A));
+    await pause(60);
+    click("down", true);
+    await pause(PLAYED_CLICK_MS);
+    click("up");
+    await pause(400);
+
+    // 2. The same touch over three other words, resting at least 300 ms on the second: nothing more lights. The wait
+    // is 350 ms, since the rest is reckoned between the two moves' stamps, and a move onto C stamped late shortens it.
+    await mark("2", { b: node(B2), c: node(C2), d: node(D2) });
+    touch(1, "moved", onTile(B2));
+    await pause(200);
+    touch(1, "moved", onTile(C2));
+    await pause(350);
+    touch(1, "moved", onTile(D2));
+    await pause(200);
+    touch(1, "ended", onTile(D2));
+    await pause(300);
+
+    // 5b. A lift that round 5d's take-back would have acted on, as `freeScriptD`'s step 10: a touch 0.5 mm inside
+    // the side that the free path's A shares with N, across it to 0.05 mm past, and lifted.
+    await mark("5b", { a: node(found.a), n: node(found.n) });
+    const bySide = (mm) => acrossSide(found.side, mm, hands.camera);
+    touch(1, "began", bySide(-BY_SIDE_MM));
+    await pause(450);
+    touch(1, "moved", bySide(-BY_SIDE_MM + 0.55 / 3));
+    await pause(50);
+    touch(1, "moved", bySide(-BY_SIDE_MM + (2 * 0.55) / 3));
+    await pause(50);
+    touch(1, "moved", bySide(0.05));
+    await pause(100);
+    touch(1, "ended", bySide(0.05));
+    await pause(300);
+
+    // 3. A tap of 40 ms on E and its click 20 ms after the lift, with no pressure and no touch live (`how=tap`);
+    // then a click with no pressure while a touch rests on F (`how=unknown`), which picks.
+    await mark("3", { e: node(E), f: node(F) });
+    touch(1, "began", onTile(E));
+    await pause(40);
+    touch(1, "ended", onTile(E));
+    await pause(20);
+    click("down");
+    await pause(PLAYED_CLICK_MS);
+    click("up");
+    await pause(300);
+    touch(1, "began", onTile(F));
+    await pause(300);
+    click("down");
+    await pause(PLAYED_CLICK_MS);
+    click("up");
+    await pause(100);
+    touch(1, "ended", onTile(F));
+    await pause(300);
+
+    // 4. A slip: 500 ms on B, onto C, a press 50 ms later; a move inside C; a second press of the same touch; a
+    // move onto D.
+    await mark("4", { b: node(B4), c: node(C4), d: node(D4) });
+    touch(1, "began", onTile(B4));
+    await pause(500);
+    touch(1, "moved", onTile(C4));
+    await pause(50);
+    click("down", true);
+    await pause(PLAYED_CLICK_MS);
+    click("up");
+    await pause(150);
+    touch(1, "moved", onTile(C4, 0.2));
+    await pause(150);
+    click("down", true);
+    await pause(PLAYED_CLICK_MS);
+    click("up");
+    await pause(150);
+    touch(1, "moved", onTile(D4));
+    await pause(200);
+    touch(1, "ended", onTile(D4));
+    await pause(300);
+
+    // 5a. A slip onto the word picked: C picked, the line away to D, 150 ms on B, onto C, a press 50 ms later.
+    await mark("5a", { b: node(B5a), c: node(C5a), d: node(D5a) });
+    touch(1, "began", onTile(C5a));
+    await pause(300);
+    click("down", true);
+    await pause(PLAYED_CLICK_MS);
+    click("up");
+    await pause(150);
+    touch(1, "moved", onTile(D5a));
+    await pause(300);
+    touch(1, "moved", onTile(B5a));
+    await pause(150);
+    touch(1, "moved", onTile(C5a));
+    await pause(50);
+    click("down", true);
+    await pause(PLAYED_CLICK_MS);
+    click("up");
+    await pause(100);
+    touch(1, "ended", onTile(C5a));
+    await pause(300);
+
+    // 5. A slip whose click comes late: 500 ms on B, onto C, 150 ms later onto D; once the line is on D, a made
+    // click's down whose `at` is 50 ms after the record's sample of the change onto C, and its up.
+    await mark("5", { b: node(B5), c: node(C5), d: node(D5) });
+    touch(1, "began", onTile(B5));
+    await pause(500);
+    touch(1, "moved", onTile(C5));
+    await pause(150);
+    touch(1, "moved", onTile(D5));
+    await until(() => scene.selected === D5, 1000);
+    check();
+    const onto = finger.record.filter((s) => s.changed && s.line === C5).pop();
+    if (onto !== undefined) {
+      const madeAt = onto.at + 50;
+      await mark("5", { part: "made", made_at: madeAt });
+      onClick({ kind: "click", edge: "down", how: "press", fingers: 1, at: madeAt });
+      await pause(PLAYED_CLICK_MS);
+      const upAt = await coreNow();
+      check();
+      onClick({ kind: "click", edge: "up", at: upAt, stage_max: 1 });
+    }
+    await pause(100);
+    touch(1, "ended", onTile(D5));
+    await pause(300);
+
+    // 17. A press by a touch that began on the free path's paper, with a word picked: the pick let go.
+    await mark("17", {});
+    const paper = padAt(found.paper.x, found.paper.y);
+    touch(1, "began", paper);
+    await pause(300);
+    click("down", true);
+    await pause(PLAYED_CLICK_MS);
+    click("up");
+    await pause(100);
+    touch(1, "ended", paper);
+    await pause(300);
+
+    // 15. A touch of 80 ms on G with nothing picked: nothing lights, in the second after either.
+    await mark("15", { g: node(G) });
+    touch(1, "began", onTile(G));
+    await pause(80);
+    touch(1, "ended", onTile(G));
+    await pause(1200);
+
+    // 14. H picked after a rest of 300 ms, the lift, X with no finger down, and a finger on H once the second
+    // after has passed; then J picked as H was, and X while the finger rests on it, before its lift. The finger's
+    // rest on H is 300 ms, where the plan has 200: a rule that asks for 150 ms at least is waited for generously.
+    await mark("14", { part: "h", h: node(H), j: node(J) });
+    touch(1, "began", onTile(H));
+    await pause(300);
+    click("down", true);
+    await pause(PLAYED_CLICK_MS);
+    click("up");
+    await pause(100);
+    touch(1, "ended", onTile(H));
+    await pause(300);
+    await mark("14", { part: "x-left" });
+    await press("x");
+    await pause(1200);
+    await mark("14", { part: "finger" });
+    touch(1, "began", onTile(H));
+    await pause(300);
+    touch(1, "ended", onTile(H));
+    await pause(600);
+    await mark("14", { part: "j" });
+    touch(1, "began", onTile(J));
+    await pause(300);
+    click("down", true);
+    await pause(PLAYED_CLICK_MS);
+    click("up");
+    await pause(150);
+    await mark("14", { part: "x-kept" });
+    await press("x");
+    await pause(200);
+    await mark("14", { part: "lift" });
+    touch(1, "ended", onTile(J));
+    await pause(600);
+
+    // 16. Nothing picked and the line on J: the view brought nearer, then `-` and a pinch that keep J; the line put
+    // on paper, then `-` and a pinch that keep the centre and the point under the fingers; and a pinch further out
+    // begun with the line's word W 20 px past the stage's left edge, which comes onto the stage during it.
+    await mark("16", { part: "near", j: node(J) });
+    await press("=");
+    await pause(300);
+    await press("=");
+    await pause(300);
+    await mark("16", { part: "key-line" });
+    await press("-");
+    await pause(300);
+    await mark("16", { part: "pinch-line" });
+    await pinchHeld(0.04, 6);
+    const clear = paperNear();
+    await mark("16", { part: "key-free", found: clear === null ? 0 : 1 });
+    if (clear !== null) {
+      touch(1, "began", padAt(clear.x, clear.y));
+      await pause(100);
+      touch(1, "ended", padAt(clear.x, clear.y));
+      await pause(300);
+      await press("-");
+      await pause(300);
+    }
+    await mark("16", { part: "pinch-free" });
+    await pinchHeld(0.04, 6);
+    const W = onStage(scene, stage, hands.camera, new Set())
+      .filter((t) => Math.abs(fromCentre(t).y) <= stage.height / 5)
+      .sort((u, v) => fromCentre(u).x - fromCentre(v).x)[0];
+    await mark("16", W === undefined ? { part: "pinch-on", w: "none" } : { part: "pinch-on", w: node(W), wx: mid(W).x, wy: mid(W).y });
+    if (W !== undefined) {
+      touch(1, "began", onTile(W));
+      await pause(80);
+      touch(1, "ended", onTile(W));
+      await pause(300);
+      const slid = hands.slides;
+      events(scrolls(-(stage.width / 2 + 20) - fromCentre(W).x, 0, 1));
+      await until(() => hands.slides > slid, 1000);
+      await pause(400);
+      await pinchHeld(-0.02, 10);
+    }
+
+    // 18. The let-go: the application's message as Escape gives it, handed to the page.
+    await mark("18", {});
+    onMode({ kind: "mode", on: false, cause: "escape" });
+  }
+
+  /** The second stretch: steps 6 to 13, about the word P nearest the middle, then Q and W, found as they come. */
+  async function second() {
+    await pause(SETTLE_MS);
+    const [P] = nearest();
+    if (P === undefined) {
+      await mark("tiles", { found: 0 });
+      return;
+    }
+    await mark("pick", { p: node(P) });
+    await pickBy(P);
+
+    // 6. `=` with the pick on the stage.
+    await mark("6", { p: node(P) });
+    await press("=");
+    await pause(300);
+
+    // 7. A pinch with the pick on the stage, ended as a real one ends.
+    await mark("7", { p: node(P) });
+    await pinchBrushed(0.03, 8);
+    await pause(400);
+
+    // 8. The pick slid off the stage, then `=` three times 100 ms apart, a repeat between the second and the
+    // third; once the glide has arrived, a repeat of `-`.
+    await mark("8", { p: node(P) });
+    await slideOff(P);
+    await pause(400);
+    await mark("8", { part: "keys" });
+    const steps = [press("=")];
+    await pause(100);
+    steps.push(press("="));
+    await pause(50);
+    steps.push(press("=", true));
+    await pause(50);
+    steps.push(press("="));
+    await Promise.all(steps);
+    await until(() => hands.six.glide === null, 1500);
+    await pause(300);
+    await mark("8", { part: "repeat" });
+    await press("-", true);
+    await pause(300);
+
+    // 9. The coasting: a slide that takes the pick off the stage and ends with a `scroll` of both deltas zero, its
+    // coasting from 17 ms later, 47 events 17 ms apart, the last of both deltas zero; `=` 30 ms after the coasting's
+    // sixth, so that about forty come after it; and 150 ms after the last, one `scroll` with a delta.
+    await mark("9", { p: node(P) });
+    const coasting = [...scrolls(stage.width / 2 + OFF_PX - fromCentre(P).x, 0, 8), { after_ms: 8 * EVENT_MS, kind: "scroll", dx: 0, dy: 0 }];
+    const coastFrom = 9 * EVENT_MS;
+    for (let i = 0; i < 47; i++) {
+      coasting.push({ after_ms: coastFrom + EVENT_MS * i, kind: "scroll", dx: i === 46 ? 0 : Math.round(1200 * (1 - i / 46)) / 100, dy: 0 });
+    }
+    const coastEnd = coastFrom + EVENT_MS * 46;
+    coasting.push({ after_ms: coastEnd + 150, kind: "scroll", dx: -60, dy: 0 });
+    events(coasting);
+    await pause(coastFrom + EVENT_MS * 5 + 30);
+    const keyAt9 = await press("=");
+    await mark("9", { part: "key", key_at: keyAt9 });
+    await pause(coastEnd + 150 - (coastFrom + EVENT_MS * 5 + 30) + 400);
+
+    // 10. A pinch with the pick off the stage, its brushing finger lifted before 400 ms are over.
+    await mark("10", { p: node(P) });
+    await slideOff(P);
+    await pause(300);
+    await pinchBrushed(-0.03, 6);
+    await until(() => hands.six.glide === null, 1500);
+    await pause(300);
+
+    // 10a. A pinch's glide ended by a slide 100 ms into it; then one ended by X, the pinch going on after it.
+    await mark("10a", { part: "slide", p: node(P) });
+    await slideOff(P);
+    await pause(300);
+    events([...magnifies(-0.02, 5), { after_ms: 100, kind: "scroll", dx: -40, dy: 0 }]);
+    await pause(700);
+    await mark("10a", { part: "pick" });
+    if (shownAt(P)) await slideOff(P);
+    await pause(400);
+    events(magnifies(-0.01, 18));
+    await pause(100);
+    await press("x");
+    await pause(18 * EVENT_MS - 100 + 400);
+
+    // 11. Q picked and slid off the stage; a key's glide to it ended by a touch 30 ms after the key; then a repeat
+    // of `=` with Q still off the stage.
+    const [Q] = nearest(new Set([P]));
+    if (Q === undefined) {
+      await mark("11", { found: 0 });
+      return;
+    }
+    await mark("11", { q: node(Q) });
+    await pickBy(Q);
+    await slideOff(Q);
+    await pause(400);
+    const keyAt11 = await press("=");
+    await pause(30);
+    touch(1, "began", BRUSH);
+    await mark("11", { part: "key", key_at: keyAt11 });
+    await pause(100);
+    touch(1, "ended", BRUSH);
+    await pause(300);
+    await mark("11", { part: "repeat" });
+    await press("=", true);
+    await pause(300);
+
+    // 12. A pinch's glide to Q, during which `=` is pressed, 150 ms into it and after its last event.
+    await mark("12", { q: node(Q) });
+    if (shownAt(Q)) {
+      await slideOff(Q);
+      await pause(400);
+    }
+    events(magnifies(0.02, 6));
+    await pause(150);
+    const keyAt12 = await press("=");
+    await mark("12", { part: "key", key_at: keyAt12 });
+    await until(() => hands.six.glide === null, 1500);
+    await pause(300);
+
+    // 13. The centre slid to the disc's edge toward the sheet's furthest corner; W, the word on the stage furthest
+    // inward of it, picked; `-` twice, which take the centre outside the disc; and a slide along its edge.
+    await mark("13", { reach: hands.disc });
+    const u = furthest();
+    const c = hands.camera;
+    events(scrolls((c.cx - 1.2 * hands.disc * u.x) * c.p, (c.cy - 1.2 * hands.disc * u.y) * c.p, 20));
+    await pause(20 * EVENT_MS + 300);
+    const inward = (t) => mid(t).x * u.x + mid(t).y * u.y;
+    const W = nearest().sort((a, b) => inward(a) - inward(b))[0];
+    await mark("13", { part: "pick", w: W === undefined ? "none" : node(W) });
+    if (W !== undefined) {
+      await pickBy(W);
+      await mark("13", { part: "out" });
+      await press("-");
+      await pause(300);
+      await press("-");
+      await pause(300);
+      await mark("13", { part: "along" });
+      const out = hands.camera;
+      const far = Math.hypot(out.cx, out.cy);
+      events(scrolls((out.cy / far) * out.p * 10, (-out.cx / far) * out.p * 10, 10));
+      await pause(10 * EVENT_MS + 300);
+    }
+    await mark("end", {});
+  }
+
+  return {
+    secs: SCRIPTED_STRETCH_S[n - 1],
+    step(k, at) {
+      if (k === 0) {
+        six = hands.six;
+        (n === 1 ? first : second)().catch((error) => {
+          if (error === gone) return;
+          line("script-step", { id: "error", stretch: n, at: sinceLegBegan(), why: error && error.message ? error.message : String(error) });
+          tell(`six: the scripted pass stopped: ${error}`);
+        });
+      }
+      const due = waiters.splice(0, waiters.length);
+      for (const w of due) {
+        const held = w.test();
+        if (held || at >= w.end) w.resolve(held);
+        else waiters.push(w);
+      }
+    },
+  };
+}
+
 /**
  * The last panel: where the log is, in text that can be copied, and that the lead works out
  * the results: the owner makes no folder and runs no reckoning. The `done` line is written once
@@ -7052,7 +8300,7 @@ async function startLines() {
 }
 
 /**
- * What the window says where, in the owner's sitting of 5b, 5c or 5d, the application's key monitor is
+ * What the window says where, in the owner's sitting of 5b, 5c, 5d or 6, the application's key monitor is
  * not in place (`pad_hello`): T, which only the monitor reads, would reach nothing, and no panel would
  * say why.
  */
@@ -7071,7 +8319,7 @@ async function main() {
     if (document.visibilityState === "hidden") pageSeen();
   }
   await startLines();
-  // The owner's sittings of 5b, 5c and 5d alone, before any panel asks for anything: never a scripted
+  // The owner's sittings of 5b, 5c, 5d and 6 alone, before any panel asks for anything: never a scripted
   // run or 5a.
   if (SITTINGS_WITH_THE_PAD.includes(plan.round) && !plan.scripted && hello.monitor !== true) {
     await failed(NO_MONITOR);
@@ -7098,6 +8346,7 @@ async function main() {
   if (plan.round === "5b") await sessionB(face);
   else if (plan.round === "5c") await sessionC(face);
   else if (plan.round === "5d") await sessionD(face);
+  else if (plan.round === "6") await sessionSix(face);
   else await session(face);
 }
 
