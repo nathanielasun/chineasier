@@ -19,16 +19,6 @@ from pathlib import Path
 ARCHITECTURE = "docs/architecture"
 ORCHESTRATION = "docs/orchestration"
 
-# The records, which rule 6 of `AGENTS.md` leaves as they are. A record is not checked:
-# what it says of a section or a command was true of an earlier text.
-RECORDS = frozenset(
-    {
-        "01-07-consistency-check.md",
-        "final-consistency-check.md",
-        "history-before-git.md",
-    }
-)
-
 MODULE_FILE = re.compile(r"^(\d\d)-[a-z0-9-]+\.md$")
 
 
@@ -59,7 +49,7 @@ class Document:
 
 
 def load_architecture(root: Path) -> tuple[dict[str, Document], list[Failure]]:
-    """Reads the README and the numbered files, and leaves the records out."""
+    """Reads the README and the numbered files."""
     folder = root / ARCHITECTURE
     documents: dict[str, Document] = {}
     failures: list[Failure] = []
@@ -70,7 +60,7 @@ def load_architecture(root: Path) -> tuple[dict[str, Document], list[Failure]]:
         failures.append(Failure("files", f"{ARCHITECTURE}/README.md", 0, "the file is missing"))
     for path in sorted(folder.glob("*.md")):
         match = MODULE_FILE.match(path.name)
-        if not match or path.name in RECORDS:
+        if not match:
             continue
         key = match.group(1)
         relative = f"{ARCHITECTURE}/{path.name}"
