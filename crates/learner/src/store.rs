@@ -53,8 +53,8 @@ struct Open {
 }
 
 impl Profiles {
-    /// The start: removes what a crash left behind, and on a folder with no profile makes
-    /// the one `learner` profile of the first run. No profile is open after it.
+    /// The start: removes what a crash left behind, and where it finds no visible profile
+    /// makes one `learner` profile as at the first run. No profile is open after it.
     ///
     /// # Errors
     ///
@@ -81,7 +81,7 @@ impl Profiles {
                 store.remove_profile(&profile.profile_id)?;
             }
         }
-        if store.all()?.is_empty() {
+        if store.profile_list()?.is_empty() {
             store.create("", ProfileKind::Learner)?;
         }
         Ok(store)
