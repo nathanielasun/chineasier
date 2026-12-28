@@ -78,9 +78,9 @@ table takes the next number from one counter, `seq`, so the whole record has a s
 **Sessions.** A session is a stretch of the learner's activity with no break longer than
 `session_gap`. It is what "known" is counted in (4.4).
 
-- **A new session starts** with a profile's first row; with the first learner row written
-  more than `session_gap` after the last one; and with the first learner row written after
-  the content version or the app's version has changed.
+- **A new session starts** with a profile's first learner row; with the first learner row
+  written more than `session_gap` after the last one; and with the first learner row
+  written after the content version or the app's version has changed.
 - **A learner row** is an attempt, the `loop` row of a loop begun, an event of the
   learner's own choosing, a look on the map among them (`looked`), or a teaching act they
   went through: `introduced`, `recap`, `recap_ended` and `spelled`. Rows the program
