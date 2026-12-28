@@ -431,6 +431,40 @@ mod tests {
     }
 
     #[test]
+    fn a_caller_cannot_name_a_rows_number_or_session() {
+        let mut record = record();
+        let mut refused = Vec::new();
+        write(&mut record.connection, &record.about, |lasting| {
+            let event = lasting.insert(
+                "event",
+                &[
+                    ("event_id", &"one"),
+                    ("at", &0),
+                    ("kind", &"looked"),
+                    ("SEQ", &99),
+                ],
+            );
+            let row = lasting.insert(
+                "loop",
+                &[
+                    ("loop_id", &"two"),
+                    ("kind", &"block"),
+                    ("started_at", &0),
+                    ("asked_by", &"learner"),
+                    ("loop", &"{}"),
+                    ("session_id", &"mine"),
+                ],
+            );
+            refused = vec![event.is_err(), row.is_err()];
+            Ok(())
+        })
+        .expect("the write ends");
+        assert_eq!(refused, [true, true]);
+        assert_eq!(record.count("event") + record.count("loop"), 0);
+        assert_eq!(record.count("session"), 0);
+    }
+
+    #[test]
     fn a_clock_gone_backwards_starts_no_session() {
         let mut record = record();
         let (_, first) = record.event(10 * SESSION_GAP_MS, "looked");
