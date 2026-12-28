@@ -13,6 +13,7 @@ members = [
     "crates/ink",
     "crates/trackpad",
     "acceptance/00.b/rust",
+    "acceptance/02.1/rust",
 ]
 
 [workspace.package]
