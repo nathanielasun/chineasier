@@ -7,6 +7,7 @@
 //! `profiles/`, a database that is checked before an import and the copy that an export is
 //! read from, lies in `staging.partial` of the data folder. The start removes all of these.
 
+use std::collections::BTreeSet;
 use std::fs::{self, File};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -224,9 +225,9 @@ impl Profiles {
             archive::extract(&mut file, database_entry, &database_file)?;
             Ok((profile, check_database(&database_file)?))
         })?;
+        let held: BTreeSet<&str> = entries.iter().map(|entry| entry.name.as_str()).collect();
         for capture in &named {
-            let name = format!("{CAPTURES}/{capture}");
-            if !entries.iter().any(|entry| entry.name == name) {
+            if !held.contains(format!("{CAPTURES}/{capture}").as_str()) {
                 return Err(refuse(
                     "import_capture_missing",
                     format!("The file lacks the capture of an attempt: {capture}."),
@@ -521,7 +522,7 @@ fn no_identity() -> BoundaryError<()> {
 
 /// The checks of an import that need its database, made on a copy of it outside
 /// `profiles/`. Gives the captures that its attempts name.
-fn check_database(path: &Path) -> Result<std::collections::BTreeSet<String>> {
+fn check_database(path: &Path) -> Result<BTreeSet<String>> {
     let not_read = || refuse("import_database", "The file's database does not open.");
     let connection = open_existing(path).map_err(|_| not_read())?;
     let version = schema_version(&connection).map_err(|_| not_read())?;
