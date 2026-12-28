@@ -108,7 +108,7 @@ fn after_the_open_one_is_deleted_the_one_used_before_it_is_open() {
     profiles.profile_delete(&last).expect("deleted");
     // `used` is open now: deleting it opens `first`, and deleting that makes a new one.
     profiles.profile_delete(&used).expect("deleted");
-    assert_eq!(ids(&profiles), [first.clone()]);
+    assert_eq!(ids(&profiles), std::slice::from_ref(&first));
     profiles.profile_delete(&first).expect("deleted");
     assert_eq!(ids(&profiles).len(), 1);
     assert_eq!(folder.entries(), 1);
