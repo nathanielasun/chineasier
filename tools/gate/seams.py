@@ -43,7 +43,7 @@ The other three are of a unit that writes in `crates/` or `src-tauri/` (`CORE_FO
 are looked for in the files of those folders and in the bindings, of those that git tracks
 or would track. Each such file is read with its comments left out, so that a doc comment
 that names a command is not taken for it, and a function of Rust is looked for outside the
-string literals too, so that a message that names one is not taken for its definition.
+string literals too, so that a message that names one is not taken for the function.
 
 - **A command of the Rust core** (`CORE`): section 3 writes the name with brackets after
   it, as `pad_enter(rect, gestures)`, and the first such place gives the arguments. A
@@ -56,8 +56,10 @@ string literals too, so that a message that names one is not taken for its defin
   folders of `CORE_FOLDERS`: `crates/learner/src/store.rs` and
   `src-tauri/src/bin/bindings.rs` are read, and `src-tauri/build.rs`, a crate's
   `tests/` and the crates of other units are not. At least one function of the name is
-  defined there, free or a method, and every one takes the text's arguments: their names
-  stand among the names of its parameters, in the text's order. Other parameters may stand
+  written there, free or a method, as a definition or as a trait's declaration of it with
+  no body, and every one takes the text's arguments: their names stand among the names of
+  its parameters, in the text's order. A declaration with nothing behind it passes here,
+  and fails the unit's tests at once. Other parameters may stand
   before, between and after them, since the core hands a function what no caller writes,
   such as Tauri's state or window. A parameter's name is what stands before its first
   colon, read without `mut`, without the `r#` of a raw identifier, as Rust writes `r#loop`
@@ -559,9 +561,9 @@ def parameter_name(parameter: str) -> str | None:
 
 
 def definitions(name: str, code: str) -> list[tuple[int, list[str]]]:
-    """Each function of that name that the code defines, by its line, with the names of its
-    parameters in order: `fn` and the name, an optional list of generics in angle brackets,
-    and the parameters in brackets."""
+    """Each function of that name that the code writes, as a definition or as a trait's
+    declaration of it, by its line, with the names of its parameters in order: `fn` and the
+    name, an optional list of generics in angle brackets, and the parameters in brackets."""
     found: list[tuple[int, list[str]]] = []
     for match in re.finditer(rf"\bfn\s+{re.escape(name)}\b", code):
         place = beyond_space(code, match.end())
@@ -637,8 +639,9 @@ def wrong_core(seam: Seam, sources: Mapping[str, Rust]) -> str | None:
     ]
     if not found:
         return (
-            f"no file ending `.rs` in a folder `src` under {listing(core_folders(seam.folders))} defines a "
-            "function of that name, comments and string literals left out"
+            f"no file ending `.rs` in a folder `src` under {listing(core_folders(seam.folders))} writes a "
+            "function of that name, as a definition or as a trait's declaration of it, comments and string "
+            "literals left out"
         )
 
     def in_order(names: list[str]) -> bool:

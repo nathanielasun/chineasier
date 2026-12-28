@@ -4793,7 +4793,7 @@ CASES = [
         (
             "pipeline/src/pipeline/cli.py:0: seams: the parser of the command `pipeline` cannot be made, so no "
             "sub-command can be looked for: ImportError: a trial",
-            "`01.4` builds `node`, and no file ending `.rs` in a folder `src` under `src-tauri/` defines",
+            "`01.4` builds `node`, and no file ending `.rs` in a folder `src` under `src-tauri/` writes",
         ),
     ),
     Case(
@@ -4988,8 +4988,8 @@ CASES = [
         lambda: cored("02.1", {COMMANDS: "pub fn profile_lists() {}\nfn profile_list_all() {}\nfn other(profile_list: u8) {}\n"}),
         (
             "docs/orchestration/work-list.md:50: seams: `02.1` builds `profile_list`, and no file ending `.rs` in a "
-            "folder `src` under `crates/learner/`, `src-tauri/` defines a function of that name, comments and string "
-            "literals left out",
+            "folder `src` under `crates/learner/`, `src-tauri/` writes a function of that name, as a definition or as "
+            "a trait's declaration of it, comments and string literals left out",
         ),
     ),
     Case(
@@ -5115,9 +5115,9 @@ CASES = [
         lambda: seamed("01.3", "01.4", "06.4", sources={"crates/graph/src/lib.rs": "pub fn node(id: NodeId) -> Node {}\n"}),
         (
             "docs/orchestration/work-list.md:20: seams: `01.4` builds `node`, and no file ending `.rs` in a folder "
-            "`src` under `src-tauri/` defines",
+            "`src` under `src-tauri/` writes",
             "docs/orchestration/work-list.md:40: seams: `06.4` builds `judge`, and no file ending `.rs` in a folder "
-            "`src` under `src-tauri/` defines",
+            "`src` under `src-tauri/` writes",
         ),
     ),
     # The seams: the developer tools of the Rust core.
@@ -5265,7 +5265,7 @@ CASES = [
         ),
         (
             "requires `SOURCE` of `pipeline fetch`",
-            "`01.4` builds `node`, and no file ending `.rs` in a folder `src` under `src-tauri/` defines",
+            "`01.4` builds `node`, and no file ending `.rs` in a folder `src` under `src-tauri/` writes",
         ),
     ),
     Case(
