@@ -323,25 +323,15 @@ say, and no reader's opinion stands in for it.
   effort are those the table gives its role, and none of its tools starts an agent.
 
 The gate has a quick part and a slow part. The quick part runs in every phase of a unit,
-and where this outline says that the gate passes, it means that part. In a unit's phases
-before its join it is run with `--unit` and the unit's name, and its verdict is then of
-that one unit: of the acceptance tests it runs that unit's and those that wait for it, and
-the rest of what such a run does and says is in statements 53 to 55 of `00.a`. The use of
-the option is the owner's decision (P10), made because a unit's agents waited at each run
-for the tests of every joined unit. At a join the gate is run without the option, on the
-merged whole. So it is for the repair of a failure after the join (section 4): the unit is
-joined then, and the test that failed may be any unit's. The repair of a unit whose own
-join failed is gated both ways. The run of one unit leaves out the other units' acceptance
-tests that do not wait for it, one of which may be what failed, and the run without the
-option leaves out a test that waits for the unit, which is not joined then. The slow part
-holds what takes minutes or hours: the long replays and every long job, such as the proof
-of the speech scorer. The lead starts it outside any agent's turn: before a stage's pull
-request is opened, and earlier where a unit that waits needs its result. It writes its
-results to files, as a check by hand does, and until a result is there the quick part
-reports the check as owed. A result counts only for the tree it was made on, as
-`acceptance/README.md` has it under "Owed", so the lead commits the results after
-everything else of the stage. A run that fails for want of memory or time is the machine's
-failure, and is not counted as a round of repair.
+and where this outline says that the gate passes, it means that part. The slow part
+holds what takes minutes or hours: the long replays and every long job, such as the
+proof of the speech scorer. The lead starts it outside any agent's turn: before a
+stage's pull request is opened, and earlier where a unit that waits needs its result. It
+writes its results to files, as a check by hand does, and until a result is there the
+quick part reports the check as owed. A result counts only for the tree it was made on,
+as `acceptance/README.md` has it under "Owed", so the lead commits the results after
+everything else of the stage. A run that fails for want of memory or time is the
+machine's failure, and is not counted as a round of repair.
 
 The gate is begun before the first unit, with the checks of the documents, of the work
 list and of the role files. It gains each language's tools with the scaffold, and each
@@ -364,8 +354,7 @@ the architecture: it returns the question. The lead then does one of three thing
 
 1. The text answers the question in another place. The lead points the brief there.
 2. The text is at fault on a technical point. The lead corrects it in a commit of its own,
-   alongside the code, or notes a rare case as one row of "Settled during the build". This
-   is the rule that the README's status section gives for whatever a later read finds. The
+   alongside the code, or notes a rare case as one row of "Settled during the build". The
    correction goes on the stage's own branch, so that one pull request shows the code and
    the sentence it corrected. That is the owner's decision, and rule 2 of `AGENTS.md`
    allows it.
@@ -569,8 +558,8 @@ beyond, which is one more reason to ask a scout one small question at a time.
 
 ## 13. Order of work
 
-1. The owner merges the architecture into `main`, which is what accepts it (the README's
-   status section).
+1. The owner merges the architecture into `main`, which is what accepts it (`AGENTS.md`,
+   rule 1).
 2. The gate is begun, with the checks of the documents, of the work list and of the role
    files. The work list is cut. The role files are written (section 3). None of the three
    holds code of the program, and by the owner's decision they may be added before step 1
