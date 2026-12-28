@@ -385,6 +385,34 @@ mod tests {
     }
 
     #[test]
+    fn an_insert_after_the_transaction_has_ended_writes_nothing() {
+        let mut record = record();
+        let mut refused = false;
+        let written = write(&mut record.connection, &record.about, |lasting| {
+            // As SQLite does by itself after some errors, a full disk among them.
+            lasting
+                .connection()
+                .execute_batch("ROLLBACK")
+                .expect("the transaction ends");
+            refused = lasting
+                .insert(
+                    "event",
+                    &[("event_id", &"one"), ("at", &0), ("kind", &"looked")],
+                )
+                .is_err();
+            Ok(())
+        });
+        assert_eq!(
+            record.count("event"),
+            0,
+            "a row written outside the transaction"
+        );
+        assert_eq!(record.count("session"), 0);
+        assert!(refused, "the insert is refused");
+        assert_eq!(written.expect_err("the write").code, "record.database");
+    }
+
+    #[test]
     fn a_clock_gone_backwards_starts_no_session() {
         let mut record = record();
         let (_, first) = record.event(10 * SESSION_GAP_MS, "looked");
