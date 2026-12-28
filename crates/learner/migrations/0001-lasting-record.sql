@@ -1,15 +1,9 @@
 -- The lasting record of one profile's user.db (file 02 section 2.1, file 00 section 6,
 -- and file 06 section 2.2 for the calibration rows). The record is append-only, which the
 -- code that writes it holds to: nothing here updates or deletes a row. Every row of every
--- table takes the next number of the one counter `seq`. A column is nullable where the text
--- gives it a null. The derived tables (file 02 section 2.2) come with the units that fill
--- them.
-
--- The one counter `seq`: a single row that holds the last number given out.
-CREATE TABLE counter (
-    last_seq INTEGER NOT NULL
-);
-INSERT INTO counter (last_seq) VALUES (0);
+-- table takes the next number of the one counter `seq`, which is one more than the highest
+-- in the record. A column is nullable where the text gives it a null. The derived tables
+-- (file 02 section 2.2) come with the units that fill them.
 
 CREATE TABLE session (
     session_id      TEXT    NOT NULL PRIMARY KEY,
