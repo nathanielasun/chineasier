@@ -3,6 +3,8 @@
 //! defined once in Rust and generated for the interface (`docs/architecture/00-contracts.md`
 //! section 9), by the binary `bindings`.
 
+pub mod profile;
+
 use std::path::{Path, PathBuf};
 
 use contracts::{
