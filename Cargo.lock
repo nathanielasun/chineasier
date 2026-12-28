@@ -24,6 +24,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "acceptance-02-2"
+version = "0.1.0"
+dependencies = [
+ "contracts",
+ "learner",
+ "libc",
+ "rusqlite",
+ "rusqlite_migration",
+ "serde_json",
+ "uuid",
+]
+
+[[package]]
 name = "adler2"
 version = "2.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"

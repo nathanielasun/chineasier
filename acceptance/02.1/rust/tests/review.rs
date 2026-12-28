@@ -229,11 +229,12 @@ fn s010_a_leftover_that_cannot_be_removed_does_not_stop_the_start() {
     assert_eq!(listed(&profiles), list, "the leftover is in no list");
 }
 
-/// A list whose added step ends the migration's transaction by itself and removes the
-/// attempts, before a step that fails.
+/// A list whose added step ends the migration's transaction by itself and drops the table
+/// of the attempts, before a step that fails. A table is dropped, and no row removed, since
+/// no guard on the rows of the record refuses that.
 fn breaking_migrations() -> Vec<M<'static>> {
     let mut list = learner::migrations();
-    list.push(M::up("COMMIT; DELETE FROM attempt;"));
+    list.push(M::up("COMMIT; DROP TABLE attempt;"));
     list.push(M::up("this statement is no SQL"));
     list
 }
@@ -265,9 +266,13 @@ fn s011_a_failed_migration_that_changed_the_record_is_restored_from_the_backup()
         .to_latest(&mut unguarded)
         .expect_err("the last step fails");
     let left: i64 = unguarded
-        .query_row("SELECT COUNT(*) FROM attempt", [], |row| row.get(0))
-        .expect("the attempts are counted");
-    assert_eq!(left, 0, "the removal outlasts the failed migration");
+        .query_row(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'attempt'",
+            [],
+            |row| row.get(0),
+        )
+        .expect("the tables are counted");
+    assert_eq!(left, 0, "the drop outlasts the failed migration");
 
     refusal(learner::open_database(&folder, breaking_migrations()));
     assert_eq!(record(&folder), rows, "the record is as it was");
