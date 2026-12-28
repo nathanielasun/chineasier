@@ -37,6 +37,8 @@ pub struct Profile {
     #[specta(type = Option<u32>)]
     pub archived_at: Option<i64>,
     pub copied_from: Option<String>,
+    /// Whether the profile's `user.db` is missing or unreadable (file 02 section 3.1).
+    pub damaged: bool,
 }
 
 /// The file dialog, which the core opens itself (file 02 section 3.1), so that the web view

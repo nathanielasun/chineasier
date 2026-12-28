@@ -394,6 +394,7 @@ impl Profiles {
             created_at: now_ms(),
             archived_at: None,
             copied_from: None,
+            damaged: false,
         };
         self.make(&profile, |partial| {
             create_database(partial)?;
