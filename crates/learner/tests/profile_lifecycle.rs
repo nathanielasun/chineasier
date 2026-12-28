@@ -65,11 +65,17 @@ fn a_new_name_is_kept_in_nfc() {
 fn an_id_that_is_no_id_reaches_no_folder() {
     let folder = Folder::new();
     let mut profiles = folder.start();
+    let id = ids(&profiles).remove(0);
+    // A profile.json where `..` leads from `profiles/`, for a store that would follow it.
+    let identity = folder.0.join("profiles").join(id).join("profile.json");
+    let outside = folder.0.join("profile.json");
+    fs::copy(identity, &outside).expect("copied");
+    let before = fs::read(&outside).expect("read");
     for id in ["..", "../..", "", "no-such", &Uuid::now_v7().to_string()] {
-        let refusal = profiles.profile_delete(id).expect_err("refused");
+        let refusal = profiles.profile_rename(id, "Ada").expect_err("refused");
         assert_eq!(refusal.code, "profile.unknown", "{id}");
     }
-    assert_eq!(folder.entries(), 1);
+    assert_eq!(fs::read(&outside).expect("read"), before);
 }
 
 #[test]
@@ -84,7 +90,7 @@ fn an_archived_profile_is_hidden_and_kept() {
 }
 
 #[test]
-fn archiving_the_only_open_profile_makes_and_opens_a_new_one() {
+fn archiving_the_only_profile_while_it_is_open_makes_a_new_one() {
     let folder = Folder::new();
     let mut profiles = folder.start();
     let first = ids(&profiles).remove(0);
@@ -106,11 +112,19 @@ fn after_the_open_one_is_deleted_the_one_used_before_it_is_open() {
         profiles.profile_open(id).expect("opened");
     }
     profiles.profile_delete(&last).expect("deleted");
-    // `used` is open now: deleting it opens `first`, and deleting that makes a new one.
-    profiles.profile_delete(&used).expect("deleted");
-    assert_eq!(ids(&profiles), std::slice::from_ref(&first));
+
+    // `used` should be open now. Without its database it cannot be opened again, so were
+    // `first` the open one, deleting it would have to make a new profile.
+    let record = folder.0.join("profiles").join(&used).join("user.db");
+    fs::remove_file(record).expect("removed");
     profiles.profile_delete(&first).expect("deleted");
-    assert_eq!(ids(&profiles).len(), 1);
+    assert_eq!(ids(&profiles), std::slice::from_ref(&used), "none was made");
+
+    // And it was open, not merely left: deleting it makes a new one.
+    profiles.profile_delete(&used).expect("deleted");
+    let next = ids(&profiles);
+    assert_eq!(next.len(), 1);
+    assert_ne!(next[0], used);
     assert_eq!(folder.entries(), 1);
 }
 
