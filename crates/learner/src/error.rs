@@ -1,11 +1,12 @@
-//! The refusals of the profile store. Each is a `BoundaryError` whose code is `profile.`
-//! and a reason, one for each cause (file 00 section 9).
+//! The refusals of the profile store and of the lasting record. Each is a `BoundaryError`
+//! whose code is `profile.` or `record.` and a reason, one for each cause (file 00
+//! section 9).
 
 use std::io;
 
 use contracts::BoundaryError;
 
-/// What a function of the store returns.
+/// What a function of the crate returns.
 pub(crate) type Result<T> = std::result::Result<T, BoundaryError<()>>;
 
 /// A refusal with the code `profile.{reason}`.
@@ -30,5 +31,22 @@ pub(crate) fn database(error: &rusqlite::Error) -> BoundaryError<()> {
     refuse(
         "database",
         format!("The profile's database failed: {error}."),
+    )
+}
+
+/// A refusal with the code `record.{reason}`.
+pub(crate) fn refuse_record(reason: &str, message: impl Into<String>) -> BoundaryError<()> {
+    BoundaryError {
+        code: format!("record.{reason}"),
+        message: message.into(),
+        detail: (),
+    }
+}
+
+/// A failure to read or write the lasting record, as when the database cannot be written.
+pub(crate) fn record_database(error: &rusqlite::Error) -> BoundaryError<()> {
+    refuse_record(
+        "database",
+        format!("The record could not be written: {error}."),
     )
 }

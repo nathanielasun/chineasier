@@ -3,8 +3,9 @@
 //!
 //! So far it holds the profile store (step 1 of section 8): the profiles under one data
 //! folder ([`Profiles`]), a profile's `user.db` with its migrations ([`open_database`]), and
-//! the count of the captures that no attempt names ([`count_captures`]). Of the lasting
-//! record (step 2) it holds the signatures alone ([`Learner`]).
+//! the count of the captures that no attempt names ([`count_captures`]); and the lasting
+//! record (step 2), which an open profile's [`Learner`] writes and which the database holds
+//! against change.
 
 use std::path::PathBuf;
 
@@ -15,7 +16,9 @@ mod archive;
 mod database;
 mod error;
 mod files;
+mod lasting;
 mod record;
+mod settings;
 mod store;
 
 pub use database::{migrations, open_database};

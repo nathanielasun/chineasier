@@ -2,12 +2,16 @@
 //! `learner_record_attempt` takes and what it returns. The attempt record is file 00
 //! section 6's, less what the method stamps.
 
-use std::path::Path;
+use std::fs;
+use std::path::{Path, PathBuf};
 
-use contracts::{BoundaryError, CaptureKind, Context, PartSignals, Signals, Skill};
+use contracts::{CaptureKind, Context, PartSignals, Signals, Skill};
+use rusqlite::{Connection, params};
 use serde::{Deserialize, Serialize};
 
-use crate::error::Result;
+use crate::error::{Result, record_database, refuse_record};
+use crate::files::capture_file;
+use crate::{lasting, migrations, open_database};
 
 /// What the record cannot know by itself.
 pub struct About {
@@ -75,7 +79,11 @@ pub struct Recorded {
 }
 
 /// One profile's record, open.
-pub struct Learner {}
+pub struct Learner {
+    folder: PathBuf,
+    connection: Connection,
+    about: About,
+}
 
 impl Learner {
     /// Opens the `user.db` of one profile's folder, after migration.
@@ -84,27 +92,165 @@ impl Learner {
     ///
     /// As [`crate::open_database`].
     pub fn open(profile_folder: &Path, about: About) -> Result<Self> {
-        let _ = (profile_folder, about);
-        Ok(Self {})
+        Ok(Self {
+            folder: profile_folder.to_path_buf(),
+            connection: open_database(profile_folder, migrations())?,
+            about,
+        })
     }
 
     /// Stores an attempt and its parts, in one transaction, and says how the skill stood.
+    /// No attempt is interpreted yet, so it says nothing: `before`, `after` and
+    /// `follow_up` are null and `proved` is false.
     ///
     /// # Errors
     ///
     /// `record.duplicate` where the attempt is in the record already,
-    /// `record.capture_missing` where its capture is not a file under the profile's
-    /// `captures/`, and `record.database` where the database cannot be written.
+    /// `record.capture_path` where its `capture_path` is not a plain path from `captures/`,
+    /// `record.capture_missing` where no file is there, and `record.database` where the
+    /// database cannot be written. Nothing is written where it is refused, and a capture
+    /// that is on disk is left where it is.
     pub fn learner_record_attempt(
         &mut self,
         attempt: Attempt,
         parts: Vec<AttemptPart>,
     ) -> Result<Recorded> {
-        let _ = (attempt, parts);
-        Err(BoundaryError {
-            code: "record.unbuilt".to_owned(),
-            message: "The record is not built yet.".to_owned(),
-            detail: (),
+        lasting::write(&mut self.connection, &self.about, true, |lasting| {
+            if is_recorded(lasting.connection, &attempt.attempt_id)
+                .map_err(|error| record_database(&error))?
+            {
+                return Err(refuse_record(
+                    "duplicate",
+                    "This answer is in the record already.",
+                ));
+            }
+            if let Some(path) = &attempt.capture_path {
+                hold_capture(&self.folder, path)?;
+            }
+            insert_attempt(lasting, &attempt, &self.about.content_version)
+                .and_then(|()| insert_parts(lasting, &attempt.attempt_id, &parts))
+                .map_err(|error| record_database(&error))
+        })?;
+        Ok(Recorded {
+            before: None,
+            after: None,
+            proved: false,
+            follow_up: None,
         })
     }
+}
+
+/// Holds that the capture which an attempt names is a file under the profile's `captures/`
+/// (file 02 section 4.17, "Captures come first"). The path is written with `/` between
+/// names, none of them empty, `.` or `..`, so it is neither absolute nor climbs out, and it
+/// is spelled as the list of a profile's captures spells it.
+fn hold_capture(profile_folder: &Path, path: &str) -> Result<()> {
+    if path.split('/').any(|name| matches!(name, "" | "." | "..")) {
+        return Err(refuse_record(
+            "capture_path",
+            "The capture of this answer is not named by a path from the captures folder.",
+        ));
+    }
+    if !fs::symlink_metadata(capture_file(profile_folder, path)).is_ok_and(|found| found.is_file())
+    {
+        return Err(refuse_record(
+            "capture_missing",
+            "The capture of this answer is not on disk, so nothing was recorded.",
+        ));
+    }
+    Ok(())
+}
+
+fn is_recorded(connection: &Connection, attempt_id: &str) -> rusqlite::Result<bool> {
+    connection.query_row(
+        "SELECT EXISTS (SELECT 1 FROM attempt WHERE attempt_id = ?1)",
+        [attempt_id],
+        |row| row.get(0),
+    )
+}
+
+/// The text that a column of JSON holds.
+fn json(value: &impl Serialize) -> rusqlite::Result<String> {
+    serde_json::to_string(value)
+        .map_err(|error| rusqlite::Error::ToSqlConversionFailure(Box::new(error)))
+}
+
+/// The text of a JSON column that may be absent, which is SQL's null and not JSON's.
+fn optional_json(value: Option<&impl Serialize>) -> rusqlite::Result<Option<String>> {
+    value.map(json).transpose()
+}
+
+fn insert_attempt(
+    lasting: &mut lasting::Lasting<'_>,
+    attempt: &Attempt,
+    content_version: &str,
+) -> rusqlite::Result<()> {
+    let seq = lasting.seq();
+    lasting.connection.execute(
+        "INSERT INTO attempt (
+             attempt_id, question_id, \"try\", session_id, loop_id, context, started_at,
+             answered_at, node_id, skill, exercise, guess_chance, prompt, response,
+             capture_kind, capture_path, signals, score, correct, scorer, scorer_version,
+             detail, content_version, calibration_id, seq
+         ) VALUES (
+             ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17,
+             ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25
+         )",
+        params![
+            attempt.attempt_id,
+            attempt.question_id,
+            attempt.r#try,
+            lasting.session_id,
+            attempt.loop_id,
+            attempt.context.as_str(),
+            attempt.started_at,
+            attempt.answered_at,
+            attempt.node_id,
+            attempt.skill.as_str(),
+            attempt.exercise,
+            attempt.guess_chance,
+            json(&attempt.prompt)?,
+            optional_json(attempt.response.as_ref())?,
+            attempt.capture_kind.map(CaptureKind::as_str),
+            attempt.capture_path,
+            json(&attempt.signals)?,
+            attempt.score,
+            attempt.correct,
+            attempt.scorer,
+            attempt.scorer_version,
+            optional_json(attempt.detail.as_ref())?,
+            content_version,
+            attempt.calibration_id,
+            seq,
+        ],
+    )?;
+    Ok(())
+}
+
+/// Writes the parts of an attempt, each with its place in the list as its `ord`.
+fn insert_parts(
+    lasting: &mut lasting::Lasting<'_>,
+    attempt_id: &str,
+    parts: &[AttemptPart],
+) -> rusqlite::Result<()> {
+    for (ord, part) in (0_i64..).zip(parts) {
+        let seq = lasting.seq();
+        lasting.connection.execute(
+            "INSERT INTO attempt_part (
+                 attempt_id, ord, node_id, skill, score, correct, whole, signals, seq
+             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+            params![
+                attempt_id,
+                ord,
+                part.node_id,
+                part.skill.as_str(),
+                part.score,
+                part.correct,
+                part.whole,
+                optional_json(part.signals.as_ref())?,
+                seq,
+            ],
+        )?;
+    }
+    Ok(())
 }
