@@ -125,10 +125,13 @@ impl Profiles {
     ///
     /// # Errors
     ///
-    /// `profile.unknown` where there is no such profile, and the refusals of
-    /// [`open_database`].
+    /// `profile.unknown` where there is no such profile, `profile.archived` where it is
+    /// hidden, and the refusals of [`open_database`].
     pub fn profile_open(&mut self, id: &str) -> Result<Profile> {
         let profile = self.find(id)?;
+        if profile.archived_at.is_some() {
+            return Err(refuse("archived", "This profile is archived."));
+        }
         let previous = self.open.take().map(|open| open.id);
         match open_database(&self.folder(id), migrations()) {
             Ok(connection) => {
