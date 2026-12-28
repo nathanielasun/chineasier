@@ -96,3 +96,49 @@
    - test
 48. **A test that skips itself for a file under `data/` fails, unless the gate is told with `--no-data` that nothing was fetched and the file is not there: then it is owed.**
    - test
+49. **Nothing that git is told to ignore is tracked.** A file that a rule of one of the
+    repository's `.gitignore` files names, the one at the top or one in a folder, and that
+    git tracks all the same, as one added with `git add --force` would be, fails the check
+    `kept out`, wherever it lies. A rule kept outside those files, in the clone's
+    `.git/info/exclude` or in an ignore file that the user's git configuration names
+    (`core.excludesFile`, by default `~/.config/git/ignore`), does not count: it is no rule
+    of the repository, and the gate's verdict is the same on every machine and in every
+    clone. Nor does the case of the letters a to z count: a name that differs from a rule
+    only in the case of those letters is named by it, whatever the clone's `core.ignorecase`
+    says.
+    `kept_out.check(root)` gives one failure to each such file: its path is the file's, from
+    the top of the tree, its line is 0, and its message says that git is told to ignore the
+    file. A file under `data/` keeps the one line that the check of `data/` gives it, and
+    gets no second one.
+    A session with a harness writes its log, and the trace of a hand in it, under `data/`.
+    So that neither is tracked beside a harness either, `harness/.gitignore` tells git to
+    ignore, anywhere under `harness/`, the files whose names end in `.log`, `.jsonl` or
+    `.ndjson`, and one that git tracks all the same fails like any other. The rules reach no
+    other folder, and name neither a harness's result (`sNNN.json`), nor its list of
+    statements, nor its code.
+   - test
+50. **What a failing test printed is kept.** When a unit's tests fail in a runner, all that
+    the runner printed, on standard output and on standard error, is written to
+    `target/gate/<unit>-<runner>.log`, as `target/gate/00.b-rust.log`, in place of what an
+    earlier run left there. Each failure that this run of the folder gives names the file
+    in its message, by that path: the line of a failing test, the line of a folder that
+    could not be run, and the line of a slow test that failed in this run. The file holds
+    the message of each failing test as well, also where the runner as it is called today
+    does not print it, as under `tool/` and under `web/`. What the gate writes under
+    `target/gate/` is no change in git's eyes, also in a tree whose `.gitignore` does not
+    name `target/`.
+   - test
+51. **The gate says how long each part took.** A run that gives a verdict, status 0 or 1,
+    writes `target/gate/times.json`, in place of an earlier one: an object with
+    `"self-test"`, the seconds of the gate's own trials; `"checks"`, the seconds of each
+    check that ran, by its name, as `documents` or `licences`, and as `rust`, `web`,
+    `pipeline` and `speech`, the four languages each for its own commands, though they are
+    run at once; and `"tests"`, for each unit that had a folder
+    of tests run, an object with the seconds of each runner that ran, as
+    `{"00.b": {"rust": 41.2}}`. Seconds are numbers. With the flag `--times` the same is
+    printed on standard error, at a terminal or not, one line to each:
+    `gate: time: <name>: <seconds>`, where the name is `self-test`, a check's, or a unit
+    and a runner with a space between, as `00.b rust`, and the seconds have a decimal
+    point. Standard output is the same with the flag and without it, and without the flag
+    nothing more is said on standard error. Here too git sees no change.
+   - test
