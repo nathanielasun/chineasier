@@ -1,5 +1,9 @@
 # `F.6` The map at full size
 
+The tests of these statements were taken out of the tree when the test was finished (the
+outline, `docs/orchestration/README.md`, section 4). They stand at commit `53c0ef2`
+under `acceptance/F.6/tool/`.
+
 1. **The 60,000 plates of the largest sheet are drawn at a steady 60 frames a second, far out and through a pinch to the nearest view.** Reworded. Its rule takes round 5a's legs `far-60k`, `pinch-60k` and `owner-far` with the answer `stutter_far`, and round 5b's legs `events-60k` and `pad-far` with the answer `stutter_pad_far`: each of the five legs meets the frame rule; every frame of `far-60k`, and every frame of `pinch-60k` and of `events-60k` further out than the lower end of `read_px`, of which each leg has at least one, draws all 60,000 plates; and both answers are no. A session by hand off mains power, or with Low Power Mode on, gives no result.
    - by hand: the owner has to slide and pinch the sheet with two fingers, once with the pointer free
      and once with the pad held, on mains power with Low Power Mode off, and say each time whether it
