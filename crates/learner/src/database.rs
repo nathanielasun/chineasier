@@ -22,7 +22,10 @@ const BACKUP: &str = "user.db.backup";
 /// The program's own migrations of `user.db`, in order.
 #[must_use]
 pub fn migrations() -> Vec<M<'static>> {
-    vec![M::up(include_str!("../migrations/0001-lasting-record.sql"))]
+    vec![
+        M::up(include_str!("../migrations/0001-lasting-record.sql")),
+        M::up(include_str!("../migrations/0002-rows-never-change.sql")),
+    ]
 }
 
 /// Opens the `user.db` of one profile's folder, after bringing it forward by `migrations`.
