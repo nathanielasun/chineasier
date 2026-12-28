@@ -74,8 +74,8 @@ impl Lasting<'_> {
     /// transaction has ended, and no caller names a `seq` or a `session_id` of its own.
     pub(crate) fn insert(
         &mut self,
-        table: &str,
-        columns: &[(&str, &dyn ToSql)],
+        table: &'static str,
+        columns: &[(&'static str, &dyn ToSql)],
     ) -> rusqlite::Result<()> {
         self.still_inside()?;
         // SQLite takes the first of two columns of one name, whatever its case, and says
@@ -121,8 +121,8 @@ impl Lasting<'_> {
     /// not a learner's row.
     fn learner_rows(
         &self,
-        table: &str,
-        columns: &[(&str, &dyn ToSql)],
+        table: &'static str,
+        columns: &[(&'static str, &dyn ToSql)],
     ) -> rusqlite::Result<Option<&'static LearnerRows>> {
         let Some(learners) = LEARNER_ROWS.iter().find(|rows| rows.table == table) else {
             return Ok(None);
@@ -175,8 +175,8 @@ pub(crate) fn write<T>(
 
 fn insert_row(
     connection: &Connection,
-    table: &str,
-    columns: &[(&str, &dyn ToSql)],
+    table: &'static str,
+    columns: &[(&'static str, &dyn ToSql)],
 ) -> rusqlite::Result<()> {
     let names: Vec<String> = columns
         .iter()
