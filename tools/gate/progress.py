@@ -91,13 +91,15 @@ class Times:
     """The seconds of each part of one run of the gate, to a thousandth.
 
     `take` runs a part and keeps its seconds by its name: `SELF_TEST`, or that of a check.
-    `tests` holds, for each unit that had a folder of tests run, the seconds of each runner.
+    `tests` holds, for each unit that had a folder of tests run, the seconds of each runner,
+    and `unit` the unit that a run of one unit was of (`--unit`).
     """
 
     def __init__(self, clock: Callable[[], float] = time.monotonic) -> None:
         self.clock = clock
         self.parts: dict[str, float] = {}
         self.tests: dict[str, dict[str, float]] = {}
+        self.unit: str | None = None
 
     def take(self, name: str, run: Callable[..., Returned], *arguments: object) -> Returned:
         """Runs `run` with `arguments`, keeps the seconds it took by `name`, and returns what
@@ -108,9 +110,11 @@ class Times:
         return returned
 
     def as_json(self) -> dict[str, object]:
-        """What `times.json` holds: `self-test`, `checks` by their names, and `tests`."""
+        """What `times.json` holds: `unit` in a run of one unit, `self-test`, `checks` by their
+        names, and `tests`."""
         checks = {name: seconds for name, seconds in self.parts.items() if name != SELF_TEST}
-        return {SELF_TEST: self.parts.get(SELF_TEST, 0.0), "checks": checks, "tests": self.tests}
+        unit = {} if self.unit is None else {"unit": self.unit}
+        return {**unit, SELF_TEST: self.parts.get(SELF_TEST, 0.0), "checks": checks, "tests": self.tests}
 
     def lines(self) -> list[str]:
         """A line for each time, as `--times` prints it: the self-test, each check, then each
