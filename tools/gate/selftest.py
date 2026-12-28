@@ -1317,7 +1317,8 @@ SEAMS_06 = (
 )
 # Files of the Rust core. File 02 writes `learner_record_attempt` with no brackets before the
 # place that gives its arguments, and a developer tool across two lines; file 03 writes
-# `pad_enter` with fewer arguments after the place that gives them; file 07 has an event.
+# `pad_enter` with fewer arguments after the place that gives them; file 07 has an event,
+# and the name of another only inside a longer span of code.
 SEAMS_02 = (
     "# Learner\n\n## 3. Interfaces\n\n### 3.1 Profile commands (UI)\n\n"
     "| Command | Successful result |\n|---|---|\n"
@@ -1325,7 +1326,8 @@ SEAMS_02 = (
     "### 3.2 Learner commands\n\n`learner_record_attempt` is never opened to the web view.\n\n"
     "| Command | Returns |\n|---|---|\n"
     "| `learner_record_attempt(attempt, parts)` | Stores the attempt. |\n"
-    "| `learner_calibration(id?)` | The calibration of that ID, or the one in force. |\n\n"
+    "| `learner_calibration(id?)` | The calibration of that ID, or the one in force. |\n"
+    "| `learner_loop(loop)` | The loop as planned. |\n\n"
     "### 3.4 Developer tools\n\n`learner replay` (rebuilds the state) and `learner\ncaptures` (counts the captures).\n\n"
     "## 4. Design\n"
 )
@@ -1338,7 +1340,8 @@ SEAMS_03 = (
 )
 SEAMS_07 = (
     "# Lessons\n\n## 3. Interfaces\n\n### 3.1 Lesson commands (UI to Rust)\n\n"
-    "Events: `lesson:step`, when the step in hand changes.\n\n## 4. Design\n"
+    "Events: `lesson:step`, when the step in hand changes. A step that waits sends `lesson:busy { step, why }`.\n\n"
+    "## 4. Design\n"
 )
 # The units of the trials of the seams. `01.1` builds each form of a sub-command, and each
 # unit from `02.1` on one command of the core, a tool, an event or a kind not taught. The
@@ -1366,6 +1369,8 @@ SEAMS_LIST = "## Stage 1\n\n" + "\n".join(
         ("07.1", "`lesson:step`", "`crates/lesson/`, `src-tauri/`, `app/`"),
         ("06.14", "`speech install`", "`speech/`, `src-tauri/`"),
         ("01.5", "`layout hook`", "`pipeline/`, `crates/graph/`"),
+        ("02.12", "`learner_loop`", "`crates/learner/`, `src-tauri/`"),
+        ("07.12", "`lesson:busy`", "`crates/lesson/`, `src-tauri/`, `app/`"),
     )
 )
 HELP = seams.Argument("HELP", ("-h", "--help"), False)
@@ -4791,7 +4796,7 @@ CASES = [
         (
             "pipeline/src/pipeline/cli.py:0: seams: the parser of the command `pipeline` cannot be made, so no "
             "sub-command can be looked for: ImportError: a trial",
-            "`01.4` builds `node`, and no file ending `.rs` in a folder `src` under `src-tauri/` defines",
+            "`01.4` builds `node`, and no file ending `.rs` in a folder `src` under `src-tauri/` writes",
         ),
     ),
     Case(
@@ -4974,6 +4979,14 @@ CASES = [
         lambda: cored("02.5", {STORE: "impl Profiles {\n    fn profile_open(&self, _id: &str) {}\n}\n"}),
     ),
     Case(
+        "seams: a command of the core whose parameter has an attribute before it",
+        lambda: cored("02.5", {COMMANDS: "pub fn profile_open(#[allow(unused)] id: Id) {}\n"}),
+    ),
+    Case(
+        "seams: a command of the core whose parameter is a keyword of Rust, written as a raw identifier",
+        lambda: cored("02.12", {COMMANDS: "pub fn learner_loop(r#loop: LoopId) {}\n"}),
+    ),
+    Case(
         "seams: a command of the core whose argument the text marks as one that a call may leave out",
         lambda: cored("02.4", {COMMANDS: "pub fn learner_calibration(id: Option<String>) -> Option<Row> {\n    None\n}\n"}),
     ),
@@ -4982,8 +4995,8 @@ CASES = [
         lambda: cored("02.1", {COMMANDS: "pub fn profile_lists() {}\nfn profile_list_all() {}\nfn other(profile_list: u8) {}\n"}),
         (
             "docs/orchestration/work-list.md:50: seams: `02.1` builds `profile_list`, and no file ending `.rs` in a "
-            "folder `src` under `crates/learner/`, `src-tauri/` defines a function of that name, comments and string "
-            "literals left out",
+            "folder `src` under `crates/learner/`, `src-tauri/` writes a function of that name, as a definition or as "
+            "a trait's declaration of it, comments and string literals left out",
         ),
     ),
     Case(
@@ -5109,9 +5122,9 @@ CASES = [
         lambda: seamed("01.3", "01.4", "06.4", sources={"crates/graph/src/lib.rs": "pub fn node(id: NodeId) -> Node {}\n"}),
         (
             "docs/orchestration/work-list.md:20: seams: `01.4` builds `node`, and no file ending `.rs` in a folder "
-            "`src` under `src-tauri/` defines",
+            "`src` under `src-tauri/` writes",
             "docs/orchestration/work-list.md:40: seams: `06.4` builds `judge`, and no file ending `.rs` in a folder "
-            "`src` under `src-tauri/` defines",
+            "`src` under `src-tauri/` writes",
         ),
     ),
     # The seams: the developer tools of the Rust core.
@@ -5219,6 +5232,14 @@ CASES = [
             "the event: of an event's form it holds `lesson:steps`",
         ),
     ),
+    Case(
+        "seams: an event's name that section 3 writes only inside a longer span of code, which is no event",
+        lambda: seamed("07.12"),
+        (
+            "docs/orchestration/work-list.md:105: seams: `07.12` builds `lesson:busy`, and the check has not been "
+            "taught where to find a command of this kind, of a unit that writes in `crates/lesson/`, `src-tauri/`, `app/`",
+        ),
+    ),
     # The seams: the kinds that are not taught, and the whole check.
     Case(
         "seams: kinds of command that the check has not been taught",
@@ -5259,7 +5280,7 @@ CASES = [
         ),
         (
             "requires `SOURCE` of `pipeline fetch`",
-            "`01.4` builds `node`, and no file ending `.rs` in a folder `src` under `src-tauri/` defines",
+            "`01.4` builds `node`, and no file ending `.rs` in a folder `src` under `src-tauri/` writes",
         ),
     ),
     Case(
@@ -5287,6 +5308,39 @@ CASES = [
             "`src-tauri/src/commands.rs` line 2: `rect`",
             "docs/orchestration/work-list.md:80: seams: `02.3` builds `learner captures`, and "
             "`crates/learner/src/bin/learner.rs`, the root file of the program `learner`, holds no plain string literal",
+        ),
+    ),
+    Case(
+        "seams: a unit in flight that builds a developer tool and no command of the core, read from a repository",
+        lambda: sources_holding(
+            {
+                "docs/orchestration/work-list.md": SEAMS_LIST,
+                "docs/architecture/02-learner.md": SEAMS_02,
+                PROGRAM: 'fn main() {\n    let _ = "replay";\n}\n',
+            },
+            lambda root: seams.check(root, {"02.3"}),
+        ),
+        (
+            "docs/orchestration/work-list.md:80: seams: `02.3` builds `learner captures`, and "
+            "`crates/learner/src/bin/learner.rs`, the root file of the program `learner`, holds no plain string literal "
+            "`\"captures\"` outside its comments, which is how the program writes out the word of each of its "
+            "sub-commands for this check: of one word in small letters it holds `replay`",
+        ),
+    ),
+    Case(
+        "seams: a unit in flight that builds only an event, read from a repository",
+        lambda: sources_holding(
+            {
+                "docs/orchestration/work-list.md": SEAMS_LIST,
+                "docs/architecture/07-lessons.md": SEAMS_07,
+                seams.BINDINGS: GENERATED.replace("lesson:step", "lesson:busy"),
+            },
+            lambda root: seams.check(root, {"07.1"}),
+        ),
+        (
+            "docs/orchestration/work-list.md:85: seams: `07.1` builds `lesson:step`, and `app/src/lib/bindings.ts`, the "
+            "types generated from the Rust code, holds no string literal `\"lesson:step\"` outside its comments, as it "
+            "would where the interface collects the event: of an event's form it holds `lesson:busy`",
         ),
     ),
     Case("seams: nothing to read", lambda: with_nothing(seams.check)),

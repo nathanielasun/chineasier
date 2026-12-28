@@ -153,7 +153,9 @@ A **scope** is a tier (`tier:1`) or a domain.
 
 ### 3.1 Profile commands (UI)
 
-The profile returned here has the fields of `profile.json` in file 00 section 8. `id`
+The profile returned here has the fields of `profile.json` in file 00 section 8, and one
+that the file does not hold: `damaged`, which is true where the profile's `user.db` is
+missing or unreadable (section 6). That is how a list of profiles says so. `id`
 means its `profile_id`, and `name` is its display name as text. Section 4.17 defines
 when a profile becomes visible and how confirmation, copying and recovery work.
 
