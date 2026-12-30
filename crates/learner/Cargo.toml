@@ -10,6 +10,11 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+contracts = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+icu_normalizer = { workspace = true }
+specta = { workspace = true }
 rusqlite = { workspace = true }
 rusqlite_migration = { workspace = true }
 uuid = { workspace = true }

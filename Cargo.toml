@@ -13,6 +13,8 @@ members = [
     "crates/ink",
     "crates/trackpad",
     "acceptance/00.b/rust",
+    "acceptance/02.1/rust",
+    "acceptance/02.2/rust",
 ]
 
 [workspace.package]
@@ -29,7 +31,7 @@ publish = false
 tauri = "=2.13.0"
 tauri-build = "=2.8.0"
 tauri-specta = { version = "=2.0.0-rc.30", features = ["typescript"] }
-specta = "=2.0.0-rc.29"
+specta = { version = "=2.0.0-rc.29", features = ["derive"] }
 specta-typescript = "=0.0.16"
 # The learner model (file 02 section 5). `rusqlite` and `rusqlite_migration` are pinned
 # together: each release of the second is built for one release of the first.
@@ -45,6 +47,71 @@ contracts = { path = "crates/contracts" }
 serde = { version = "=1.0.230", features = ["derive"] }
 serde_json = "=1.0.157"
 icu_normalizer = { version = "=2.4.0", default-features = false, features = ["compiled_data"] }
+# The system's own frameworks, for the trackpad's capture layer (file 03 section 4.1) and
+# for the file dialog that the core opens for a profile's export and import (file 02
+# section 3.1). Tauri already brings each of these crates, at these releases, so the lock
+# file gains no package by them. The features are those that the harnesses of feasibility
+# tests 1 and 6 used for the pad, and the panels of the dialog. A feature that a unit needs
+# beyond them is added here by that unit, in a commit of its own.
+libc = "=0.2.191"
+block2 = "=0.6.2"
+objc2 = "=0.6.5"
+objc2-core-foundation = { version = "=0.3.2", default-features = false, features = [
+    "std",
+    "CFArray",
+    "CFBase",
+    "CFCGTypes",
+] }
+objc2-foundation = { version = "=0.3.2", default-features = false, features = [
+    "std",
+    "block2",
+    "NSArray",
+    "NSDate",
+    "NSEnumerator",
+    "NSError",
+    "NSGeometry",
+    "NSNotification",
+    "NSObject",
+    "NSOperation",
+    "NSProcessInfo",
+    "NSSet",
+    "NSString",
+    "NSThread",
+    "NSURL",
+] }
+objc2-app-kit = { version = "=0.3.2", default-features = false, features = [
+    "std",
+    "bitflags",
+    "block2",
+    "objc2-core-foundation",
+    "NSApplication",
+    "NSEvent",
+    "NSGraphics",
+    "NSGraphicsContext",
+    "NSHapticFeedback",
+    "NSOpenPanel",
+    "NSPanel",
+    "NSPressureConfiguration",
+    "NSResponder",
+    "NSRunningApplication",
+    "NSSavePanel",
+    "NSScreen",
+    "NSTouch",
+    "NSView",
+    "NSWindow",
+    "NSWorkspace",
+] }
+objc2-core-graphics = { version = "=0.3.2", default-features = false, features = [
+    "std",
+    "libc",
+    "CGDirectDisplay",
+    "CGError",
+    "CGEvent",
+    "CGEventSource",
+    "CGEventTypes",
+    "CGGeometry",
+    "CGRemoteOperation",
+] }
 
 [workspace.lints.rust]
 rust_2018_idioms = { level = "warn", priority = -1 }

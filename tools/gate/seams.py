@@ -10,8 +10,9 @@ missing or misnamed, and the join is not the first to find it. The signatures ar
 before the unit's first test is written, so the check holds of empty bodies too. A unit
 that is neither joined nor in flight is not looked at.
 
-Where a command is looked for depends on the folder that the unit writes in, and on how
-section 3 of its file writes the command. Three kinds are taught.
+Where a command is looked for depends on the folders that the unit writes in, its harness
+left out, and on how section 3 of its file writes the command. Six kinds are taught, and
+`kind_of` asks them in the order they are given here: the first that fits is the kind.
 
 - **A sub-command of the pipeline** (`PIPELINE`): the unit writes in `pipeline/`, alone or
   among other folders, and the tables of section 3.1 of its file, which is headed
@@ -38,11 +39,59 @@ section 3 of its file writes the command. Three kinds are taught.
   service has. The fields of a request are given in prose, and are not held: the unit's
   tests try them.
 
-Every other kind (`UNTAUGHT`) fails, so that no command passes unseen because the gate did
-not know its kind: a hook of the pipeline's `build`, and whatever a unit that writes in
-`crates/`, `src-tauri/` or `app/` builds, but for the sub-commands of the pipeline above.
-That holds of a unit that writes in `speech/` too, since a name with brackets may then be a
-command of the Rust core. The check is taught the kind before the unit is joined.
+The other three are of a unit that writes in `crates/` or `src-tauri/` (`CORE_FOLDERS`), and
+are looked for in the files of those folders and in the bindings, of those that git tracks
+or would track. Each such file is read with its comments left out, so that a doc comment
+that names a command is not taken for it, and a function of Rust is looked for outside the
+string literals too, so that a message that names one is not taken for the function.
+
+- **A command of the Rust core** (`CORE`): section 3 writes the name with brackets after
+  it, as `pad_enter(rect, gestures)`, and the first such place gives the arguments. A
+  question mark after an argument, as in `learner_calibration(id?)`, says that a call may
+  leave it out, and is no part of its name. File 00 section 9 names the commands that the
+  web view calls, and file 02 section 3.2 some that the core alone calls. Both are Rust
+  functions of the command's name, and a script cannot read from the text which are opened
+  to the web view, so one kind holds both: what crosses is tried by each unit's tests. The
+  code is every file ending `.rs` that has a folder `src` on its path, under the unit's own
+  folders of `CORE_FOLDERS`: `crates/learner/src/store.rs` and
+  `src-tauri/src/bin/bindings.rs` are read, and `src-tauri/build.rs`, a crate's
+  `tests/` and the crates of other units are not. At least one function of the name is
+  written there, free or a method, as a definition or as a trait's declaration of it with
+  no body, and every one takes the text's arguments: their names stand among the names of
+  its parameters, in the text's order. A declaration with nothing behind it passes here,
+  and fails the unit's tests at once. Other parameters may stand
+  before, between and after them, since the core hands a function what no caller writes,
+  such as Tauri's state or window. A parameter's name is what stands before its first
+  colon, read without `mut`, without the `r#` of a raw identifier, as Rust writes `r#loop`
+  for a name that is one of its keywords, and without leading underscores, as Rust writes
+  `_id` for a name not used yet. A receiver, `self` in any of its forms, is no parameter
+  here, and a pattern, as `State(core): State<'_, Core>`, has no name and is passed over.
+- **A developer tool** (`TOOL`): the name is two words in small letters, a program and its
+  sub-command, as `learner captures`, and section 3 writes the two words as one span of
+  code. A hook of the pipeline, which the text writes as "the `layout` hook", is therefore
+  no tool. The unit writes in no folder under `speech/`, since the speech package's own
+  program has sub-commands of two words, as `speech install`. A program of the Rust core is
+  a binary that Cargo finds by itself, whose root file is `src/bin/<program>.rs` or
+  `src/bin/<program>/main.rs` in one of the unit's folders of `CORE_FOLDERS`. One such file
+  is there, and it writes the sub-command's word out as a whole plain string literal, as
+  `"captures"`. That is a convention of this check, as `OPERATIONS` is, so that a script
+  can read which sub-commands a program has.
+- **An event** (`EVENT`): the name is one word, a colon and one word, as `lesson:step`,
+  and section 3 writes it whole as code. File 00 section 9 has the types that cross to the
+  web view defined in Rust and generated for it, into `BINDINGS`, and the crate that
+  generates them writes each event that the interface collects into the constant `events`
+  of that file, under its name as a string literal. The file is there and holds the name as
+  a whole string literal. Where in the file it stands is not held, since the form of the
+  file is the generating crate's; a test of `00.b` holds that the file is what the Rust
+  code generates.
+
+Whatever fits none of these (`UNTAUGHT`) fails, so that no command passes unseen because
+the gate did not know its kind. Among them are a hook of the pipeline's `build`; a name of
+two words of a unit that writes in `speech/`, alone or among other folders; a name of a
+unit that writes in `crates/` or `src-tauri/` that section 3 writes in none of the three
+forms above, as one word with no brackets; and whatever a unit builds that writes in none
+of `pipeline/`, `speech/`, `crates/` and `src-tauri/`. The check is taught the kind before
+the unit is joined.
 """
 
 from __future__ import annotations
@@ -65,12 +114,26 @@ CHECK = "seams"
 CLI = "pipeline/src/pipeline/cli.py"
 MODULES = "speech/src/speech"
 SERVICE = f"{MODULES}/service.py"
+# The folders of the Rust core, of which a unit of the last three kinds writes in one.
+CORE_FOLDERS = ("crates/", "src-tauri/")
+# The types that are generated from the Rust code for the web view.
+BINDINGS = "app/src/lib/bindings.ts"
 
-# The kinds of command, as the docstring has them.
+# The kinds of command, as the docstring has them, in the order that `kind_of` asks them.
 PIPELINE = "a sub-command of the pipeline"
 FUNCTION = "a function of the speech package"
 OPERATION = "an operation of the speech service"
+CORE = "a command of the Rust core"
+TOOL = "a developer tool"
+EVENT = "an event"
 UNTAUGHT = "a kind not taught"
+
+# The forms of the names of a developer tool and of an event, which tell them from the
+# other kinds; and the form of the word of a sub-command, by which the failure of a tool
+# lists the literals that a root file holds.
+TOOL_NAME = re.compile(r"[a-z]+ [a-z]+")
+EVENT_NAME = re.compile(r"[a-z][a-z0-9_]*:[a-z][a-z0-9_]*")
+WORD = re.compile(r"[a-z]+")
 
 # Section 3.1 of a file whose section 3.1 gives commands of the pipeline, within the text of
 # its section 3. Files 01, 05, 08 and 09 have one. Under any other heading a section 3.1
@@ -174,6 +237,9 @@ def read_seams(architecture: Mapping[str, Document], work_list: Document, looked
 def kind_of(name: str, folders: tuple[str, ...], text: str) -> tuple[str, str]:
     """The kind of a command, by the folders that its unit writes in and by `text`, section 3
     of the unit's file, and the command as that section writes it."""
+    flat, _ = flatten(worklist.without_fences(text))
+    # The first place that writes the name with brackets after it, which gives the arguments.
+    call = re.search(rf"`({re.escape(name)}\([^`]*\))`", flat)
     if any(folder.startswith("pipeline/") for folder in folders):
         found = PIPELINE_SECTION.search(text)
         for _, cell in worklist.command_cells(found.group()) if found is not None else ():
@@ -182,13 +248,25 @@ def kind_of(name: str, folders: tuple[str, ...], text: str) -> tuple[str, str]:
                 if worklist.bare(span) == name:
                     return PIPELINE, span
     elif folders and all(folder.startswith("speech/") for folder in folders):
-        flat, _ = flatten(worklist.without_fences(text))
-        call = re.search(rf"`({re.escape(name)}\([^`]*\))`", flat)
         if call is not None:
             return FUNCTION, call.group(1)
         if re.fullmatch(r"[a-z][a-z0-9_]*", name) and name in worklist.written_in(text):
             return OPERATION, name
+    if core_folders(folders):
+        if call is not None:
+            return CORE, call.group(1)
+        spans = set(re.findall(r"`([^`]+)`", flat))
+        speech = any(folder.startswith("speech/") for folder in folders)
+        if TOOL_NAME.fullmatch(name) and name in spans and not speech:
+            return TOOL, name
+        if EVENT_NAME.fullmatch(name) and name in spans:
+            return EVENT, name
     return UNTAUGHT, name
+
+
+def core_folders(folders: Iterable[str]) -> tuple[str, ...]:
+    """Those of the folders that are of the Rust core."""
+    return tuple(folder for folder in folders if folder.startswith(CORE_FOLDERS))
 
 
 # ---------------------------------------------------------------------------------------
@@ -349,6 +427,276 @@ def wrong_operation(name: str, modules: Mapping[str, str]) -> str | None:
     return None
 
 
+# ---------------------------------------------------------------------------------------
+# Reading the code of the Rust core and the bindings
+# ---------------------------------------------------------------------------------------
+
+# Where a comment or a literal of Rust may begin: a comment of either form; a raw string,
+# with any number of `#`, or a byte or C string, each with a prefix that begins a word, as
+# `r#"`, `br"` or `b"`; a plain string; and a quotation mark, which opens a character
+# literal or a lifetime.
+RUST_OPENS = re.compile(r'//|/\*|(?<!\w)(?:[bc]?r(#*)"|[bc]")|"|\'')
+# A character literal where a quotation mark opens one: `'a'`, `'"'`, `'\''`, `'\u{7FFF}'`.
+# Anything else it opens is a lifetime or a label, `'a`, `'_` or `'static`, which is code.
+RUST_CHARACTER = re.compile(r"'(?:\\[^\n]+?|[^\\'\n])'")
+# What a string literal holds, up to the quotation mark that closes it.
+RUST_STRING = re.compile(r'(?:[^"\\]|\\.)*', re.S)
+# The marks of a block comment, which nest in Rust.
+RUST_COMMENT = re.compile(r"/\*|\*/")
+NOT_NEWLINE = re.compile(r"[^\n]")
+
+
+@dataclass(frozen=True)
+class Rust:
+    """A file of Rust as the check reads it."""
+
+    code: str  # its comments and literals blanked, line for line, so a place in it is one of the file
+    plain: tuple[str, ...]  # what each plain string literal holds, as written between its quotes
+
+
+def blank(text: str) -> str:
+    """The text with every character but a newline made a space."""
+    return NOT_NEWLINE.sub(" ", text)
+
+
+def read_rust(text: str) -> Rust:
+    """A file of Rust with its comments and literals left out, and its plain strings."""
+    kept: list[str] = []
+    plain: list[str] = []
+    place = 0
+    while (found := RUST_OPENS.search(text, place)) is not None:
+        kept.append(text[place : found.start()])
+        start, opened = found.start(), found.group()
+        if opened == "//":
+            end = text.find("\n", start)
+            end = len(text) if end < 0 else end
+        elif opened == "/*":
+            depth, end = 0, len(text)
+            for mark in RUST_COMMENT.finditer(text, start):
+                depth += 1 if mark.group() == "/*" else -1
+                if depth == 0:
+                    end = mark.end()
+                    break
+        elif opened == "'":
+            character = RUST_CHARACTER.match(text, start)
+            if character is None:
+                kept.append(opened)  # a lifetime, which is code
+                place = found.end()
+                continue
+            end = character.end()
+        elif found.group(1) is not None:
+            close = text.find('"' + found.group(1), found.end())
+            end = len(text) if close < 0 else close + 1 + len(found.group(1))
+        else:
+            inside = RUST_STRING.match(text, found.end())
+            assert inside is not None  # it matches the empty text
+            end = min(inside.end() + 1, len(text))
+            if opened == '"':
+                plain.append(inside.group())
+        kept.append(blank(text[start:end]))
+        place = end
+    kept.append(text[place:])
+    return Rust("".join(kept), tuple(plain))
+
+
+# The brackets of Rust's code, of all four kinds, and its commas and colons, with two marks
+# that hold the sign of one and are neither: the arrow `->` of a type, as in
+# `impl Fn(u8) -> u8`, which closes no angle bracket, and the two colons of a path.
+RUST_MARKS = re.compile(r"->|::|[()\[\]{}<>,:]")
+OPENING = frozenset("([{<")
+CLOSING = frozenset(")]}>")
+# A receiver of a method: `self`, `mut self`, `&self`, `&mut self`, `&'a mut self`. It stands
+# before a colon where its type is given, as `self: Box<Self>`.
+RECEIVER = re.compile(r"(?:&\s*(?:'\w+\s*)?)?(?:mut\s+)?self")
+IDENTIFIER = re.compile(r"[A-Za-z][A-Za-z0-9_]*")
+NOT_SPACE = re.compile(r"\S")
+
+
+def beyond_space(code: str, place: int) -> int:
+    """The first place from `place` on that is not white space, or the end of the code."""
+    found = NOT_SPACE.search(code, place)
+    return found.start() if found is not None else len(code)
+
+
+def closing(code: str, start: int) -> int:
+    """The place just after the bracket that closes the one that opens at `start`, or the
+    end of the code where none does."""
+    depth = 0
+    for mark in RUST_MARKS.finditer(code, start):
+        if mark.group() in OPENING:
+            depth += 1
+        elif mark.group() in CLOSING:
+            depth -= 1
+            if depth == 0:
+                return mark.end()
+    return len(code)
+
+
+def outside(code: str, wanted: str) -> list[int]:
+    """The places of `wanted`, a comma or a colon, that stand outside every bracket."""
+    depth = 0
+    places: list[int] = []
+    for mark in RUST_MARKS.finditer(code):
+        if mark.group() in OPENING:
+            depth += 1
+        elif mark.group() in CLOSING:
+            depth -= 1
+        elif mark.group() == wanted and depth == 0:
+            places.append(mark.start())
+    return places
+
+
+def parameter_name(parameter: str) -> str | None:
+    """The name of one parameter of a function, or nothing where it is a receiver or a
+    pattern that is no plain name."""
+    parameter = parameter.strip()
+    while parameter.startswith("#") and "[" in parameter:  # an attribute
+        parameter = parameter[closing(parameter, parameter.index("[")) :].strip()
+    colons = outside(parameter, ":")
+    before = parameter[: colons[0]].strip() if colons else parameter
+    if not colons or RECEIVER.fullmatch(before):
+        return None
+    name = re.sub(r"^mut\s+", "", before).removeprefix("r#").lstrip("_")
+    return name if IDENTIFIER.fullmatch(name) else None
+
+
+def definitions(name: str, code: str) -> list[tuple[int, list[str]]]:
+    """Each function of that name that the code writes, as a definition or as a trait's
+    declaration of it, by its line, with the names of its parameters in order: `fn` and the
+    name, an optional list of generics in angle brackets, and the parameters in brackets."""
+    found: list[tuple[int, list[str]]] = []
+    for match in re.finditer(rf"\bfn\s+{re.escape(name)}\b", code):
+        place = beyond_space(code, match.end())
+        if code.startswith("<", place):
+            place = beyond_space(code, closing(code, place))
+        if not code.startswith("(", place):
+            continue
+        listed = code[place + 1 : closing(code, place) - 1]
+        cuts = [-1, *outside(listed, ","), len(listed)]
+        names = [parameter_name(listed[cut + 1 : after]) for cut, after in zip(cuts, cuts[1:])]
+        found.append((code.count("\n", 0, match.start()) + 1, [name for name in names if name is not None]))
+    return found
+
+
+# Where a comment or a literal of TypeScript may begin. A template literal is passed over
+# to its closing mark, and a regular expression is not told from a division: the generated
+# bindings hold neither a template in a template nor a regular expression.
+SCRIPT_OPENS = re.compile(r"//|/\*|[\"'`]")
+SCRIPT_STRINGS = {mark: re.compile(rf"(?:[^{mark}\\]|\\.)*", re.S) for mark in "\"'`"}
+
+
+def script_strings(text: str) -> list[str]:
+    """What each string literal of a file of TypeScript holds, as written between its
+    quotes, its comments left out."""
+    strings: list[str] = []
+    place = 0
+    while (found := SCRIPT_OPENS.search(text, place)) is not None:
+        opened = found.group()
+        if opened == "//":
+            end = text.find("\n", found.end())
+            place = len(text) if end < 0 else end
+        elif opened == "/*":
+            end = text.find("*/", found.end())
+            place = len(text) if end < 0 else end + 2
+        else:
+            inside = SCRIPT_STRINGS[opened].match(text, found.end())
+            assert inside is not None  # it matches the empty text
+            place = min(inside.end() + 1, len(text))
+            if opened != "`":
+                strings.append(inside.group())
+    return strings
+
+
+def reads(seam: Seam, path: str) -> bool:
+    """Whether the check reads the file at `path` for the command `seam`, of the last three
+    kinds: a source of the Rust core, the root file of a program, or the bindings."""
+    folders = core_folders(seam.folders)
+    if seam.kind == CORE:
+        return path.endswith(".rs") and any(
+            path.startswith(folder) and "src" in path[len(folder) :].split("/")[:-1] for folder in folders
+        )
+    if seam.kind == TOOL:
+        return path in roots(seam)
+    return seam.kind == EVENT and path == BINDINGS
+
+
+def roots(seam: Seam) -> list[str]:
+    """The paths at which Cargo would find the root file of the program of a developer tool,
+    in the folders of the Rust core that its unit writes in."""
+    program = seam.name.split(" ")[0]
+    return [f"{folder}src/bin/{program}{end}" for folder in core_folders(seam.folders) for end in (".rs", "/main.rs")]
+
+
+def wrong_core(seam: Seam, sources: Mapping[str, Rust]) -> str | None:
+    """Holds a command of the Rust core to the text, by the sources of its unit's folders."""
+    name, _, rest = seam.written.partition("(")
+    wanted = [argument.removesuffix("?").strip() for argument in split_arguments(rest.removesuffix(")"))]
+    found = [
+        (path, line, names)
+        for path, read in sorted(sources.items())
+        if reads(seam, path)
+        for line, names in definitions(name, read.code)
+    ]
+    if not found:
+        return (
+            f"no file ending `.rs` in a folder `src` under {listing(core_folders(seam.folders))} writes a "
+            "function of that name, as a definition or as a trait's declaration of it, comments and string "
+            "literals left out"
+        )
+
+    def in_order(names: list[str]) -> bool:
+        left = iter(names)
+        return all(argument in left for argument in wanted)
+
+    wrong = [f"`{path}` line {line}: {listing(names)}" for path, line, names in found if not in_order(names)]
+    if not wrong:
+        return None
+    return (
+        f"the text gives it the arguments {listing(wanted)}, in that order, which do not stand in that order "
+        f"among the names of the parameters of {'; nor of '.join(wrong)}"
+    )
+
+
+def wrong_tool(seam: Seam, sources: Mapping[str, Rust]) -> str | None:
+    """Holds a developer tool to the root file of its program."""
+    program, word = seam.name.split(" ")
+    looked = roots(seam)
+    there = [path for path in looked if path in sources]
+    if not there:
+        return (
+            f"no root file of a program `{program}`, from which Cargo would build a binary of that name, is among "
+            f"the files that git tracks or would track: none of {listing(looked)} is there"
+        )
+    if len(there) > 1:
+        return (
+            f"the program `{program}` has {len(there)} root files, {listing(there)}, where one is looked for, "
+            "and the check cannot tell which of them is the program's"
+        )
+    plain = sources[there[0]].plain
+    if word in plain:
+        return None
+    words = listing(dict.fromkeys(literal for literal in plain if WORD.fullmatch(literal)))
+    return (
+        f"`{there[0]}`, the root file of the program `{program}`, holds no plain string literal `\"{word}\"` "
+        "outside its comments, which is how the program writes out the word of each of its sub-commands for "
+        f"this check: of one word in small letters it holds {words}"
+    )
+
+
+def wrong_event(name: str, bindings: list[str] | None) -> str | None:
+    """Holds an event to the string literals of the bindings, or to nothing where the file
+    is not there."""
+    if bindings is None:
+        return f"there is no `{BINDINGS}`, the types generated from the Rust code, which would name the event"
+    if name in bindings:
+        return None
+    events = listing(dict.fromkeys(literal for literal in bindings if EVENT_NAME.fullmatch(literal)))
+    return (
+        f"`{BINDINGS}`, the types generated from the Rust code, holds no string literal `\"{name}\"` outside its "
+        f"comments, as it would where the interface collects the event: of an event's form it holds {events}"
+    )
+
+
 def wrong_kind(folders: tuple[str, ...]) -> str:
     return (
         "the check has not been taught where to find a command of this kind, of a unit that writes in "
@@ -361,14 +709,18 @@ def wrong_kind(folders: tuple[str, ...]) -> str:
 # ---------------------------------------------------------------------------------------
 
 
-def check_seams(seams: list[Seam], commands: Callable[[], Commands], modules: Mapping[str, str]) -> list[Failure]:
+def check_seams(
+    seams: list[Seam], commands: Callable[[], Commands], modules: Mapping[str, str], sources: Mapping[str, str]
+) -> list[Failure]:
     """A failure for each command that the code does not have as the text gives it, on the
     line of its unit's `builds`.
 
     `commands` makes the parser of the pipeline. It is called once, and only where one of the
     commands is the pipeline's. Where it raises `NoParser`, that is one failure on `CLI`, and
     nothing is said of the pipeline's commands. `modules` holds the text of each module under
-    `MODULES`, by its path."""
+    `MODULES`, by its path. `sources` holds the text of each file of the Rust core and of the
+    bindings that is there, by its path: each command of the last three kinds is looked for
+    in those of them that `reads` gives it."""
     failures: list[Failure] = []
     made: Commands | None = None
     if any(seam.kind == PIPELINE for seam in seams):
@@ -377,6 +729,8 @@ def check_seams(seams: list[Seam], commands: Callable[[], Commands], modules: Ma
         except NoParser as error:
             message = f"the parser of the command `pipeline` cannot be made, so no sub-command can be looked for: {error}"
             failures.append(Failure(CHECK, CLI, 0, message))
+    rust = {path: read_rust(text) for path, text in sources.items() if path.endswith(".rs")}
+    bindings = script_strings(sources[BINDINGS]) if BINDINGS in sources else None
     for seam in seams:
         if seam.kind == PIPELINE:
             wrong = wrong_subcommand(seam.written, made) if made is not None else None
@@ -384,6 +738,12 @@ def check_seams(seams: list[Seam], commands: Callable[[], Commands], modules: Ma
             wrong = wrong_function(seam.written, modules)
         elif seam.kind == OPERATION:
             wrong = wrong_operation(seam.name, modules)
+        elif seam.kind == CORE:
+            wrong = wrong_core(seam, rust)
+        elif seam.kind == TOOL:
+            wrong = wrong_tool(seam, rust)
+        elif seam.kind == EVENT:
+            wrong = wrong_event(seam.name, bindings)
         else:
             wrong = wrong_kind(seam.folders)
         if wrong is not None:
@@ -441,8 +801,16 @@ def check(root: Path, in_flight: Collection[str] = ()) -> list[Failure]:
     architecture, _ = load_architecture(root)
     work_list = Document(path.name, worklist.WORK_LIST, path.read_text())
     seams = read_seams(architecture, work_list, {*joined, *in_flight})
-    # The check `network` names a module that is not UTF-8.
-    modules = {
-        name: network.read(root, name)[0] for name in toolchain.files_of(root, [MODULES]) if name.endswith(".py")
+    # Only what the kinds in hand are looked for in is read. The check `network` names a file
+    # of these that is not UTF-8.
+    kinds = {seam.kind for seam in seams}
+    python = toolchain.files_of(root, [MODULES]) if kinds & {FUNCTION, OPERATION} else []
+    modules = {name: network.read(root, name)[0] for name in python if name.endswith(".py")}
+    folders = sorted({folder for seam in seams if seam.kind in (CORE, TOOL) for folder in core_folders(seam.folders)})
+    core = toolchain.files_of(root, folders) + (toolchain.files_of(root, [BINDINGS]) if EVENT in kinds else [])
+    sources = {
+        name: network.read(root, name)[0]
+        for name in dict.fromkeys(core)
+        if any(reads(seam, name) for seam in seams) and (root / name).is_file()
     }
-    return check_seams(seams, lambda: read_commands(root / "pipeline"), modules)
+    return check_seams(seams, lambda: read_commands(root / "pipeline"), modules, sources)

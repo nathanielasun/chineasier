@@ -13,11 +13,14 @@ tauri-build = { workspace = true }
 
 [dependencies]
 contracts = { workspace = true }
+learner = { path = "../crates/learner" }
 serde = { workspace = true }
 tauri = { workspace = true }
 tauri-specta = { workspace = true }
 specta = { workspace = true }
 specta-typescript = { workspace = true }
+objc2 = { workspace = true }
+objc2-app-kit = { workspace = true }
 
 [lints]
 workspace = true

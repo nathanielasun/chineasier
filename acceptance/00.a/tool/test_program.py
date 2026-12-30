@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import os
+import pwd
 import re
 import signal
 import subprocess
@@ -57,6 +59,17 @@ def frame_text(html: str) -> str:
     page = BodyText()
     page.feed(re.sub(r"%sveltekit\.[a-z.]+%", "", html))
     return "".join(page.text).strip()
+
+
+def files_of(folder: Path) -> dict[str, tuple[int, int]] | None:
+    """The size and time of change of a folder and of all in it, or None where there is no folder."""
+    if not folder.exists():
+        return None
+    found = {}
+    for path in (folder, *folder.rglob("*")):
+        seen = path.lstat()
+        found[str(path.relative_to(folder))] = (seen.st_size, seen.st_mtime_ns)
+    return found
 
 
 def hosts_of(policy: str | dict) -> list[str]:
@@ -161,16 +174,36 @@ class Program(unittest.TestCase):
             if message.get("reason") == "compiler-artifact" and message.get("target", {}).get("name") == "chineasier":
                 executable = message.get("executable") or executable
         self.assertTrue(executable, "cargo built no executable called chineasier")
-        process = subprocess.Popen([executable], cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        try:
-            time.sleep(5)
-            self.assertIsNone(process.poll(), f"the program ended within five seconds, with {process.returncode}")
-            process.send_signal(signal.SIGTERM)
+        # The program's start makes its profile store in the folder for the application,
+        # which is found from HOME. No test may write in the folder of whoever runs it, so
+        # the program is given a home of its own. The system's own frameworks, which write
+        # the web view's data and caches, do not read HOME: CFFIXED_USER_HOME is theirs.
+        store = Path("Library") / "Application Support" / config()["identifier"]
+        real = Path(pwd.getpwuid(os.getuid()).pw_dir) / store
+        before = files_of(real)
+        with tempfile.TemporaryDirectory() as home:
+            process = subprocess.Popen(
+                [executable],
+                cwd=ROOT,
+                env={**os.environ, "HOME": home, "CFFIXED_USER_HOME": home},
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
             try:
-                process.wait(timeout=15)
-            except subprocess.TimeoutExpired:
-                self.fail("the program did not end when it was told to")
-        finally:
-            if process.poll() is None:
-                process.kill()
-                process.wait()
+                time.sleep(5)
+                self.assertIsNone(process.poll(), f"the program ended within five seconds, with {process.returncode}")
+                process.send_signal(signal.SIGTERM)
+                try:
+                    process.wait(timeout=15)
+                except subprocess.TimeoutExpired:
+                    self.fail("the program did not end when it was told to")
+            finally:
+                if process.poll() is None:
+                    process.kill()
+                    process.wait()
+            self.assertEqual(before, files_of(real), f"the program wrote in {real}")
+            profiles = Path(home) / store / "profiles"
+            self.assertTrue(
+                profiles.is_dir() and any(profiles.iterdir()),
+                "the program made no profile store under the home that the test gave it",
+            )
