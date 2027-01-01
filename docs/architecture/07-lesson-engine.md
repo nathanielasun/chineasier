@@ -1270,9 +1270,9 @@ pattern. A technical term is guessed among English, on these conditions as file 
    to a character that came without its word (4.7), it is shown with that character and
    nothing is heard. The picture is then tied to what it belongs to and not to the new word. Then
    the right picture and the new word are shown once more.
-5. The introduction goes on from step 1 of 4.7: the sound with the picture, its sounds,
-   the two together. The characters are met and are not shown again, except one whose
-   stroke order is still to be introduced (4.7).
+5. The introduction goes on from step 1 of 4.7: the sound with the meaning's pictures,
+   its sounds, the two together. The characters are met and are not shown again, except
+   one whose stroke order is still to be introduced (4.7).
 6. **The loop remembers a wrong guess.** The item's first question comes at its usual
    distance, and its field holds the picture that was wrongly chosen.
 
