@@ -1083,14 +1083,21 @@ sides: by ear, by sight and in writing (its section 4.11). Each step belongs to 
 
 | | Step | Side | On the stage | Heard |
 |---|---|---|---|---|
-| 1 | `meet` | Ear | The picture, alone, in the square. No character. | The word's clip. Its pitch is drawn under the picture as it plays, one shape to a syllable. |
-| 2 | `sound` | Ear | The picture. For each sound the learner has not met, its pitch shape. | That sound said alone, which the learner repeats. With the microphone in use the repeat is recorded, as `repeat`. Without it the sound is heard twice. |
-| 3 | `repeat` | Ear | The picture | The whole word again, and the learner says it. Left out where the word is the one sound just repeated, and when the microphone is not in use. |
+| 1 | `meet` | Ear | Every approved picture of the word's first meaning, side by side in the square in rank order: up to three, and one alone where the meaning has one (file 01 section 4.6). No character. | The word's clip. Its pitch is drawn under the pictures as it plays, one shape to a syllable. |
+| 2 | `sound` | Ear | The same pictures. For each sound the learner has not met, its pitch shape. | That sound said alone, which the learner repeats. With the microphone in use the repeat is recorded, as `repeat`. Without it the sound is heard twice. |
+| 3 | `repeat` | Ear | The same pictures | The whole word again, and the learner says it. Left out where the word is the one sound just repeated, and when the microphone is not in use. |
 | 4 | `form` | Sight | For each character the item brings, parts before wholes: the character alone in the square, drawn from its strokes. No picture. | Nothing |
 | 5 | `origin` or `parts` | Sight | Where the character comes from, or what it is made of, by its kind (below) | By kind |
 | 6 | `watch`, `trace`, `guided` | Writing | Its stroke order (below) | Nothing |
-| 7 | `bind` | All | The written word in the square, its picture in the left wing, and a pitch shape for each syllable, over the character or characters said with it | The word's clip |
+| 7 | `bind` | All | The written word in the square, the first of its pictures in the left wing, and a pitch shape for each syllable, over the character or characters said with it | The word's clip |
 
+- **A word is first taught through every approved picture of its meaning at once**, and
+  not through one of them. File 01 approves up to three for a concept, so that the learner
+  attaches the word to the idea and not to one drawing (its section 4.6). Published
+  studies of comparison favour examples seen side by side for forming the meaning that
+  they share, most of them with young children. One study of adults learning words found
+  that varied pictures cost recall of the word itself, and section 7 lists the matter as
+  untested. A question that shows the word's picture shows one of them, in turn (4.5).
 - Steps 4 to 6 run once for each character the item brings, and for each part it brings
   that can be asked on its own, parts before wholes. A part that cannot be written alone
   (file 01) has no step 6 of its own: it is traced inside its character.
@@ -1117,9 +1124,8 @@ sides: by ear, by sight and in writing (its section 4.11). Each step belongs to 
     sight, with step 5 left out. A part the learner has not met is still introduced, so
     step 5 is kept for a character that brings one.
   - Step 7 closes every introduction. So an item all of whose sides passed still has a
-    short one, the picture with the sound and then the written word with both, and it is
-    named to `learner_mark_introduced` like any other. No item is taken as known on the
-    strength of its checks alone.
+    short one, step 1 and then step 7, and it is named to `learner_mark_introduced` like
+    any other. No item is taken as known on the strength of its checks alone.
 - Which clip a step plays is file 05's choice. For something new that is the careful
   pace, unless the learner has set `audio.pace` to `natural`, which holds at an
   introduction and in a cold check too (file 05 section 4.10). For a sound said alone it
@@ -1215,11 +1221,11 @@ has one step more before its `bind`: a `parts` step that shows it divided into i
 reading introduces it (file 09 section 4.22).
 
 **A word presented again**, as a refresher in a phrase loop or after a missed recap
-(4.11), gets steps 1 and 7 only: the picture with the sound, then the written word with
-both. After a missed written question in a recap it gets its `watch` step as well. A
-grammar word presented again is its character with the later mark, and its sound. The word
-is named again to `learner_mark_introduced`, so that an answer given just after counts as
-partly an echo (file 02).
+(4.11), gets steps 1 and 7 only: the meaning's pictures with the sound, then the written
+word with the first of them and the sound. After a missed written question in a recap it
+gets its `watch` step as well. A grammar word presented again is its character with the
+later mark, and its sound. The word is named again to `learner_mark_introduced`, so that
+an answer given just after counts as partly an echo (file 02).
 
 **A sound part that has no word.** A building-block character often has no word in the
 build, and so no clip, and the script above then says nothing about the sound it lends.
