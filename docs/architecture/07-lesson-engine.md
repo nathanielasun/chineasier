@@ -2758,6 +2758,7 @@ Exact versions of Svelte, SvelteKit and Tauri are fixed when the project is scaf
 | Leaning a word's spoken skills on its heard ones is enough to keep a wrong word in the right tone from being credited | The share of spoken answers the learner, hearing themselves beside the model, finds were the wrong word | A forced choice between the word and the other words the learner has met, once file 06's sound scorer is proven |
 | `F` and `J` are not pressed by accident | The share of marks that the learner then cancels on the review page | Ask for the key twice |
 | Nine questions on a word in one loop are not wearying | The share of loops left unfinished, by place in the loop | Lower `pick_passes` |
+| Teaching a word through all its approved pictures at once helps its meaning form, and their variety does not cost recall of the word | Compare, by the pictures that the content holds for each word, the first questions on words taught through one picture with those on words taught through two or three. The comparison is a rough one, since the two groups of words differ in kind | Put to the owner: the first approved picture alone in steps 1 to 3 (4.7), with the others still met in questions and through "show more" |
 
 ## 8. Build steps and acceptance checks
 
