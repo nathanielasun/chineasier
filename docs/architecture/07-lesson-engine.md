@@ -372,7 +372,7 @@ whole step. As an argument, and in `lesson:busy`, it means the step's ID.
 | Kind | What it is | Waits for |
 |---|---|---|
 | `example` | A way of answering played without sound, before its first use (4.12) | Go on |
-| `meet` | A picture and its sound, with no character (4.7) | Go on |
+| `meet` | A word's pictures and its sound, with no character (4.7) | Go on |
 | `sound` | A new sound heard alone, and repeated as practice (4.7) | Speech, or go on |
 | `repeat` | A word or a phrase said after the model, as practice | Speech, or go on |
 | `say` | Something to say with nobody listening, where a spoken answer cannot be assessed (4.15) | Go on |
