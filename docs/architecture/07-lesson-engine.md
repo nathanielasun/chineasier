@@ -2907,6 +2907,9 @@ could not be asked is owed as unasked once it can be.
    - In `meet` no character is on the stage. In `form` there is no picture and no sound.
      No step moves on without "go on". No attempt made inside an introduction has a
      context other than `practice`.
+   - A word whose first meaning has three approved pictures is shown with all three, in
+     rank order, in `meet`, `sound` and `repeat`, and with the first of them in `bind`. A
+     word whose meaning has one approved picture is shown with that one in each.
    - `learner_mark_introduced` is called once, after the last step, naming the word, its
      characters and parts, its sounds and every meaning shown. An item left before that
      has no `introduced` event.
