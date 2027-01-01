@@ -2590,8 +2590,10 @@ Kept in other files and read or set here:
   shown, with the same eight pictures in new places, and they press `Q`. The example of
   the pad plays, a picture stands beside a blank square, and they press `Q` again. Nothing
   was shown after any of the three. The first loop starts: 女, then 好.
-- **女 is met.** The picture of a woman, alone. The clip plays, and the dipping shape of
-  its tone is drawn under the picture. Then the sound said alone. The example of speaking
+- **女 is met.** The picture of a woman, alone: that meaning has one approved picture,
+  and a meaning with two or three is shown by all of them side by side (4.7). The clip
+  plays, and the dipping shape of its tone is drawn under the picture. Then the sound
+  said alone. The example of speaking
   plays, and then the blue ring opens: macOS asks for the microphone, once. The learner
   says it. That is practice and is judged by nobody.
 - **Its character.** 女 stands alone in the square. If file 01 has checked it as a picture
