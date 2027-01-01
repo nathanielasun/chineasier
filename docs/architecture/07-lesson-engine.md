@@ -230,7 +230,7 @@ reports what happened. It decides nothing about what comes next.
 | `lesson_typed(step, keys)` | The keys of a typed spelling with their times, for the exercise of file 04. The core puts the response together from them. Returns as `lesson_pick` does. |
 | `lesson_resume(rect)` | Lifts a pause, taking the trackpad again. Where the loop was closed in the meantime (4.11), it returns the opening screen's offer instead of a step. |
 | `lesson_leave()` | Leaves the run. Nothing is ended by it (4.11). |
-| `lesson_more(step, place?)` | The pictures for "show more" (4.18): for the picture at that place of the step in hand, or, with no place, for the step's one picture. The core knows which concept the picture is of, so nothing has to be looked up from an asset. |
+| `lesson_more(step, place?)` | The pictures for "show more" (4.18): for the picture at that place of the step in hand, or, with no place, for the one concept whose picture or pictures the step shows. The core knows which concept the picture is of, so nothing has to be looked up from an asset. |
 | `lesson_flag(node, asset?)` | Marks a picture, a clip or an earlier form as seeming wrong, or, with no asset, a character's strokes. Passed to `learner_flag`. In a reading `node` may be a sentence's phrase ID, with no asset: the sentence is then marked as a text, through `learner_flag_text` (file 09 section 4.12). |
 | `lesson_example(example)` | One of the examples, as a step of the kind `example`, for the key card to play again (4.18). The step in hand stays as it is. |
 | `lesson_clock()` | The core's time in milliseconds, for the round trip that measures how far the web view's clock stands from it (4.22). |
@@ -2292,10 +2292,11 @@ Each of these opens a card over the stage.
   then closes the card and does not pause. The step is then exactly as it was before the
   card opened.
 
-**"Show more"**, on `W` or `.`, is about one picture: the one lit under the finger, or the
-one picture on the stage.
+**"Show more"**, on `W` or `.`, is about one concept: that of the picture lit under the
+finger, or the one concept whose picture or pictures stand on the stage.
 
-- The other approved pictures of the same concept. File 01 approves up to three.
+- The approved pictures of the same concept that are not on the stage. File 01 approves
+  up to three, so a step that shows them all (4.7) has none to add.
 - One picture of what it is a kind of (`kinds`), where that broader concept has a picture
   of its own. Many do not: file 01 keeps most broader concepts for structure only.
 - Up to `more_others` of the nearest things it is not (`near`), each with one line struck
