@@ -25,6 +25,7 @@ Decisions taken for this module:
 | Coming back | A loop left unfinished resumes within half an hour (`session_gap`). After that it is closed and its loose ends open the next one. What was taught before the break may have gone, so the loop asks before it goes on, shows again what was missed, and takes on nothing new if most of it was (4.11). To be looked at again in use. |
 | First question | A few turns after a word is introduced, wherever the loop has something else to show or ask in between. An answer given sooner is graded as partly an echo (4.9). |
 | An unclear picture | A key shows more: other pictures of the same thing, what it is a kind of, and the nearest things it is not. The picture can be marked for review. No English. |
+| A word's pictures | When a word is first taught, every approved picture of its meaning is shown together, up to three (4.7). A question that shows the word's picture shows one of them, in turn (4.5). |
 | A guess first | Only where a word's parts are already known, and it never counts. A wrong guess must leave the right answer stronger: the answer is shown at once, and the picture wrongly chosen is handed back to its own word (4.8). |
 | A new character | Watched once, traced once, written once with guidance, then only from memory, with the character in grey to trace again after a miss. A finger on a trackpad may slip more often than a pen does, so that is measured (hands-on test 5). |
 | The look | Paper, ink, one blue for the program's hand, and the confidence scale. A brush-style script for Chinese and Gentium for Latin. The stage is the trackpad. |
@@ -34,7 +35,7 @@ Settled from the research without a question, and listed so that nothing is sile
 
 | Topic | What was settled | On what |
 |---|---|---|
-| Order of an introduction | Sound with picture first and no character. Then the character alone. Then the two together. | In the one direct test, characters shown while a spoken word was being learned never helped and sometimes hurt. A character shown before its sound was learned faster than both at once. |
+| Order of an introduction | Sound with the pictures first and no character. Then the character alone. Then the two together. | In the one direct test, characters shown while a spoken word was being learned never helped and sometimes hurt. A character shown before its sound was learned faster than both at once. |
 | Nothing in an introduction is a question | A sound repeated as it is first heard is practice. Its first question comes later in the loop. | An answer given moments after a thing is shown is an echo of it. |
 | Recognition | Choosing among up to eight pictures, set around the centre of the stage. Three right answers on eight prove a skill. Matching is not used as evidence (4.5). | The guess rule of file 00. Research: plausible wrong choices with feedback teach, and implausible ones inflate scores. |
 | Every question ends on the right answer | Right or wrong, the answer is shown and heard before the next step. A cold check is the exception (4.6). | Showing the answer after an error is among the best-supported findings; right-or-wrong alone corrects little. |
