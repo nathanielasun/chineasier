@@ -2311,7 +2311,7 @@ step, each at a place on the ring:
 
 | Place | What is marked |
 |---|---|
-| W | The picture that is lit or shown |
+| W | The picture that is lit or shown. Where a step shows several pictures of one concept (4.7), each has a place of its own on the card, fixed as the screen is built. |
 | E | The clip last played, as the mark of a sound. Lighting it plays it again. |
 | N | The character on the stage. In an `origin` step that is whichever form stood on the stage when the card was opened: the oldest form or the seal form, each marked by its own asset, or the strokes once the modern character is being written. Anywhere else, its strokes. |
 | N, in a reading | The sentence in hand, as a text (file 09 section 4.18 says which sentence that is) |
