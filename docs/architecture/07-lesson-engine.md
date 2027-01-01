@@ -467,7 +467,8 @@ The stage is laid out in one of three ways, and never two at once.
 ```
 
 - **The square** is the largest centred square, where a character is written (file 03
-  section 4.3) and where the one large thing of a step is shown.
+  section 4.3) and where the one large thing of a step is shown, or the pictures of a
+  word in the steps by ear of its introduction (4.7).
 - **The left wing** holds what a written question is about: the picture that prompts it.
   **The right wing** holds what has been written: the characters of a word already done,
   each shrunk to a small mark.
