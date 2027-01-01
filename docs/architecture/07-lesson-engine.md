@@ -1217,10 +1217,10 @@ asks for it.
   file 02's rule.
 
 **A technical term** (file 09) is introduced by the steps of a word with a meaning, with
-its English wherever the picture would stand (file 09 section 4.6). A term made of terms
-has one step more before its `bind`: a `parts` step that shows it divided into its words
-(file 09 section 4.4). A term that needs its context is never introduced in a loop. A
-reading introduces it (file 09 section 4.22).
+its English, once in a step, wherever its pictures would stand (file 09 section 4.6). A
+term made of terms has one step more before its `bind`: a `parts` step that shows it
+divided into its words (file 09 section 4.4). A term that needs its context is never
+introduced in a loop. A reading introduces it (file 09 section 4.22).
 
 **A word presented again**, as a refresher in a phrase loop or after a missed recap
 (4.11), gets steps 1 and 7 only: the meaning's pictures with the sound, then the written

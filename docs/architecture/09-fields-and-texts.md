@@ -563,7 +563,7 @@ show the picture of the word's meaning, it shows the term's English.
 
 | Where | An everyday word | A technical term |
 |---|---|---|
-| Its introduction: the steps `meet` and `bind` | Its picture | Its shown English |
+| Its introduction: the steps `meet` and `bind` | Its pictures in `meet` and the first of them in `bind` (file 07 section 4.7) | Its shown English |
 | The prompt of `picture_say`, `write` and `build` | Its picture | Its shown English |
 | The choices of `hear_pick` and `see_pick` | Pictures | English without its marks, in every place of the ring |
 | Its card, on the map and in a reading | Its picture | Its shown English, its short form, and its describing sentences |
