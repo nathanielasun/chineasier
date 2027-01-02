@@ -1983,7 +1983,7 @@ hint "child".
   stay unmet and are queued for cold checks. Their `write` check fails at rung 1, so the
   writing edge is zero. When 你好 comes up as a loop item, its oral side is marked `check`
   and its shapes `teach`: one `listen` question on a field of eight pictures. If it is
-  right, the word is heard once with its picture in place of being taught by ear in
+  right, the word is heard once with its pictures in place of being taught by ear in
   full, the lesson teaches the characters, and the loop's own questions prove the ear.
 
 ## 5. Technology choices
