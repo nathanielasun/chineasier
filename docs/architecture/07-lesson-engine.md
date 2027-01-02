@@ -381,7 +381,7 @@ whole step. As an argument, and in `lesson:busy`, it means the step's ID.
 | `parts` | A character's pieces pointed out in turn (4.7), or the words a technical term is made of (file 09 section 4.4) | Go on |
 | `watch` | A character written stroke by stroke by the program, from file 03's `ink_reference` | Go on |
 | `trace`, `guided` | The learner writes over the character in grey, then without it (file 03) | The pad |
-| `bind` | Character, picture and sound together. For a piece that is shown with a meaning and has no word the learner has met: the piece and its picture, with no sound (4.7). | Go on |
+| `bind` | Character, pictures and sound together. For a piece that is shown with a meaning and has no word the learner has met: the piece and its picture, with no sound (4.7). | Go on |
 | `guess` | A guess before an item is taught (4.8) | A choice |
 | `question` | One try at one question, by its exercise type (4.4) | A choice, the pad, speech, a build or typing |
 | `correction` | What was wrong, shown on the answer (4.6, 4.15, 4.16). A wrong choice has no such step: the picture loses its colour and the next try is open at once. | Go on |
@@ -470,8 +470,10 @@ The stage is laid out in one of three ways, and never two at once.
   section 4.3) and where the one large thing of a step is shown, or the pictures of a
   word in the steps by ear of its introduction (4.7).
 - **The left wing** holds what a written question is about: the picture that prompts it.
-  **The right wing** holds what has been written: the characters of a word already done,
-  each shrunk to a small mark.
+  In a word's introduction it holds the word's pictures, one above another, in the last
+  step and where they return after a character's pieces (4.7). **The right wing** holds
+  what has been written: the characters of a word already done, each shrunk to a small
+  mark.
 
 **The ring**, for choosing and for building:
 
@@ -1091,7 +1093,7 @@ sides: by ear, by sight and in writing (its section 4.11). Each step belongs to 
 | 4 | `form` | Sight | For each character the item brings, parts before wholes: the character alone in the square, drawn from its strokes. No picture. | Nothing |
 | 5 | `origin` or `parts` | Sight | Where the character comes from, or what it is made of, by its kind (below) | By kind |
 | 6 | `watch`, `trace`, `guided` | Writing | Its stroke order (below) | Nothing |
-| 7 | `bind` | All | The written word in the square, the first of its pictures in the left wing, and a pitch shape for each syllable, over the character or characters said with it | The word's clip |
+| 7 | `bind` | All | The written word in the square, the pictures of step 1 in the left wing, one above another in rank order, and a pitch shape for each syllable, over the character or characters said with it | The word's clip |
 
 - **A word is first taught through every approved picture of its meaning at once**, and
   not through one of them. File 01 approves up to three for a concept, so that the learner
@@ -1099,7 +1101,10 @@ sides: by ear, by sight and in writing (its section 4.11). Each step belongs to 
   studies of comparison favour examples seen side by side for forming the meaning that
   they share, most of them with young children. One study of adults learning words found
   that varied pictures cost recall of the word itself, and section 7 lists the matter as
-  untested. A question that shows the word's picture shows one of them, in turn (4.5).
+  untested. The last step shows the same pictures beside the written word, so that what
+  is written is tied to the idea as what was heard is: with two or three pictures
+  together, the learner sees what they share. A question that shows the word's picture
+  shows one of them, in turn (4.5).
 - Steps 4 to 6 run once for each character the item brings, and for each part it brings
   that can be asked on its own, parts before wholes. A part that cannot be written alone
   (file 01) has no step 6 of its own: it is traced inside its character.
@@ -1153,7 +1158,7 @@ formation, and says whether it has been checked.
 | The character | Shown |
 |---|---|
 | `picture`, checked, with earlier forms | `origin`. The concept's first picture; then, in the same place and at the same size, its oldest drawn form; then its seal form; then the modern character, written stroke by stroke, which is its `watch` step. Each gives way to the next by fading. No shape is bent into another. The whole sequence plays once, and "hear it again" plays it once more. |
-| `combined_meaning`, checked | `parts`, with the sum. Each piece lights in turn while the rest go grey, with its picture in the left wing. Then file 04's `build_reveal` brings the pieces together in their true proportions, and the first of the word's own pictures returns. Where the character cannot be built (`char.buildable` is 0, file 04 section 4.1), nothing is brought together: the pieces light inside the whole character and that picture returns. |
+| `combined_meaning`, checked | `parts`, with the sum. Each piece lights in turn while the rest go grey, with its picture in the left wing. Then file 04's `build_reveal` brings the pieces together in their true proportions, and the word's own pictures return, as step 7 of 4.7 shows them. Where the character cannot be built (`char.buildable` is 0, file 04 section 4.1), nothing is brought together: the pieces light inside the whole character and the word's pictures return in the same way. |
 | `meaning_sound`, checked | `parts`, with the sum, and with the sound part presented as one (below). |
 | Any other: `picture` with no earlier forms, `other`, `unknown`, or a formation not checked | `parts`, without the sum, where the character has pieces: each lights with what the table of pieces gives it, and nothing is drawn together. A character with no pieces gets nothing here. This is file 01's rule: no roles and no story where the formation is not verified. Nothing is invented. |
 
@@ -1224,7 +1229,7 @@ introduced in a loop. A reading introduces it (file 09 section 4.22).
 
 **A word presented again**, as a refresher in a phrase loop or after a missed recap
 (4.11), gets steps 1 and 7 only: the meaning's pictures with the sound, then the written
-word with the first of them and the sound. After a missed written question in a recap it
+word with the same pictures and the sound. After a missed written question in a recap it
 gets its `watch` step as well. A grammar word presented again is its character with the
 later mark, and its sound. The word is named again to `learner_mark_introduced`, so that
 an answer given just after counts as partly an echo (file 02).
@@ -2605,13 +2610,13 @@ Kept in other files and read or set here:
   writes it once more on a blank pad with each stroke checked. Then 女, the picture and
   the clip together. The loop records the word, the character, the sound and the meaning
   as introduced, with the stroke order traced.
-- **好 is met.** Its picture and clip, and its sound repeated. Its pieces come first. 子 is
-  new and has a hint: it is shown alone, is watched, traced and guided, and then stands
-  with a picture of a child beside it. Then 好 alone. Then its parts: 女 lights beside the
-  woman, 子 beside the child, `build_reveal` draws them together side by side, and the
-  picture for "good" returns. Had the formation of 好 not been checked, the pieces would
-  have lit and nothing would have been drawn together. Six strokes are watched, traced and
-  guided. Then 好, its picture and its clip together.
+- **好 is met.** Its one picture and clip, and its sound repeated. Its pieces come first.
+  子 is new and has a hint: it is shown alone, is watched, traced and guided, and then
+  stands with a picture of a child beside it. Then 好 alone. Then its parts: 女 lights
+  beside the woman, 子 beside the child, `build_reveal` draws them together side by side,
+  and the picture for "good" returns. Had the formation of 好 not been checked, the pieces
+  would have lit and nothing would have been drawn together. Six strokes are watched,
+  traced and guided. Then 好, its picture and its clip together.
 - **The first question** comes only now, two turns after 女 was met: its clip plays and
   three pictures stand on the ring, the woman, the child and "good". Three pictures are
   all the learner has met, so the guess chance is declared as one in three. They lift on
@@ -2762,7 +2767,7 @@ Exact versions of Svelte, SvelteKit and Tauri are fixed when the project is scaf
 | Leaning a word's spoken skills on its heard ones is enough to keep a wrong word in the right tone from being credited | The share of spoken answers the learner, hearing themselves beside the model, finds were the wrong word | A forced choice between the word and the other words the learner has met, once file 06's sound scorer is proven |
 | `F` and `J` are not pressed by accident | The share of marks that the learner then cancels on the review page | Ask for the key twice |
 | Nine questions on a word in one loop are not wearying | The share of loops left unfinished, by place in the loop | Lower `pick_passes` |
-| Teaching a word through all its approved pictures at once helps its meaning form, and their variety does not cost recall of the word | Compare, by the pictures that the content holds for each word, the first questions on words taught through one picture with those on words taught through two or three. The comparison is a rough one, since the two groups of words differ in kind | Put to the owner: the first approved picture alone in steps 1 to 3 (4.7), with the others still met in questions and through "show more" |
+| Teaching a word through all its approved pictures at once helps its meaning form, and their variety does not cost recall of the word | Compare, by the pictures that the content holds for each word, the first questions on words taught through one picture with those on words taught through two or three. The comparison is a rough one, since the two groups of words differ in kind | Put to the owner: the first approved picture alone in steps 1 to 3 and in step 7 (4.7), with the others still met in questions and through "show more" |
 
 ## 8. Build steps and acceptance checks
 
@@ -2912,8 +2917,9 @@ could not be asked is owed as unasked once it can be.
      No step moves on without "go on". No attempt made inside an introduction has a
      context other than `practice`.
    - A word whose first meaning has three approved pictures is shown with all three, in
-     rank order, in `meet`, `sound` and `repeat`, and with the first of them in `bind`. A
-     word whose meaning has one approved picture is shown with that one in each.
+     rank order, in `meet`, `sound`, `repeat` and `bind`: side by side in the square in
+     the first three of these steps, and one above another in the left wing in `bind`.
+     A word whose meaning has one approved picture is shown with that one in each.
    - `learner_mark_introduced` is called once, after the last step, naming the word, its
      characters and parts, its sounds and every meaning shown. An item left before that
      has no `introduced` event.
